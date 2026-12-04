@@ -95,6 +95,7 @@ describe("enumLabel", () => {
       ["decision", ["APPROVE", "REJECT"]],
       ["contractStatus", [...contractStatus.enumValues, "EXPIRING", "EXPIRED"]],
       ["contractType", contractType.enumValues],
+      ["matchException", ["UNMATCHED_LINE", "QUANTITY_MISMATCH", "OVER_INVOICED", "OVER_INVOICED_AMOUNT", "SERVICE_NOT_ACCEPTED", "PRICE_MISMATCH"]],
     ] as const;
     for (const [group, values] of groups) {
       for (const value of values) expect(hasEnumLabel(group, value), `${group}.${value}`).toBe(true);
