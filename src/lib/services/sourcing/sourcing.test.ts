@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
-import { auditEvents, requisitionLines, requisitions, suppliers } from "@/lib/db/schema";
+import { auditEvents, costCenters, requisitionLines, requisitions, rfqs, suppliers } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { DomainError, submitRequisition } from "@/lib/services/p2p";
 import {
@@ -339,7 +339,7 @@ describe("awardRfq", () => {
     const detail = await getRfq(rfq.id);
     const q = await recordQuote(rfq.id, org.supplier.id, { validUntil: null, leadTimeDays: null, notes: null, prices: prices(detail.lines.map((l) => l.id), [5]) }, org.manager.id);
     await expect(awardRfq(rfq.id, q.quoteId, org.manager.id)).rejects.toMatchObject({ code: "VALIDATION" });
-    const result = await awardRfq(rfq.id, q.quoteId, org.manager.id, org.cc.id);
+    const result = await awardRfq(rfq.id, q.quoteId, org.manager.id, { costCenterId: org.cc.id });
     const [req] = await db.select().from(requisitions).where(eq(requisitions.id, result.requisitionId));
     expect(req.costCenterId).toBe(org.cc.id);
   });
@@ -376,5 +376,61 @@ describe("listSupplierRfqs", () => {
     await awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id);
     expect((await listSupplierRfqs(ctx.globex.id))[0]).toMatchObject({ rfqStatus: "AWARDED", awarded: true });
     expect((await listSupplierRfqs(ctx.org.supplier.id))[0]).toMatchObject({ quoteId: null, totalMinor: null });
+  });
+});
+
+describe("review fixes", () => {
+  const sentWithQuote = async (validUntil: string | null) => {
+    const ctx = await sentRfq();
+    const q = await recordQuote(ctx.rfq.id, ctx.org.supplier.id, { validUntil, leadTimeDays: null, notes: null, prices: prices(ctx.lineIds, [100, 50]) }, ctx.org.manager.id);
+    return { ctx, q };
+  };
+
+  it("refuses an expired quote until the award is confirmed", async () => {
+    const { ctx, q } = await sentWithQuote("2020-01-01");
+    await expect(awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id)).rejects.toMatchObject({ code: "INVALID_STATE", message: expect.stringContaining("2020-01-01") });
+    expect(await db.select().from(requisitions)).toHaveLength(0);
+    await expect(awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id, { confirmExpired: true })).resolves.toBeDefined();
+  });
+
+  it("rejects a quote whose total passes the integer range", async () => {
+    const ctx = await sentRfq();
+    await expect(quoteFor(ctx, ctx.org.supplier.id, [2_000_000_000, 2_000_000_000])).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("rejects an award cost center that differs from the RFQ's", async () => {
+    const { ctx, q } = await sentWithQuote(null);
+    const other = await db.insert(costCenters).values({ name: "Other" }).returning();
+    await expect(awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id, { costCenterId: other[0].id })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id, { costCenterId: ctx.org.cc.id })).resolves.toBeDefined();
+  });
+
+  it("skips a supplier archived after the invite and says so", async () => {
+    const { rfq, org, globex } = await draftRfq();
+    await db.update(suppliers).set({ archivedAt: new Date() }).where(eq(suppliers.id, globex.id));
+    const result = await sendRfq(rfq.id, org.manager.id, async () => undefined);
+    expect(result.emailed).not.toContain("globex@sup.test");
+    expect(result.notEmailed).toContainEqual(expect.objectContaining({ supplierId: globex.id, reason: "ARCHIVED" }));
+  });
+
+  it("rejects control characters in single-line fields and normalises tabs", () => {
+    const base = { currency: "EUR", lines: [{ description: "x", quantity: 1 }], supplierIds: [crypto.randomUUID()] };
+    expect(() => parseRfqInput({ ...base, title: "Hi\r\nBcc: evil@x.test" })).toThrowError(/title/);
+    expect(() => parseRfqInput({ ...base, title: "ok", lines: [{ description: "a\nb", quantity: 1 }] })).toThrowError(/lines\[0\]\.description/);
+    expect(() => parseRfqInput({ ...base, title: "a\u0000b" })).toThrowError(/title/);
+    expect(parseRfqInput({ ...base, title: "a\tb" }).title).toBe("a b");
+    expect(parseRfqInput({ ...base, title: "ok", description: "multi\nline" }).description).toBe("multi\nline");
+  });
+
+  it("caps the supplier RFQ list at 50", async () => {
+    const org = await seedOrg();
+    const base = { description: null, currency: "EUR", dueDate: null, costCenterId: null, lines: [{ description: "x", quantity: 1, unit: null }], supplierIds: [org.supplier.id] };
+    for (let i = 0; i < 52; i++) await createRfq({ ...base, title: `R${i}` }, org.requester.id);
+    expect(await listSupplierRfqs(org.supplier.id)).toHaveLength(50);
+  });
+
+  it("the database refuses AWARDED without a quote and a requisition", async () => {
+    const { rfq } = await draftRfq();
+    await expect(db.update(rfqs).set({ status: "AWARDED" }).where(eq(rfqs.id, rfq.id))).rejects.toThrow();
   });
 });

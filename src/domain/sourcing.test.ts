@@ -5,8 +5,10 @@ import {
   canReceiveQuotes,
   canTransition,
   compareQuotes,
+  MAX_TOTAL_MINOR,
   missingLineIds,
   quoteTotalMinor,
+  totalWithinLimit,
   type ComparisonQuote,
 } from "./sourcing";
 
@@ -140,5 +142,35 @@ describe("awardBlocker", () => {
     expect(awardBlocker("SENT", undefined)).toMatch(/not found/i);
     expect(awardBlocker("SENT", { status: "WITHDRAWN", complete: true })).toMatch(/withdrawn/i);
     expect(awardBlocker("SENT", { status: "RECEIVED", complete: false })).toMatch(/every line/i);
+  });
+});
+
+describe("awardBlocker with expiry", () => {
+  const expired = { status: "RECEIVED" as const, complete: true, validUntil: "2026-12-03" };
+  const today = "2026-12-04";
+
+  it("refuses an expired quote unless the award is confirmed", () => {
+    expect(awardBlocker("SENT", expired, { today })).toMatch(/expired.*2026-12-03/i);
+    expect(awardBlocker("SENT", expired, { today, confirmExpired: true })).toBeNull();
+  });
+
+  it("does not treat the last valid day or an open-ended quote as expired", () => {
+    expect(awardBlocker("SENT", { ...expired, validUntil: "2026-12-04" }, { today })).toBeNull();
+    expect(awardBlocker("SENT", { ...expired, validUntil: null }, { today })).toBeNull();
+  });
+
+  it("confirming never overrides the other blockers", () => {
+    expect(awardBlocker("SENT", { ...expired, complete: false }, { today, confirmExpired: true })).toMatch(/every line/i);
+    expect(awardBlocker("AWARDED", expired, { today, confirmExpired: true })).toMatch(/AWARDED/);
+  });
+});
+
+describe("totalWithinLimit", () => {
+  it("accepts totals up to the Postgres integer max and rejects above", () => {
+    expect(MAX_TOTAL_MINOR).toBe(2_147_483_647);
+    expect(totalWithinLimit([{ quantity: 1, unitPriceMinor: MAX_TOTAL_MINOR }])).toBe(true);
+    expect(totalWithinLimit([{ quantity: 1, unitPriceMinor: MAX_TOTAL_MINOR }, { quantity: 1, unitPriceMinor: 1 }])).toBe(false);
+    expect(totalWithinLimit([{ quantity: 100_000, unitPriceMinor: 30_000 }])).toBe(false);
+    expect(totalWithinLimit([])).toBe(true);
   });
 });

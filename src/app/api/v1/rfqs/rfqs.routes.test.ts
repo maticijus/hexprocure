@@ -143,4 +143,17 @@ describe("role mapping for actions", () => {
     expect((await cancel(apiRequest(s.cookies.manager, "POST"), idParams(rfq.id))).status).toBe(200);
     expect((await cancel(apiRequest(s.cookies.manager, "POST"), idParams(rfq.id))).status).toBe(409);
   });
+
+  it("a person confirms an expired quote; a different cost center is a 400", async () => {
+    const s = await setup();
+    const rfq = await created(s);
+    await send(apiRequest(s.cookies.manager, "POST"), idParams(rfq.id));
+    const lines = (await (await detail(apiRequest(s.cookies.manager), idParams(rfq.id))).json()).lines as { id: string }[];
+    const q = (await (await recordQuote(apiRequest(s.cookies.manager, "POST", { supplierId: s.a.id, validUntil: "2020-01-01", prices: lines.map((l) => ({ rfqLineId: l.id, unitPriceMinor: 1 })) }), idParams(rfq.id))).json()) as { quoteId: string };
+    expect((await award(apiRequest(s.cookies.manager, "POST", { quoteId: q.quoteId }), idParams(rfq.id))).status).toBe(409);
+    expect((await award(apiRequest(s.cookies.manager, "POST", { quoteId: q.quoteId, confirmExpired: "yes" }), idParams(rfq.id))).status).toBe(400);
+    const [other] = await db.insert(costCenters).values({ name: "Elsewhere" }).returning();
+    expect((await award(apiRequest(s.cookies.manager, "POST", { quoteId: q.quoteId, confirmExpired: true, costCenterId: other.id }), idParams(rfq.id))).status).toBe(400);
+    expect((await award(apiRequest(s.cookies.manager, "POST", { quoteId: q.quoteId, confirmExpired: true }), idParams(rfq.id))).status).toBe(201);
+  });
 });

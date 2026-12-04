@@ -59,4 +59,24 @@ describe("Idempotency-Key on sourcing writes", () => {
     expect(await w2.json()).toEqual(await w1.json());
     expect(await db.select().from(requisitions)).toHaveLength(1);
   });
+
+  it("a token request can never confirm an expired quote", async () => {
+    const org = await seedOrg();
+    const { plaintext } = await createApiToken({
+      name: "agent", userId: org.manager.id, kind: "agent", agentLabel: "Bot",
+      scopes: ["sourcing:write", "sourcing:read"],
+      autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
+    });
+    const made = await (await post(create as Handler, plaintext, "", { title: "T", costCenterId: org.cc.id, lines: [{ description: "Chair", quantity: 1 }], supplierIds: [org.supplier.id] }, null)).json();
+    await post(send, plaintext, `/${made.id}/send`, undefined, null, made.id);
+    const lines = (await (await detail(bearerRequest(plaintext, "GET", undefined, `http://x/api/v1/rfqs/${made.id}`), idParams(made.id))).json()).lines as { id: string }[];
+    const q = await (await post(recordQuote, plaintext, `/${made.id}/quotes`, { supplierId: org.supplier.id, validUntil: "2020-01-01", prices: [{ rfqLineId: lines[0].id, unitPriceMinor: 5 }] }, null, made.id)).json();
+
+    const plain = await post(award, plaintext, `/${made.id}/award`, { quoteId: q.quoteId }, null, made.id);
+    expect(plain.status).toBe(409);
+    const confirmed = await post(award, plaintext, `/${made.id}/award`, { quoteId: q.quoteId, confirmExpired: true }, null, made.id);
+    expect(confirmed.status).toBe(403);
+    expect((await confirmed.json()).error.message).toMatch(/person|human|owner/i);
+    expect(await db.select().from(requisitions)).toHaveLength(0);
+  });
 });
