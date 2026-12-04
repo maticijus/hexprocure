@@ -1,6 +1,6 @@
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
+import { auditEvents, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
 import { compareQuotes, type QuotePrices } from "@/domain/sourcing";
 import { DomainError } from "@/lib/services/p2p/shared";
 
@@ -33,6 +33,23 @@ export async function listRfqs(q: RfqListQuery) {
     .offset(q.offset);
 }
 
+/** The agent label for each quote whose latest entry came through an API token, from the audit trail. */
+async function lastAgentEntries(rfqId: string): Promise<Map<string, string>> {
+  const events = await db
+    .select({ payload: auditEvents.payload })
+    .from(auditEvents)
+    .where(and(eq(auditEvents.entityType, "rfq"), eq(auditEvents.entityId, rfqId), eq(auditEvents.action, "QUOTE_RECORDED")))
+    .orderBy(asc(auditEvents.createdAt), asc(auditEvents.id));
+  const latest = new Map<string, string>();
+  for (const { payload } of events) {
+    const quoteId = payload?.quoteId as string;
+    const token = payload?.token as { kind?: string; label?: string | null; id?: string } | undefined;
+    if (token) latest.set(quoteId, token.label ?? token.id?.slice(0, 8) ?? "?");
+    else latest.delete(quoteId);
+  }
+  return latest;
+}
+
 async function loadQuotes(rfqId: string) {
   const rows = await db
     .select({ quote: quotes, supplier: suppliers.name })
@@ -43,10 +60,11 @@ async function loadQuotes(rfqId: string) {
   const priced = rows.length
     ? await db.select().from(quoteLines).where(inArray(quoteLines.quoteId, rows.map((r) => r.quote.id)))
     : [];
+  const agentBy = await lastAgentEntries(rfqId);
   return rows.map(({ quote, supplier }) => {
     const prices: QuotePrices = {};
     for (const p of priced) if (p.quoteId === quote.id) prices[p.rfqLineId] = p.unitPriceMinor;
-    return { ...quote, supplier, prices };
+    return { ...quote, supplier, prices, enteredByAgent: agentBy.get(quote.id) ?? null };
   });
 }
 

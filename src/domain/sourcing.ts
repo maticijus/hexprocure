@@ -97,6 +97,21 @@ export function totalWithinLimit(lines: readonly { quantity: number; unitPriceMi
   return lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0) <= MAX_TOTAL_MINOR;
 }
 
+/** An agent may re-record a quote but never to make it look newer: not when the stored
+ *  quote has expired, and not by moving its validity later or clearing it. A person may. */
+export function replaceBlocker(
+  existing: { validUntil: string | null } | undefined,
+  next: { validUntil: string | null },
+  opts: { today: string; byToken: boolean },
+): string | null {
+  if (!existing || !opts.byToken) return null;
+  if (isExpired(existing.validUntil, opts.today)) {
+    return `The stored quote expired on ${existing.validUntil}; a person must re-enter it`;
+  }
+  const widened = existing.validUntil !== null && (next.validUntil === null || next.validUntil > existing.validUntil);
+  return widened ? "An agent cannot extend or clear a quote's validity; a person must change it" : null;
+}
+
 export function awardBlocker(
   rfqStatus: RfqStatus,
   quote: { status: QuoteStatus; complete: boolean; validUntil?: string | null } | undefined,

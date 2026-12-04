@@ -42,6 +42,7 @@ export const sourcing = {
   "sourcing.expired": "Expired",
   "sourcing.valid_until": "Valid until {date}",
   "sourcing.lead_time": "Lead time {days} days",
+  "sourcing.entered_by_agent": "Entered by agent {label}",
   "sourcing.notes": "Notes",
   "sourcing.awarded": "Awarded",
   "sourcing.award": "Award to {supplier}",

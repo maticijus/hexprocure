@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { quoteLines, quotes, rfqLines, rfqSuppliers } from "@/lib/db/schema";
-import { canReceiveQuotes, missingLineIds, quoteTotalMinor } from "@/domain/sourcing";
+import { canReceiveQuotes, missingLineIds, quoteTotalMinor, replaceBlocker } from "@/domain/sourcing";
+import { currentTokenAttribution } from "@/lib/services/actor-context";
 import { assertTotalWithinLimit, audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import type { QuoteInput } from "./input";
 import { assertBuyer, lockRfq, type Rfq } from "./shared";
@@ -27,7 +28,7 @@ function assertPricesBelongToRfq(lineIds: Set<string>, prices: QuoteInput["price
   }
 }
 
-async function upsertQuote(tx: Tx, rfq: Rfq, supplierId: string, input: QuoteInput, actorUserId: string) {
+async function upsertQuote(tx: Tx, rfq: Rfq, supplierId: string, input: QuoteInput, actorUserId: string, existing?: { id: string }) {
   const fields = {
     status: "RECEIVED" as const,
     validUntil: input.validUntil,
@@ -36,10 +37,6 @@ async function upsertQuote(tx: Tx, rfq: Rfq, supplierId: string, input: QuoteInp
     receivedAt: new Date(),
     enteredBy: actorUserId,
   };
-  const [existing] = await tx
-    .select()
-    .from(quotes)
-    .where(and(eq(quotes.rfqId, rfq.id), eq(quotes.supplierId, supplierId)));
   if (existing) {
     await tx.update(quotes).set(fields).where(eq(quotes.id, existing.id));
     await tx.delete(quoteLines).where(eq(quoteLines.quoteId, existing.id));
@@ -61,11 +58,24 @@ export async function recordQuote(rfqId: string, supplierId: string, input: Quot
     assertPricesBelongToRfq(new Set(lines.map((l) => l.id)), input.prices);
     const quantity = new Map(lines.map((l) => [l.id, l.quantity]));
     assertTotalWithinLimit(input.prices.map((p) => ({ quantity: quantity.get(p.rfqLineId)!, unitPriceMinor: p.unitPriceMinor })));
-    const quoteId = await upsertQuote(tx, rfq, supplierId, input, actorUserId);
+    const [existing] = await tx
+      .select()
+      .from(quotes)
+      .where(and(eq(quotes.rfqId, rfqId), eq(quotes.supplierId, supplierId)));
+    const blocker = replaceBlocker(existing, input, { today: new Date().toISOString().slice(0, 10), byToken: currentTokenAttribution() !== null });
+    if (blocker) throw new DomainError("FORBIDDEN", blocker);
+    const quoteId = await upsertQuote(tx, rfq, supplierId, input, actorUserId, existing);
     await tx.insert(quoteLines).values(input.prices.map((p) => ({ quoteId, ...p })));
     const priceMap = Object.fromEntries(input.prices.map((p) => [p.rfqLineId, p.unitPriceMinor]));
     const totalMinor = quoteTotalMinor(lines, priceMap, rfq.currency);
-    await audit(tx, "rfq", rfqId, "QUOTE_RECORDED", actorUserId, { quoteId, supplierId, totalMinor });
+    await audit(tx, "rfq", rfqId, "QUOTE_RECORDED", actorUserId, {
+      quoteId,
+      supplierId,
+      totalMinor,
+      replaced: existing !== undefined,
+      previousValidUntil: existing?.validUntil ?? null,
+      validUntil: input.validUntil,
+    });
     return { quoteId, complete: missingLineIds(lines, priceMap).length === 0, totalMinor };
   });
 }

@@ -41,6 +41,7 @@ export function ComparisonTable({ rfq, canAward, canWithdraw, costCenters }: Pro
                     {cmp?.expired && <div className="font-semibold text-amber-700">{t("sourcing.expired")}</div>}
                     {quote.validUntil && <div>{t("sourcing.valid_until", { date: quote.validUntil })}</div>}
                     {quote.leadTimeDays !== null && <div>{t("sourcing.lead_time", { days: quote.leadTimeDays })}</div>}
+                    {quote.enteredByAgent && <div className="font-semibold text-gray-800">{t("sourcing.entered_by_agent", { label: quote.enteredByAgent })}</div>}
                     {quote.notes && <div>{quote.notes}</div>}
                     {rfq.awardedQuoteId === quote.id && <div className="font-semibold text-green-800">✓ {t("sourcing.awarded")}</div>}
                   </div>
