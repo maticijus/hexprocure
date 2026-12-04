@@ -10,6 +10,8 @@ import { DomainError } from "@/lib/services/p2p/shared";
 /** Largest value of a Postgres integer column. */
 export const MAX_PG_INT = 2_147_483_647;
 
+const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
+
 export class BodyReader {
   readonly errors: string[] = [];
   private readonly body: Record<string, unknown>;
@@ -37,6 +39,18 @@ export class BodyReader {
       return undefined;
     }
     return value.trim();
+  }
+
+  /** Text that can reach a mail header: tabs become spaces, any other control character (CR and LF included) is refused. */
+  singleLine(field: string, max = 200): string | undefined {
+    const value = this.string(field, max);
+    if (value === undefined) return undefined;
+    const text = value.replace(/\t/g, " ").trim();
+    if (CONTROL.test(text)) {
+      this.errors.push(`${field} must not contain control characters`);
+      return undefined;
+    }
+    return text;
   }
 
   email(field: string): string | null | undefined {

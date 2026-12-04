@@ -12,7 +12,7 @@ export interface SupplierInput {
 
 export function parseSupplierInput(body: unknown, partial = false): Partial<SupplierInput> {
   const reader = new BodyReader(body, partial);
-  const input = definedOnly({ name: reader.string("name"), email: reader.email("email") });
+  const input = definedOnly({ name: reader.singleLine("name"), email: reader.email("email") });
   reader.done();
   return input;
 }

@@ -30,7 +30,7 @@ export function parseContractInput(body: unknown, partial = false): Partial<Cont
   const r = new BodyReader(withDefaults, partial);
   const input = definedOnly({
     supplierId: r.uuid("supplierId"),
-    title: r.string("title"),
+    title: r.singleLine("title"),
     type: r.oneOf("type", CONTRACT_TYPES),
     startDate: r.isoDate("startDate"),
     endDate: r.optionalIsoDate("endDate"),
