@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { en } from "./en";
 
 const ROOTS = ["src/app", "src/components"];
-// Scaffold page that is not product UI, and the brand name that is never translated.
-const ALLOWED_FILES = new Set(["src/app/page.tsx"]);
+// The brand name that is never translated.
+const ALLOWED_FILES = new Set<string>();
 const ALLOWED_TEXT = new Set(["HexProcure"]);
 // JSX props and object properties whose value is copy shown to the user.
 const COPY_NAMES = new Set(["placeholder", "aria-label", "title", "alt", "label", "submitLabel", "hint", "who"]);
