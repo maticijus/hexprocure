@@ -434,3 +434,18 @@ describe("review fixes", () => {
     await expect(db.update(rfqs).set({ status: "AWARDED" }).where(eq(rfqs.id, rfq.id))).rejects.toThrow();
   });
 });
+
+describe("quote replacement audit", () => {
+  it("records old and new validity and the actor; award after a human replace works", async () => {
+    const ctx = await sentRfq();
+    const rec = (validUntil: string | null) =>
+      recordQuote(ctx.rfq.id, ctx.org.supplier.id, { validUntil, leadTimeDays: null, notes: null, prices: prices(ctx.lineIds, [100, 50]) }, ctx.org.finance.id);
+    const first = await rec("2020-01-01");
+    await rec("2099-01-01");
+    const events = (await db.select().from(auditEvents).where(eq(auditEvents.entityId, ctx.rfq.id))).filter((e) => e.action === "QUOTE_RECORDED");
+    const last = events[events.length - 1];
+    expect(last.actorUserId).toBe(ctx.org.finance.id);
+    expect(last.payload).toMatchObject({ quoteId: first.quoteId, replaced: true, previousValidUntil: "2020-01-01", validUntil: "2099-01-01" });
+    await expect(awardRfq(ctx.rfq.id, first.quoteId, ctx.org.manager.id)).resolves.toBeDefined();
+  });
+});

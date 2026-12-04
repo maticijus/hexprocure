@@ -8,6 +8,7 @@ import {
   MAX_TOTAL_MINOR,
   missingLineIds,
   quoteTotalMinor,
+  replaceBlocker,
   totalWithinLimit,
   type ComparisonQuote,
 } from "./sourcing";
@@ -172,5 +173,32 @@ describe("totalWithinLimit", () => {
     expect(totalWithinLimit([{ quantity: 1, unitPriceMinor: MAX_TOTAL_MINOR }, { quantity: 1, unitPriceMinor: 1 }])).toBe(false);
     expect(totalWithinLimit([{ quantity: 100_000, unitPriceMinor: 30_000 }])).toBe(false);
     expect(totalWithinLimit([])).toBe(true);
+  });
+});
+
+describe("replaceBlocker", () => {
+  const today = "2026-12-04";
+  const agent = { today, byToken: true };
+
+  it("lets a person replace any quote", () => {
+    expect(replaceBlocker({ validUntil: "2026-01-01" }, { validUntil: null }, { today, byToken: false })).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2027-01-01" }, { today, byToken: false })).toBeNull();
+  });
+
+  it("lets an agent create a quote and re-record one without widening it", () => {
+    expect(replaceBlocker(undefined, { validUntil: null }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-10" }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-05" }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: null }, { validUntil: "2026-12-05" }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: null }, { validUntil: null }, agent)).toBeNull();
+  });
+
+  it("stops an agent replacing an expired quote", () => {
+    expect(replaceBlocker({ validUntil: "2026-12-03" }, { validUntil: "2026-12-03" }, agent)).toMatch(/expired/i);
+  });
+
+  it("stops an agent moving validity later or clearing it", () => {
+    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-11" }, agent)).toMatch(/person/i);
+    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: null }, agent)).toMatch(/person/i);
   });
 });

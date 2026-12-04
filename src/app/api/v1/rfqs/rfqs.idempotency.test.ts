@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db, pool } from "@/lib/db";
 import { quotes, requisitions, rfqs } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
-import { bearerRequest, idParams } from "@/lib/testing/api";
+import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
 import { createApiToken } from "@/lib/services/api-tokens";
 import { POST as create } from "./route";
 import { GET as detail } from "./[id]/route";
@@ -78,5 +78,33 @@ describe("Idempotency-Key on sourcing writes", () => {
     expect(confirmed.status).toBe(403);
     expect((await confirmed.json()).error.message).toMatch(/person|human|owner/i);
     expect(await db.select().from(requisitions)).toHaveLength(0);
+  });
+
+  it("a token cannot re-record an expired quote or widen its validity; a person can", async () => {
+    const org = await seedOrg();
+    const { plaintext } = await createApiToken({
+      name: "agent", userId: org.manager.id, kind: "agent", agentLabel: "Bot",
+      scopes: ["sourcing:write", "sourcing:read"],
+      autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
+    });
+    const made = await (await post(create as Handler, plaintext, "", { title: "T", costCenterId: org.cc.id, lines: [{ description: "Chair", quantity: 1 }], supplierIds: [org.supplier.id] }, null)).json();
+    await post(send, plaintext, `/${made.id}/send`, undefined, null, made.id);
+    const view = async () => (await (await detail(bearerRequest(plaintext, "GET", undefined, `http://x/api/v1/rfqs/${made.id}`), idParams(made.id))).json());
+    const lineId = (await view()).lines[0].id as string;
+    const rec = (validUntil: string | null, token = plaintext) =>
+      recordQuote(bearerRequest(token, "POST", { supplierId: org.supplier.id, validUntil, prices: [{ rfqLineId: lineId, unitPriceMinor: 5 }] }, `http://x/api/v1/rfqs/${made.id}/quotes`), idParams(made.id));
+
+    expect((await rec("2099-01-01")).status).toBe(201);
+    expect((await rec("2099-06-01")).status).toBe(403);
+    expect((await rec(null)).status).toBe(403);
+    expect((await rec("2098-01-01")).status).toBe(201);
+    expect((await view()).quotes[0]).toMatchObject({ validUntil: "2098-01-01", enteredByAgent: "Bot" });
+
+    const cookie = await sessionCookie("MANAGER");
+    const human = await recordQuote(apiRequest(cookie, "POST", { supplierId: org.supplier.id, validUntil: "2020-01-01", prices: [{ rfqLineId: lineId, unitPriceMinor: 5 }] }), idParams(made.id));
+    expect(human.status).toBe(201);
+    expect((await view()).quotes[0].enteredByAgent).toBeNull();
+    expect((await rec("2020-01-01")).status).toBe(403);
+    expect((await rec("2099-01-01")).status).toBe(403);
   });
 });
