@@ -127,6 +127,14 @@ test("chrome is pirate, not English", async ({ page }) => {
   }
 });
 
+test("exception invoice shows the pirate sentence with formatted money", async ({ page }) => {
+  await login(page, "fiona@hexprocure.dev");
+  await page.goto(`/invoices/${invoiceId}`);
+  await expect(page.getByText("Price be off from the order")).toBeVisible();
+  await expect(page.getByText(/Invoiced €160\.00, order says €150\.00\. The price be off\./)).toBeVisible();
+  await expect(page.getByText(/Invoiced €?\d[\d,.]* in total, but only .* received/).first()).toBeVisible();
+});
+
 test("every screen renders without raw keys or placeholders", async ({ page }) => {
   test.setTimeout(180_000);
   await login(page, "admin@hexprocure.dev");

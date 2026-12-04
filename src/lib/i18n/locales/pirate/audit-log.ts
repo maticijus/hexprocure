@@ -23,4 +23,5 @@ export const auditLog: Messages = {
   "audit_log.empty": "No entries in the log match these filters. Calm seas, or the wrong filters.",
   "audit_log.older": "Older entries",
   "audit_log.invalid": "Those filters be no good: {message}",
+  "audit_log.unknown_user": "Unknown crewmate",
 };

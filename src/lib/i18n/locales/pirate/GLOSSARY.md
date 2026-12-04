@@ -1,5 +1,7 @@
 # Pirate English glossary
 
+Plain-term rule: text that discloses automation (for example the supplier mail line) or states a legal or money fact keeps the plain term, with the pirate word in brackets if used at all. Example: "Prepared by a parrot (an automated assistant) on behalf of {owner}." Money-fact sentences keep invoiced, ordered, received and accepted as written.
+
 One word, one meaning. Check this table before you add or change a string.
 The chrome (nav, headers, labels, buttons, cards) is fully pirate. Document nouns (purchase order, invoice) stay recognisable inside sentences and on the PO PDF. A page H1 shows the pirate name plus the English noun in brackets, e.g. "Crow's Nest (Dashboard)"; brackets appear nowhere else (H1s use dedicated `*.page_title` keys where the label is shared; a test enforces this). Nav labels must fit one line at 1440 wide: 18 characters at most.
 

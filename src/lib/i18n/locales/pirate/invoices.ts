@@ -31,4 +31,12 @@ export const invoices: Messages = {
   "invoices.invoice_n": "Invoice {number}",
   "invoices.unmatched_line": "Line not on the manifest",
   "invoices.none": "none",
+  "invoices.po_line_none": "Not on the order",
+  "invoices.po_for_supplier": "PO for {supplier}, {date}",
+  "invoices.exception_UNMATCHED_LINE": "This invoice line be not on the purchase order",
+  "invoices.exception_QUANTITY_MISMATCH": "Invoiced {actual} in total, but only {expected} received. The hold be short.",
+  "invoices.exception_OVER_INVOICED": "Invoiced {actual} in total, ordered {expected}. The merchant be greedy.",
+  "invoices.exception_OVER_INVOICED_AMOUNT": "Invoiced {actual} in total, ordered {expected}. The merchant be greedy.",
+  "invoices.exception_SERVICE_NOT_ACCEPTED": "Invoiced {actual} in total, accepted {expected}. Work not yet signed off.",
+  "invoices.exception_PRICE_MISMATCH": "Invoiced {actual}, order says {expected}. The price be off.",
 };
