@@ -73,6 +73,13 @@ stateDiagram-v2
 ### 2.6 Attachments
 - Files on requisitions, POs, invoices. Allowlist pdf/png/jpeg/webp/txt/zip, ≤10 MB, stored on local disk (`file-store.ts`) under a random storage key. Delete by uploader or ADMIN.
 
+### 2.6a Contracts
+A register of supplier contracts for a 5 to 200 person company: title, type, supplier, owner, start and end date, notice period, auto-renew with a renewal term, total value, cost center, notes, and the signed document attached. There is no clause library, redlining, e-signature or AI extraction.
+- Stored status is only DRAFT, ACTIVE or TERMINATED. Allowed moves: DRAFT to ACTIVE, ACTIVE to TERMINATED (reason required). Only DRAFT contracts can be deleted or fully edited. An ACTIVE contract takes only notes and owner edits plus an explicit end-date extension (`renew`).
+- Effective status for a given day (`src/domain/contracts.ts`, pure, today is always passed in): EXPIRED when the running term has ended; EXPIRING from `CONTRACT_ALERT_DAYS` (default 60) before the notice deadline until the end date; otherwise ACTIVE. Notice deadline is end date minus notice period days (the end date itself when there is no notice period); open-ended contracts have no deadline and never expire.
+- Auto-renew contracts never become EXPIRED. The running term is the stored end date, rolled forward in whole renewal terms (always counted from the stored end date, so a 31 January end stays on month-end) until it is today or later. The next renewal end date is shown, but stored dates are never changed by the clock.
+- Alerts: the dashboard card "Contracts needing attention" (max 5) and `GET /contracts/expiring` list contracts at or past their notice deadline. When `INTEGRATION_DISPATCH_INTERVAL_MS` is set the in-process scheduler also queues one `CONTRACT_EXPIRING` mail event to the owner per contract and notice deadline (`last_alerted_for_deadline`), delivered by the email connector (log only when `SMTP_URL` is unset). Without the scheduler, use the card and the API.
+
 ### 2.7 Money
 All amounts are integers in minor units wrapped in `Money` (`src/domain/money.ts`). Arithmetic refuses mixed currencies, fractional minor units, and negative results unless allowed. Supported currencies: EUR, USD, GBP, CZK, PLN, CHF (requisition default EUR); display uses each currency's own fraction digits.
 
@@ -120,7 +127,7 @@ flowchart LR
 - `GET /analytics/spend?groupBy=supplier|costCenter|month&from&to`: totals and document counts from approved invoices. FINANCE/ADMIN only (`groupBy` defaults to `supplier`).
 
 ## 5. UI surfaces
-Dashboard, Requisitions (list, new, detail), Sourcing (RFQ list, new, detail with quote comparison), Approvals inbox (inline approve/reject), Purchase orders (list, detail), Invoices (list, new, detail), Suppliers (list, detail), Attachments, Recurring templates, Analytics, Login. The requisition to PO to receipt to invoice flow runs in the UI and is covered by E2E tests. Server-rendered App Router pages with small client components.
+Dashboard, Requisitions (list, new, detail), Sourcing (RFQ list, new, detail with quote comparison), Approvals inbox (inline approve/reject), Purchase orders (list, detail), Invoices (list, new, detail), Suppliers (list, detail), Contracts (list, new, edit, detail), Attachments, Recurring templates, Analytics, Login. The requisition to PO to receipt to invoice flow runs in the UI and is covered by E2E tests. Server-rendered App Router pages with small client components.
 
 ## 6. API surface (all under `/api/v1`)
 
@@ -133,6 +140,7 @@ Dashboard, Requisitions (list, new, detail), Sourcing (RFQ list, new, detail wit
 | Purchase orders | `POST purchase-orders/:id/receipts`, `GET purchase-orders/:id/pdf`, `POST purchase-orders/:id/send`, `POST purchase-orders/:id/cancel`, `GET purchase-orders/:id/lines` |
 | Invoices | `POST invoices`, `POST invoices/:id/match`, `POST invoices/:id/approve`, `POST invoices/extract` |
 | Attachments | `GET/POST attachments`, `GET/DELETE attachments/:id` |
+| Contracts | `GET/POST contracts`, `GET contracts/expiring`, `GET/PATCH/DELETE contracts/:id`, `POST contracts/:id/activate`, `contracts/:id/renew`, `contracts/:id/terminate` |
 | Recurring | `GET/POST order-templates`, `POST order-templates/run` |
 | Integrations | `POST integrations/dispatch`, `GET integrations/qbo/connect`, `GET integrations/qbo/callback`, `POST integrations/qbo/disconnect`, `GET integrations/qbo/status` |
 | Analytics | `GET analytics/summary`, `GET analytics/spend` |
@@ -143,7 +151,7 @@ Dashboard, Requisitions (list, new, detail), Sourcing (RFQ list, new, detail wit
 Errors: `{ error: { code, message } }`; domain errors mapped centrally in `lib/api/helpers.ts` (400 validation, 401/403 auth, 404, 409 state, 422 domain rule).
 
 ## 7. Data model (Postgres, Drizzle)
-`users`, `sessions`, `suppliers`, `cost_centers`, `approval_rules`, `budgets`, `budget_reservations`, `requisitions`, `requisition_lines`, `approvals`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines`, `api_tokens`, `order_templates`, `order_template_lines`, `integrations_connections`, `qbo_sync_map`, `attachments`, `audit_events`, `integration_events`, `llm_usage`, `rfqs`, `rfq_lines`, `rfq_suppliers`, `quotes`, `quote_lines`. All money columns are `*_minor` integers with a `currency` text column.
+`users`, `sessions`, `suppliers`, `cost_centers`, `approval_rules`, `budgets`, `budget_reservations`, `requisitions`, `requisition_lines`, `approvals`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines`, `api_tokens`, `order_templates`, `order_template_lines`, `integrations_connections`, `qbo_sync_map`, `attachments`, `contracts`, `audit_events`, `integration_events`, `llm_usage`, `rfqs`, `rfq_lines`, `rfq_suppliers`, `quotes`, `quote_lines`. All money columns are `*_minor` integers with a `currency` text column.
 
 ## 8. Quality and operations
 - Vitest: 50 test files, 421 tests against Postgres 16. Coverage thresholds are 80 % for branches, functions, lines and statements over `src/domain`, `src/lib/services` and `src/lib/api`.

@@ -25,6 +25,9 @@ Every state change appends an immutable audit event (`who`, `what`, `when`, payl
 ### Sourcing
 
 When a purchase is worth comparing, open an RFQ (request for quotation) instead of a requisition. Pick the lines and two or three suppliers, send it, then enter the prices each supplier gives you. The RFQ page lays the quotes side by side: suppliers as columns, lines as rows, a totals row, and the lowest total and lowest line prices marked in text as well as colour. Incomplete, withdrawn and expired quotes stay visible but are never marked best. Awarding a complete quote creates a draft requisition for the RFQ creator with the winning supplier and prices, and from there approval, budget and PO work as before. Buyers (MANAGER, FINANCE, ADMIN) send, quote and award; anyone can draft an RFQ. There is no supplier portal, no auction and no scoring model. Sending emails the address stored on each supplier when `SMTP_URL` is set and says who was not emailed when it is not.
+### Contracts
+
+A register of supplier contracts with dates, value, owner, a notice period and the signed document attached. Each contract shows its notice deadline (end date minus notice period) and is flagged EXPIRING from `CONTRACT_ALERT_DAYS` (default 60) days before it, so a renewal or lapse does not surprise you. Auto-renewing contracts show the next renewal date without silently rewriting stored dates. The dashboard has a "Contracts needing attention" card, `GET /api/v1/contracts/expiring` lists the same, and with `INTEGRATION_DISPATCH_INTERVAL_MS` set the owner also gets one mail per notice deadline. No clause library, redlining, e-signature or AI extraction. See [docs/functional-spec.md](docs/functional-spec.md) §2.6a.
 
 ### Approval engine
 
@@ -159,7 +162,7 @@ Email and password login at `/login`. Registration is API-only (`POST /api/v1/au
 
 ## UI
 
-A sidebar groups the work areas: dashboard, requisitions, approvals, purchase orders, invoices, analytics, recurring orders, attachments and suppliers. The dashboard shows KPI cards (open requisitions, monthly budget, reserved spend, invoice exceptions) and a budget utilization bar. The approval inbox lets an approver approve or reject inline. List views use color-coded status pills, and detail pages cover requisitions, purchase orders, invoices and suppliers. The requisition form takes multiple lines and a currency. Invoice capture prefills the form from OCR.
+A sidebar groups the work areas: dashboard, requisitions, approvals, purchase orders, invoices, analytics, recurring orders, attachments, suppliers and contracts. The dashboard shows KPI cards (open requisitions, monthly budget, reserved spend, invoice exceptions) and a budget utilization bar. The approval inbox lets an approver approve or reject inline. List views use color-coded status pills, and detail pages cover requisitions, purchase orders, invoices and suppliers. The requisition form takes multiple lines and a currency. Invoice capture prefills the form from OCR.
 
 An Admin group in the sidebar holds the master data pages: Manage suppliers, Cost centers, Budgets and Approval rules (`/admin/...`). Each page lists the records, has a create form and an edit form, and archives a record instead of deleting it. Suppliers and cost centers also take a CSV upload. ADMIN sees all four pages; FINANCE sees suppliers and budgets and can create and edit there, but not archive or import. Archived suppliers and cost centers cannot be picked on new requisitions. The suppliers list links to the admin form, and each supplier has a detail page with its purchase orders and invoices.
 

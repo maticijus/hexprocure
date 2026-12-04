@@ -87,7 +87,7 @@ One currency per RFQ; money is integer minor units. Quotes are entered by a buye
 - `POST /rfqs/:id/award` - body `{ quoteId, costCenterId?, confirmExpired? }`. Needs status SENT or CLOSED and a RECEIVED quote that prices every line. In one transaction under a row lock it sets AWARDED and creates a DRAFT requisition owned by the RFQ creator with the awarded supplier, the RFQ lines and the quoted unit prices, stores its id in `requisition_id`, and writes audit events on the RFQ and the requisition. `costCenterId` is required only when the RFQ has none; if the RFQ has one and the body names a different one, 400. A quote past its `validUntil` date is refused with 409 unless `confirmExpired: true`; an API token request that sets it gets 403, so an agent must ask the person who owns the token. Totals above 2147483647 minor units are refused with 400, here and on `POST /requisitions` and order templates. Returns 201 `{ rfqId, requisitionId, totalMinor }`. A second or concurrent award gets 409. The requisition then follows the normal submit, approval, budget and PO flow.
 
 ### Attachments
-- `POST /attachments` - multipart: `file`, `entityType` (requisition | purchase_order | invoice), `entityId`. Allowlist: pdf/png/jpeg/webp/txt/zip, <=10 MB
+- `POST /attachments` - multipart: `file`, `entityType` (requisition | purchase_order | invoice | contract), `entityId`. Allowlist: pdf/png/jpeg/webp/txt/zip, <=10 MB
 - `GET /attachments` - lists attachment metadata (id, entityType, entityId, filename, sizeBytes, uploadedByUserId, createdAt)
 - `GET /attachments/:id` - streamed download
 - `DELETE /attachments/:id` - uploader or ADMIN only
@@ -110,6 +110,17 @@ Bodies (all validation failures come back together as one 400 `VALIDATION`, mess
 Archived suppliers and cost centers are left out of `GET /meta/options` and rejected by `POST /requisitions` (400). Archived approval rules are ignored when a requisition is submitted; an archived budget counts as no budget when ordering.
 
 - `POST /suppliers/import`, `POST /cost-centers/import` - ADMIN only. Body `text/csv`, at most 1 MB and 2,000 rows, header `name,email` (suppliers) or `name` (cost centers). Rows upsert by name among active records, ignoring case. Response `{ created, updated, skipped, errors: [{ row, message }] }`; `row` counts the header as line 1 and rejected rows are listed, not counted.
+
+### Contracts
+Supplier contracts with dates, value, owner and the signed document (attach it with `POST /attachments`, `entityType=contract`). All dates are calendar dates (`YYYY-MM-DD`), amounts are integer minor units. Reads are open to every authenticated role, writes need ADMIN or FINANCE.
+- `GET /contracts?status&supplierId&ownerId&expiringWithinDays&limit` - `{ contracts }`, newest number first (sorted by notice deadline when `expiringWithinDays` is set). `status` is one of DRAFT, ACTIVE, EXPIRING, EXPIRED, TERMINATED (the computed status). `limit` 1 to 500, default 100.
+- `GET /contracts/expiring?days=N` - `{ days, contracts }`: ACTIVE or EXPIRING contracts whose notice deadline (the end date when there is no notice period) is at most N days away, including ones already past their deadline but not yet ended, sorted by deadline. `days` defaults to `CONTRACT_ALERT_DAYS` (60).
+- `GET /contracts/:id`, `POST /contracts`, `PATCH /contracts/:id`, `DELETE /contracts/:id` (DRAFT only; 409 while attachments exist).
+- `POST /contracts/:id/activate` (DRAFT to ACTIVE), `POST /contracts/:id/renew` `{ endDate }` (extends the end date of an ACTIVE contract; must be after the running term's end and not in the past), `POST /contracts/:id/terminate` `{ reason }` (ACTIVE to TERMINATED, reason required).
+- Create body: `{ supplierId, title, type: MSA|SUPPLY|SERVICE|LICENCE|LEASE|NDA|OTHER, startDate, endDate?, noticePeriodDays?, autoRenew?, renewalTermMonths?, totalValueMinor?, currency?, ownerUserId, costCenterId?, notes? }`. `endDate` and `costCenterId` null means open ended and none. `autoRenew` needs `renewalTermMonths` and `endDate`; `endDate` may not be before `startDate`. All validation failures return together as one 400.
+- PATCH: every field while DRAFT; while ACTIVE only `notes` and `ownerUserId` (400 otherwise, use `renew` for the end date); TERMINATED is read only (409).
+- Every contract is returned with computed fields next to the stored ones: `effectiveStatus`, `noticeDeadline`, `currentEnd`, `nextRenewalEnd` (auto-renew only), `daysToDeadline`, `daysToEnd`, `supplierName`, `ownerName`. Stored dates are never rewritten by the passage of time.
+- Audit actions: CREATED, UPDATED, ACTIVATED, RENEWED (`{ from, to }`), TERMINATED (`{ reason }`), DELETED.
 
 ### Recurring order templates
 - `POST /order-templates` - `{ name, supplierId, costCenterId, cadence: MONTHLY|QUARTERLY|YEARLY, nextRunDate?, lines: [{ description, quantity, unitPriceMinor, kind? }] }`
@@ -170,3 +181,5 @@ Quote:       RECEIVED ⇄ WITHDRAWN (re-entering a quote makes it RECEIVED again
 | Create or edit suppliers and budgets | – | – | ✓ | ✓ |
 | Create or edit cost centers and approval rules | – | – | – | ✓ |
 | Archive any master data record, CSV import | – | – | – | ✓ |
+| Read contracts and the expiring list | ✓ | ✓ | ✓ | ✓ |
+| Create, edit, activate, renew, terminate, delete contracts | – | – | ✓ | ✓ |
