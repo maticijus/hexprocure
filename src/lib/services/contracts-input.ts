@@ -18,6 +18,7 @@ export interface ContractInput {
   ownerUserId: string;
   costCenterId: string | null;
   notes: string | null;
+  categoryId?: string | null;
 }
 
 const MAX_MINOR = Number.MAX_SAFE_INTEGER;
@@ -42,6 +43,7 @@ export function parseContractInput(body: unknown, partial = false): Partial<Cont
     ownerUserId: r.uuid("ownerUserId"),
     costCenterId: r.optionalUuid("costCenterId"),
     notes: r.optionalString("notes"),
+    categoryId: r.optionalUuid("categoryId"),
   });
   r.done();
   return input;
@@ -88,7 +90,7 @@ export function parseContractFilters(params: URLSearchParams) {
   if (status && !(EFFECTIVE_STATUSES as readonly string[]).includes(status)) {
     errors.push(`status must be one of ${EFFECTIVE_STATUSES.join(", ")}`);
   }
-  for (const name of ["supplierId", "ownerId"]) {
+  for (const name of ["supplierId", "ownerId", "categoryId"]) {
     const value = params.get(name);
     if (value && !isUuid(value)) errors.push(`${name} must be a valid id`);
   }
@@ -96,6 +98,7 @@ export function parseContractFilters(params: URLSearchParams) {
     status: status as (typeof EFFECTIVE_STATUSES)[number] | undefined,
     supplierId: params.get("supplierId") || undefined,
     ownerId: params.get("ownerId") || undefined,
+    categoryId: params.get("categoryId") || undefined,
     expiringWithinDays: queryInt(params, "expiringWithinDays", 0, 3650, errors),
     ...pageFrom(params, errors),
   };

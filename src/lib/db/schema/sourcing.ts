@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { costCenters, requisitions, suppliers, users } from "../schema";
+import { categories, costCenters, requisitions, suppliers, users } from "../schema";
 
 export const rfqStatus = pgEnum("rfq_status", ["DRAFT", "SENT", "CLOSED", "AWARDED", "CANCELLED"]);
 export const quoteStatus = pgEnum("quote_status", ["RECEIVED", "WITHDRAWN"]);
@@ -34,10 +34,12 @@ export const rfqs = pgTable(
     costCenterId: uuid("cost_center_id").references(() => costCenters.id),
     awardedQuoteId: uuid("awarded_quote_id").references((): AnyPgColumn => quotes.id),
     requisitionId: uuid("requisition_id").references(() => requisitions.id),
+    categoryId: uuid("category_id").references(() => categories.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("rfqs_category_idx").on(t.categoryId),
     uniqueIndex("rfqs_requisition_uq").on(t.requisitionId).where(sql`${t.requisitionId} IS NOT NULL`),
     check(
       "rfqs_awarded_complete",

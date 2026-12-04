@@ -1,12 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
 
 /** SQL twin of analyzeContract in src/domain/contracts.ts. The domain stays the definition: a test
- *  compares both over every boundary day. Columns: id, number, supplier_id, owner_user_id, created_at,
+ *  compares both over every boundary day. Columns: id, number, supplier_id, owner_user_id, category_id, created_at,
  *  status, last_alerted_for_deadline, current_end, deadline, eff (the effective status). */
 export function effectiveContracts(today: string, alertDays: number): SQL {
   const t = sql`${today}::date`;
   return sql`(
-    SELECT c.id, c.number, c.supplier_id, c.owner_user_id, c.created_at, c.status, c.last_alerted_for_deadline,
+    SELECT c.id, c.number, c.supplier_id, c.owner_user_id, c.category_id, c.created_at, c.status, c.last_alerted_for_deadline,
            e.current_end, e.deadline,
            CASE
              WHEN c.status <> 'ACTIVE' THEN c.status::text

@@ -8,6 +8,7 @@ export const rfqStatuses = rfqStatus.enumValues;
 
 export interface RfqListQuery {
   status?: (typeof rfqStatuses)[number];
+  categoryId?: string;
   limit: number;
   offset: number;
 }
@@ -23,11 +24,12 @@ export async function listRfqs(q: RfqListQuery) {
       dueDate: rfqs.dueDate,
       createdAt: rfqs.createdAt,
       createdBy: rfqs.createdBy,
+      categoryId: rfqs.categoryId,
       supplierCount: sql<number>`(SELECT count(*)::int FROM rfq_suppliers rs WHERE rs.rfq_id = "rfqs"."id")`,
       quoteCount: sql<number>`(SELECT count(*)::int FROM quotes qt WHERE qt.rfq_id = "rfqs"."id" AND qt.status = 'RECEIVED')`,
     })
     .from(rfqs)
-    .where(q.status ? eq(rfqs.status, q.status) : undefined)
+    .where(and(q.status ? eq(rfqs.status, q.status) : undefined, q.categoryId ? eq(rfqs.categoryId, q.categoryId) : undefined))
     .orderBy(desc(rfqs.createdAt), asc(rfqs.id))
     .limit(q.limit)
     .offset(q.offset);
