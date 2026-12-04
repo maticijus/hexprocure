@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
+import { listSupplierRfqs } from "@/lib/services/sourcing";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     GROUP BY po.id ORDER BY po.created_at DESC`)).rows as unknown as PoRow[];
   const invoices = (await db.execute(sql`
     SELECT id, number, status FROM invoices WHERE supplier_id = ${id} ORDER BY created_at DESC`)).rows as unknown as InvoiceRow[];
+  const rfqs = await listSupplierRfqs(id);
 
   return (
     <div>
@@ -64,6 +66,30 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
               </tr>
             ))}
             {invoices.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">{t("suppliers.no_invoices")}</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+      <Card title={t("sourcing.rfqs_for_supplier")}>
+        <table className="w-full text-sm">
+          <thead><tr className={TABLE_HEAD}>
+            <th className="px-5 py-3">{t("sourcing.rfq")}</th><th className="px-5 py-3">{t("sourcing.col_title")}</th>
+            <th className="px-5 py-3">{t("common.status")}</th><th className="px-5 py-3">{t("sourcing.quote_status")}</th>
+            <th className="px-5 py-3">{t("common.total")}</th>
+          </tr></thead>
+          <tbody>
+            {rfqs.map((r) => (
+              <tr key={r.rfqId} className="border-t border-gray-50">
+                <td className="px-5 py-3 font-mono text-xs"><Link href={`/sourcing/${r.rfqId}`} className="text-[var(--brand)] hover:underline">{r.number}</Link></td>
+                <td className="px-5 py-3">{r.title}</td>
+                <td className="px-5 py-3"><StatusPill status={r.rfqStatus} /></td>
+                <td className="px-5 py-3">
+                  {r.quoteStatus ? <StatusPill status={r.quoteStatus} /> : t("sourcing.no_quote")}
+                  {r.awarded && <span className="ml-2 text-xs font-semibold text-green-800">✓ {t("sourcing.awarded")}</span>}
+                </td>
+                <td className="px-5 py-3">{r.totalMinor === null ? "-" : formatMoney(r.totalMinor, r.currency)}</td>
+              </tr>
+            ))}
+            {rfqs.length === 0 && <tr><td colSpan={5} className="px-5 py-6 text-center text-gray-400">{t("sourcing.no_rfqs_for_supplier")}</td></tr>}
           </tbody>
         </table>
       </Card>

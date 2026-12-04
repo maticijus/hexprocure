@@ -8,6 +8,7 @@ const NAV: { href: string; label: PlainKey; icon: string }[] = [
   { href: "/dashboard", label: "nav.dashboard", icon: "▦" },
   { href: "/requisitions", label: "nav.requisitions", icon: "✎" },
   { href: "/approvals", label: "nav.approvals", icon: "✓" },
+  { href: "/sourcing", label: "sourcing.nav", icon: "⚖" },
   { href: "/purchase-orders", label: "nav.purchase_orders", icon: "▤" },
   { href: "/analytics", label: "nav.analytics", icon: "▲" },
   { href: "/invoices", label: "nav.invoices", icon: "€" },
