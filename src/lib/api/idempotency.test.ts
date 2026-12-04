@@ -98,12 +98,10 @@ describe("Idempotency-Key", () => {
 
   it("never re-claims an unfinished key, however old: a slow handler must not run twice", async () => {
     const { plaintext, body } = await setup();
-    const [tok] = await db.select().from(apiTokens);
-    const hash = "stale";
-    await db.insert(idempotencyKeys).values({ tokenId: tok.id, key: "old", requestHash: hash, createdAt: new Date(Date.now() - 11 * 60_000) });
-    const res = await post(plaintext, body, "old");
-    expect(res.status).toBe(409);
-    expect(await db.select().from(requisitions)).toHaveLength(0);
+    expect((await post(plaintext, body, "old")).status).toBe(201);
+    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 11 * 60_000) });
+    expect((await post(plaintext, body, "old")).status).toBe(409);
+    expect(await db.select().from(requisitions)).toHaveLength(1);
   });
 
   it("answers 409 for a fresh in-flight key", async () => {

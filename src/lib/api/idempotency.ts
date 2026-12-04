@@ -1,13 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { idempotencyKeys } from "@/lib/db/schema";
 import type { Actor } from "./helpers";
 
 const MAX_KEY_LENGTH = 200;
-/** A claim whose handler never finished (crash) can be taken over after this long. */
-const IN_FLIGHT_MINUTES = 10;
 const COMPLETED_HOURS = 24;
 
 const SUPPORTED: readonly (readonly [string, string])[] = [
@@ -36,15 +34,12 @@ const fail = (status: number, code: string, message: string) =>
 
 const claimed = (tokenId: string, key: string) => and(eq(idempotencyKeys.tokenId, tokenId), eq(idempotencyKeys.key, key));
 
-/** Opportunistic cleanup on every claim, no scheduler: finished keys live 24h,
- *  claims that never finished 10 minutes. */
+/** Opportunistic cleanup on every claim, no scheduler. Every key, finished or not,
+ *  lives 24h. An unfinished claim is never taken over earlier: a handler that is
+ *  merely slow would otherwise run twice. After a crash the retry gets 409 until
+ *  the key expires. */
 async function purgeExpired() {
-  await db.delete(idempotencyKeys).where(
-    or(
-      lt(idempotencyKeys.createdAt, sql`now() - interval '${sql.raw(String(COMPLETED_HOURS))} hours'`),
-      and(isNull(idempotencyKeys.statusCode), lt(idempotencyKeys.createdAt, sql`now() - interval '${sql.raw(String(IN_FLIGHT_MINUTES))} minutes'`)),
-    ),
-  );
+  await db.delete(idempotencyKeys).where(lt(idempotencyKeys.createdAt, sql`now() - interval '${sql.raw(String(COMPLETED_HOURS))} hours'`));
 }
 
 /** Replay protection for agent retries. Applies only to token requests that send
