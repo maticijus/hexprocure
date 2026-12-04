@@ -50,3 +50,32 @@ describe("draft_requisition line category", () => {
     expect(out.missing_fields[0].candidates.length).toBeGreaterThan(0);
   });
 });
+
+describe("category on create_rfq and draft_contract", () => {
+  const rfqArgs = { title: "T", lines: [{ description: "x", quantity: 1 }], suppliers: [SUP], request_id: "c1" };
+  const routes = { ...base, "POST /rfqs": created({ id: "r", number: "R", status: "DRAFT" }), "POST /contracts": created({ id: "c", status: "DRAFT" }), "GET /categories": categories };
+
+  it("sends categoryId when the category matches exactly", async () => {
+    const { client, calls } = await connectTo(routes);
+    await client.callTool({ name: "create_rfq", arguments: { ...rfqArgs, category: "hardware" } });
+    await client.callTool({ name: "draft_contract", arguments: { supplier: SUP, title: "T", type: "MSA", start_date: "2027-01-01", category: HW, request_id: "c2" } });
+    const bodies = calls.filter((c) => c.method === "POST").map((c) => c.body as { categoryId?: string });
+    expect(bodies.map((b) => b.categoryId)).toEqual([HW, HW]);
+  });
+
+  it("creates nothing for a category that is unknown or ambiguous", async () => {
+    const { client, calls } = await connectTo(routes);
+    for (const category of ["software", "Furniture"]) {
+      const out = parsed(await client.callTool({ name: "create_rfq", arguments: { ...rfqArgs, category } }));
+      expect(out.created).toBe(false);
+      expect(out.missing_fields[0]).toMatchObject({ field: "category" });
+    }
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("does not fetch categories when none is given", async () => {
+    const { client, calls } = await connectTo(routes);
+    await client.callTool({ name: "create_rfq", arguments: rfqArgs });
+    expect(calls.some((c) => c.path === "/categories")).toBe(false);
+  });
+});
