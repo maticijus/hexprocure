@@ -1,5 +1,6 @@
 import { admin } from "./en/admin";
 import { agentTokens } from "./en/agent-tokens";
+import { auditLog } from "./en/audit-log";
 import { analytics } from "./en/analytics";
 import { app } from "./en/app";
 import { approvals } from "./en/approvals";
@@ -24,6 +25,7 @@ import { suppliers } from "./en/suppliers";
 export const en = {
   ...admin,
   ...agentTokens,
+  ...auditLog,
   ...analytics,
   ...app,
   ...approvals,
