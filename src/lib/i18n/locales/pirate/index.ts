@@ -5,7 +5,9 @@ import { analytics } from "./analytics";
 import { app } from "./app";
 import { approvals } from "./approvals";
 import { attachments } from "./attachments";
+import { categories } from "./categories";
 import { common } from "./common";
+import { contracts } from "./contracts";
 import { dashboard } from "./dashboard";
 import { enums } from "./enums";
 import { invoices } from "./invoices";
@@ -16,6 +18,7 @@ import { purchaseOrders } from "./purchase-orders";
 import { qbo } from "./qbo";
 import { recurring } from "./recurring";
 import { requisitions } from "./requisitions";
+import { sourcing } from "./sourcing";
 import { suppliers } from "./suppliers";
 
 export const pirate = definePack("en-x-pirate", {
@@ -25,7 +28,9 @@ export const pirate = definePack("en-x-pirate", {
   ...app,
   ...approvals,
   ...attachments,
+  ...categories,
   ...common,
+  ...contracts,
   ...dashboard,
   ...enums,
   ...invoices,
@@ -36,5 +41,6 @@ export const pirate = definePack("en-x-pirate", {
   ...qbo,
   ...recurring,
   ...requisitions,
+  ...sourcing,
   ...suppliers,
 });

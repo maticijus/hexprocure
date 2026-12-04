@@ -98,7 +98,8 @@ describe("pirate locale", () => {
       "analytics.spend_analytics", "recurring.recurring_orders", "attachments.attachments", "admin.manage_approval_rules",
       "admin.manage_budgets", "admin.manage_cost_centers", "admin.manage_suppliers", "requisitions.new_requisition",
       "requisitions.requisition_n", "invoices.new_invoice", "suppliers.page_title", "invoices.page_title",
-      "requisitions.page_title", "agent_tokens.page_title",
+      "requisitions.page_title", "agent_tokens.page_title", "contracts.contracts", "contracts.new_contract_title",
+      "contracts.edit_contract_title", "sourcing.title", "sourcing.new_title", "categories.manage",
     ]);
     const bracketed = Object.entries(locales.pirate.messages)
       .filter(([k, v]) => !h1.has(k) && /\([A-Z][a-z]+( [A-Za-z]+)*\)|\((email|password|invoice)\)/.test(v ?? ""))

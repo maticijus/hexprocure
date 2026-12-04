@@ -76,11 +76,23 @@ The chrome (nav, headers, labels, buttons, cards) is fully pirate. Document noun
 | monthly / quarterly / yearly | every moon / every season / every voyage | |
 | Work accepted | Work be done, aye | |
 | Received goods | Hauled in | |
-| RFQ | RFQ | keep the acronym; "Request fer Quote" once |
-| Quote | Quote | |
-| Award | Award | verb "Award the plunder" |
-| Contract | Contract | "Articles" in prose |
-| Renewal | Renewal | "Renew the articles" in prose |
-| Notice period | Notice period | "warnin' afore leavin' port" in help text |
-| Category | Category | "hold" in jokes |
-| Preferred supplier | Preferred merchant | |
+| Sourcing | Merchant Hunt | nav and H1 |
+| RFQ | Call fer Quotes | button "+ Call fer Quotes"; table header "Quote call"; the English acronym RFQ appears only in the H1 of the new-RFQ page |
+| Quote | Bid | "Bids" for the plural; "Record quote" = "Log a bid" |
+| Quote comparison | Bids side by side | |
+| Lowest | Cheapest | |
+| Award | Give the plunder | "Give the plunder t' {supplier}"; status AWARDED = Plunder awarded |
+| Withdraw quote | Pull the bid | status WITHDRAWN = Bid pulled |
+| Contract | Ship's Articles (nav, H1); "contract" in sentences | |
+| Contract type MSA / SUPPLY / SERVICE / LICENCE / LEASE / NDA | Master articles / Supply run / Crew service / Letter o' marque / Berth lease / Secret oath | |
+| Contract status ACTIVE / EXPIRING / EXPIRED / TERMINATED | Under sail / Nearin' the rocks / Run aground / Cut loose | |
+| Activate (contract) | Set sail | |
+| Terminate | Cut loose | |
+| Renewal / auto-renew | Renewal / renews by itself | |
+| Notice period | Warnin' period | days a party must warn afore leavin' port |
+| Notice deadline ("Notice by") | Warn by | card "Articles Needin' Attention" |
+| Category | Cargo Hold | nav "Cargo Holds"; "category" in sentences |
+| Preferred supplier | Favoured merchant | marker "favoured" |
+| Spend by category | Hold (column label) | |
+| Uncategorised | Unsorted | |
+| Spending limit (agent) | Spendin' limit | parrot may spend up to it before the Cap'n must nod |

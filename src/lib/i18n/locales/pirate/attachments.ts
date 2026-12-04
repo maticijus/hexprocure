@@ -21,4 +21,6 @@ export const attachments: Messages = {
   "attachments.entity_po": "PO {id} ({status})",
   "attachments.entity_invoice": "Invoice {number}",
   "attachments.meta_line": "{type} · {size} KB",
+  "attachments.type_contract": "Contract",
+  "attachments.entity_contract": "Contract {number}: {title}",
 };

@@ -7,7 +7,7 @@ export const agentTokens: Messages = {
   "agent_tokens.name": "Token name",
   "agent_tokens.label": "Parrot's name in the ship's log (the audit trail)",
   "agent_tokens.scopes": "Scopes (what the parrot may squawk; never more than its Cap'n's role allows)",
-  "agent_tokens.limits": "Auto-aye limits (leave blank so every order still goes through normal approval)",
+  "agent_tokens.limits": "Spendin' limits (the most the parrot may auto-aye alone; leave blank so every order still needs a nod)",
   "agent_tokens.per_order": "Per order",
   "agent_tokens.per_day": "Per 24 hours, all orders together",
   "agent_tokens.currency": "Coin",
