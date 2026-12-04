@@ -46,6 +46,17 @@ export function parseCategoryInput(body: unknown, partial = false): Partial<Cate
   return input;
 }
 
+export function parseCategorySuppliers(body: unknown): CategorySupplierInput[] {
+  const list = new BodyReader(body).items("suppliers", 500);
+  return list.map((item) => {
+    const reader = new BodyReader(item);
+    const supplierId = reader.uuid("supplierId");
+    const preferred = reader.optionalBool("preferred");
+    reader.done();
+    return { supplierId: supplierId!, preferred: preferred ?? false };
+  });
+}
+
 export async function listCategories(opts: { includeArchived?: boolean } = {}) {
   return db
     .select()
@@ -73,7 +84,7 @@ function rule(check: () => void): void {
   }
 }
 
-function assertNameAllowed(name: string | undefined): void {
+export function assertNameAllowed(name: string | undefined): void {
   if (name?.toLowerCase() === UNCATEGORISED_KEY.toLowerCase()) {
     throw new DomainError("VALIDATION", `"${UNCATEGORISED_KEY}" is reserved for lines without a category`);
   }

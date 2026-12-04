@@ -1,11 +1,12 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { costCenters, suppliers } from "@/lib/db/schema";
+import { categories, costCenters, suppliers } from "@/lib/db/schema";
 import { parseCsv } from "@/lib/csv";
 import { BodyReader } from "@/lib/api/validate";
 import { audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import { nameConflict as supplierConflict } from "./suppliers";
 import { nameConflict as costCenterConflict } from "./cost-centers";
+import { assertNameAllowed } from "./categories";
 
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 export const MAX_IMPORT_ROWS = 2000;
@@ -108,6 +109,44 @@ export async function importCostCenters(text: string, actorUserId: string): Prom
     } catch (error) {
       throw costCenterConflict(error, name!);
     }
+    return "created";
+  });
+}
+
+/** Creates categories whose name is new under their parent; known names are skipped.
+ *  `parent` names an active top-level category, so list parents before children. */
+export async function importCategories(text: string, actorUserId: string): Promise<ImportResult> {
+  return importRows(text, ["name", "code", "parent"], async (tx, row) => {
+    const reader = new BodyReader(row);
+    const name = reader.string("name");
+    const code = reader.optionalString("code");
+    const parentName = reader.optionalString("parent", 200);
+    reader.done();
+    assertNameAllowed(name);
+    let parentId: string | null = null;
+    if (parentName) {
+      const [parent] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(sql`lower(${categories.name}) = lower(${parentName})`, isNull(categories.parentId), isNull(categories.archivedAt)));
+      if (!parent) throw new DomainError("VALIDATION", `Parent category "${parentName}" not found`);
+      parentId = parent.id;
+    }
+    const [known] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(
+        and(
+          sql`lower(${categories.name}) = lower(${name})`,
+          isNull(categories.archivedAt),
+          parentId ? eq(categories.parentId, parentId) : isNull(categories.parentId),
+        ),
+      );
+    if (known) return "skipped";
+    await tx.transaction(async (sp) => {
+      const [created] = await sp.insert(categories).values({ name: name!, code: code ?? null, parentId }).returning();
+      await audit(sp, "category", created.id, "CREATED", actorUserId, { source: "csv" });
+    });
     return "created";
   });
 }

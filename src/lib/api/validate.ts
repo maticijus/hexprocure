@@ -157,6 +157,25 @@ export class BodyReader {
     return value;
   }
 
+  /** The array under `field`; each item is validated by the caller. */
+  items(field: string, max: number): unknown[] {
+    const value = this.body[field];
+    if (!Array.isArray(value)) throw new DomainError("VALIDATION", `${field} must be a list`);
+    if (value.length > max) throw new DomainError("VALIDATION", `${field} may have at most ${max} entries`);
+    return value;
+  }
+
+  optionalBool(field: string): boolean | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== "boolean") {
+      this.errors.push(`${field} must be true or false`);
+      return undefined;
+    }
+    return value;
+  }
+
   /** null or an empty string clears the value. */
   optionalString(field: string, max = 40): string | null | undefined {
     if (this.skip(field)) return undefined;

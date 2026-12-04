@@ -1,6 +1,7 @@
 import type { MasterDataResource } from "@/lib/api/master-data-routes";
 import * as approvalRules from "./approval-rules";
 import * as budgets from "./budgets";
+import * as categories from "./categories";
 import * as costCenters from "./cost-centers";
 import * as suppliers from "./suppliers";
 
@@ -57,4 +58,17 @@ export const approvalRuleResource: MasterDataResource<
   create: approvalRules.createApprovalRule,
   update: approvalRules.updateApprovalRule,
   archive: approvalRules.archiveApprovalRule,
+};
+
+export const categoryResource: MasterDataResource<categories.Category, categories.CategoryInput> = {
+  listKey: "categories",
+  label: "Category",
+  editRoles: ["ADMIN"],
+  list: categories.listCategories,
+  get: categories.getCategory,
+  parseCreate: (body) => categories.parseCategoryInput(body) as categories.CategoryInput,
+  parsePatch: (body) => categories.parseCategoryInput(body, true),
+  create: categories.createCategory,
+  update: categories.updateCategory,
+  archive: categories.archiveCategory,
 };

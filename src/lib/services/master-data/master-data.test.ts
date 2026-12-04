@@ -169,7 +169,7 @@ describe("archived master data on new requisitions", () => {
     const cookie = `hexprocure_session=${await startSession(requester.id)}`;
 
     const picker = await (await options(new Request("http://x", { headers: { cookie } }))).json();
-    expect(picker).toEqual({ suppliers: [], costCenters: [] });
+    expect(picker).toEqual({ suppliers: [], costCenters: [], categories: [] });
 
     const res = await createRequisition(
       new Request("http://x", {
