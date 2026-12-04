@@ -49,7 +49,7 @@ test("source three quotes, compare, award and land on the draft requisition", as
   await expect(max.getByRole("status")).toContainText("Emailed 0 of 3");
 
   for (const q of QUOTES) {
-    await max.getByLabel("Supplier", { exact: true }).selectOption({ label: q.supplier });
+    await max.getByRole("combobox", { name: "Supplier" }).selectOption({ label: q.supplier });
     await max.getByLabel(/Unit price for Laptop/).fill(q.laptop);
     await max.getByLabel(/Unit price for Dock/).fill(q.dock);
     await max.getByRole("button", { name: "Save quote" }).click();
@@ -62,7 +62,7 @@ test("source three quotes, compare, award and land on the draft requisition", as
   await expect(max.getByTestId(`total-${SUPPLIERS[1]}`)).toContainText("1,895.00");
   await expect(max.getByTestId(`total-${SUPPLIERS[0]}`)).toContainText("Lowest total");
   await expect(max.getByTestId(`total-${ACME}`)).not.toContainText("Lowest total");
-  await expect(table.getByText("Lowest", { exact: true })).toHaveCount(2);
+  await expect(table.getByText(/^✓ Lowest$/)).toHaveCount(2);
 
   await max.getByRole("button", { name: `Award to ${SUPPLIERS[0]}` }).click();
   await max.waitForURL(/\/requisitions\/[0-9a-f-]{36}$/);
@@ -82,7 +82,7 @@ test("source three quotes, compare, award and land on the draft requisition", as
   const supplierRow = await dbQuery<{ id: string }>("SELECT id FROM suppliers WHERE name = $1", [SUPPLIERS[0]]);
   await max.goto(`/suppliers/${supplierRow.rows[0].id}`);
   await expect(max.getByRole("link", { name: /^RFQ-\d+/ })).toBeVisible();
-  await expect(max.getByText("Awarded")).toBeVisible();
+  await expect(max.getByText("✓ Awarded")).toBeVisible();
   await max.goto("/sourcing");
   await expect(max.getByRole("link", { name: /^RFQ-\d+/ }).first()).toBeVisible();
   await max.close();
