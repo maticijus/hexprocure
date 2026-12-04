@@ -9,12 +9,13 @@ import { audit } from "@/lib/services/p2p/shared";
 import { isUuid } from "@/lib/ids";
 import { assertTotalWithinLimit } from "@/lib/services/p2p/shared";
 import { assertPickable } from "@/lib/services/master-data/pickable";
+import { assertCategoriesPickable } from "@/lib/services/master-data/categories";
 
 interface CreateRequisitionBody {
   supplierId?: string;
   costCenterId?: string;
   currency?: unknown;
-  lines?: { description?: string; quantity?: number; unitPriceMinor?: number; kind?: string }[];
+  lines?: { description?: string; quantity?: number; unitPriceMinor?: number; kind?: string; categoryId?: unknown }[];
 }
 
 export async function POST(request: Request) {
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
           errors.push(`line ${i}: quantity must be a positive integer`);
         if (!Number.isInteger(line.unitPriceMinor) || line.unitPriceMinor! < 0)
           errors.push(`line ${i}: unitPriceMinor must be a non-negative integer`);
+        if (line.categoryId != null && (typeof line.categoryId !== "string" || !isUuid(line.categoryId)))
+          errors.push(`line ${i}: categoryId must be a valid id`);
       }
       if (errors.length > 0) {
         return NextResponse.json(
@@ -46,7 +49,8 @@ export async function POST(request: Request) {
       }
 
       assertTotalWithinLimit(lines.map((l) => ({ quantity: l.quantity!, unitPriceMinor: l.unitPriceMinor! })));
-    await assertPickable(body.supplierId!, body.costCenterId!);
+      await assertPickable(body.supplierId!, body.costCenterId!);
+      await assertCategoriesPickable(lines.flatMap((l) => (l.categoryId ? [l.categoryId as string] : [])));
 
       const result = await db.transaction(async (tx) => {
         const [req] = await tx
@@ -65,6 +69,7 @@ export async function POST(request: Request) {
             quantity: l.quantity!,
             unitPriceMinor: l.unitPriceMinor!,
             kind: l.kind === "SERVICE" ? ("SERVICE" as const) : ("GOODS" as const),
+            categoryId: (l.categoryId as string | null | undefined) ?? null,
           })),
         );
         await audit(tx, "requisition", req.id, "CREATED", actor.id, {

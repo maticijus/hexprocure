@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EMPTY_LINE, INPUT, RequisitionLineFields, type LineDraft } from "@/components/RequisitionLineFields";
+import type { CategoryOption } from "@/components/CategorySelect";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, formatMoney, toMinorUnits } from "@/lib/format";
@@ -22,6 +23,7 @@ function toApiLines(lines: LineDraft[], currency: string) {
     quantity: l.quantity,
     unitPriceMinor: toMinorUnits(parseFloat(l.unitPrice), currency),
     kind: l.kind,
+    categoryId: l.categoryId || undefined,
   }));
 }
 
@@ -37,6 +39,7 @@ export default function NewRequisitionPage() {
   const router = useRouter();
   const [suppliers, setSuppliers] = useState<Option[]>([]);
   const [costCenters, setCostCenters] = useState<Option[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [supplierId, setSupplierId] = useState("");
   const [costCenterId, setCostCenterId] = useState("");
   const [currency, setCurrency] = useState<string>("EUR");
@@ -50,6 +53,7 @@ export default function NewRequisitionPage() {
       .then((d) => {
         setSuppliers(d.suppliers ?? []);
         setCostCenters(d.costCenters ?? []);
+        setCategories(d.categories ?? []);
       })
       .catch(() => {});
   }, []);
@@ -107,6 +111,9 @@ export default function NewRequisitionPage() {
             index={i}
             currency={currency}
             canRemove={lines.length > 1}
+            categories={categories}
+            supplierId={supplierId}
+            supplierNames={new Map(suppliers.map((s) => [s.id, s.name]))}
             onChange={(next) => updateLine(i, next)}
             onRemove={() => removeLine(i)}
           />

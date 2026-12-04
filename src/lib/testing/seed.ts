@@ -43,6 +43,8 @@ export const TRUNCATE_TABLES = [
   "approval_rules",
   "budgets",
   "cost_centers",
+  "category_suppliers",
+  "categories",
   "suppliers",
   "users",
 ];

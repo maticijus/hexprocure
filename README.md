@@ -16,7 +16,7 @@ Small teams manage purchasing over email and spreadsheets: no approval control, 
 
 The core loop walks a purchase through five stages, each enforced by domain logic:
 
-1. **Requisition**: any user creates a request with line items (description, quantity, unit price) against a supplier and cost center.
+1. **Requisition**: any user creates a request with line items (description, quantity, unit price, optional [category](#categories)) against a supplier and cost center.
 2. **Approval**: submitting resolves an approval chain from configured amount-band rules (see below) and creates one approval task per step. Approvers see only tasks matching their role; admins can act on any step.
 3. **Purchase order**: once every step approves, ordering generates a PO with lines mirrored from the requisition. This is where the budget guard runs.
 4. **Goods receipt**: receipts are recorded per PO line; cumulative received quantity can never exceed ordered quantity. A fully-received PO closes automatically.
@@ -182,6 +182,10 @@ An Admin group in the sidebar holds the master data pages: Manage suppliers, Cos
     <td><img src="docs/screenshots/analytics.png" alt="Spend analytics"></td>
   </tr>
 </table>
+
+## Categories
+
+Spend categories for small companies: a two-level tree (a subcategory cannot have children), an owner and preferred suppliers per category, and a category on every requisition, order-template and PO line. Admins manage the tree under Admin > Categories, load 12 starter groups with one click ("Load starter categories", never automatic) or import a `name,code,parent` CSV. Ordering copies each line's category to the PO; lines without one show as "Uncategorised". Spend by category (`GET /api/v1/analytics/spend?groupBy=category&level=top|leaf`) rolls subcategories into their parent and is also an Analytics tab. Reads are open to every role; writes are ADMIN only, like cost centers. Details in [docs/api-contract.md](docs/api-contract.md).
 
 ## Locales
 

@@ -55,6 +55,7 @@ async function persistPurchaseOrder(
       quantityOrdered: l.quantity,
       unitPriceMinor: l.unitPriceMinor,
       kind: l.kind,
+      categoryId: l.categoryId,
     })),
   );
   await tx.insert(budgetReservations).values({ budgetId, purchaseOrderId: po.id, amountMinor: total });

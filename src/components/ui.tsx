@@ -28,6 +28,9 @@ export function StatusPill({ status }: { status: string }) {
   );
 }
 
+export const INPUT =
+  "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-light)]";
+
 export const TABLE_HEAD = "text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50";
 
 export function Card({ title, children }: { title?: string; children: React.ReactNode }) {

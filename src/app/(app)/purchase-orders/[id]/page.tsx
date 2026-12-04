@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 interface Header { status: string; currency: string; supplier: string; cost_center: string; requisition_id: string | null }
 interface Line {
   id: string; description: string; kind: "GOODS" | "SERVICE"; quantity_ordered: number; unit_price_minor: number;
-  received: string; accepted_count: string; invoiced_qty: string; invoiced_amount: string;
+  category: string | null; received: string; accepted_count: string; invoiced_qty: string; invoiced_amount: string;
 }
 
 async function load(id: string) {
@@ -28,12 +28,13 @@ async function load(id: string) {
     WHERE po.id = ${id}`)).rows as unknown as Header[];
   if (!header) return null;
   const lines = (await db.execute(sql`
-    SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor,
+    SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor, CASE WHEN cp.name IS NULL THEN c.name ELSE cp.name || ' / ' || c.name END AS category,
       COALESCE((SELECT SUM(rl.quantity_received) FROM receipt_lines rl WHERE rl.po_line_id = pl.id), 0) AS received,
       (SELECT COUNT(*) FROM receipt_lines rl WHERE rl.po_line_id = pl.id) AS accepted_count,
       COALESCE((SELECT SUM(il.quantity) FROM invoice_lines il WHERE il.po_line_id = pl.id), 0) AS invoiced_qty,
       COALESCE((SELECT SUM(il.amount_minor) FROM invoice_lines il WHERE il.po_line_id = pl.id), 0) AS invoiced_amount
-    FROM po_lines pl WHERE pl.purchase_order_id = ${id} ORDER BY pl.description`)).rows as unknown as Line[];
+    FROM po_lines pl LEFT JOIN categories c ON c.id = pl.category_id
+      LEFT JOIN categories cp ON cp.id = c.parent_id WHERE pl.purchase_order_id = ${id} ORDER BY pl.description`)).rows as unknown as Line[];
   return { header, lines };
 }
 
@@ -80,7 +81,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
       <Card title={t("common.lines")}>
         <table className="w-full text-sm">
           <thead><tr className={TABLE_HEAD}>
-            <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("common.kind")}</th>
+            <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("categories.category")}</th><th className="px-5 py-3">{t("common.kind")}</th>
             <th className="px-5 py-3">{t("purchaseOrders.ordered")}</th><th className="px-5 py-3">{t("purchaseOrders.received")}</th>
             <th className="px-5 py-3">{t("purchaseOrders.accepted")}</th><th className="px-5 py-3">{t("purchaseOrders.invoiced")}</th>
           </tr></thead>
@@ -90,6 +91,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
               return (
                 <tr key={l.id} className="border-t border-gray-50">
                   <td className="px-5 py-3">{l.description}</td>
+                  <td className="px-5 py-3">{l.category ?? t("categories.uncategorised")}</td>
                   <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>
                   <td className="px-5 py-3">{service ? money(l.quantity_ordered * l.unit_price_minor) : l.quantity_ordered}</td>
                   <td className="px-5 py-3">{service ? "n/a" : Number(l.received)}</td>

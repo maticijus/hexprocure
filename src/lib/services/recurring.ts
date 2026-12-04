@@ -20,7 +20,7 @@ export interface CreateOrderTemplateInput {
   cadence: Cadence;
   nextRunDate?: string;
   active?: boolean;
-  lines: { description: string; quantity: number; unitPriceMinor: number; kind?: "GOODS" | "SERVICE" }[];
+  lines: { description: string; quantity: number; unitPriceMinor: number; kind?: "GOODS" | "SERVICE"; categoryId?: string | null }[];
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -60,6 +60,7 @@ export async function createOrderTemplate(input: CreateOrderTemplateInput) {
         quantity: l.quantity,
         unitPriceMinor: l.unitPriceMinor,
         kind: l.kind ?? "GOODS",
+        categoryId: l.categoryId ?? null,
       })),
     );
 
@@ -134,6 +135,7 @@ export async function generateDueRequisitions(
           quantity: l.quantity,
           unitPriceMinor: l.unitPriceMinor,
           kind: l.kind,
+          categoryId: l.categoryId,
         })),
       );
 

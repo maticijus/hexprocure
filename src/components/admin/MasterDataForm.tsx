@@ -15,6 +15,9 @@ export interface FieldSpec {
   required?: boolean;
   options?: { value: string; label: string }[];
   hint?: string;
+  /** Blank sends null, so a PATCH can clear the value. */
+  nullable?: boolean;
+  emptyLabel?: string;
 }
 
 const LABEL = "block text-sm font-medium text-gray-700";
@@ -26,7 +29,7 @@ function toBody(fields: FieldSpec[], values: Record<string, string>, currency: s
   const body: Record<string, unknown> = {};
   for (const f of fields) {
     const raw = (values[f.name] ?? "").trim();
-    if (raw === "") body[f.name] = f.kind === "money" || f.kind === "email" ? null : undefined;
+    if (raw === "") body[f.name] = f.kind === "money" || f.kind === "email" || f.nullable ? null : undefined;
     else if (f.kind === "money") body[f.name] = toMinorUnits(Number(raw), currency);
     else if (f.kind === "number") body[f.name] = Number(raw);
     else body[f.name] = raw;
@@ -85,7 +88,7 @@ export function MasterDataForm({
                 onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
                 className={INPUT}
               >
-                <option value="">{t("admin.select")}</option>
+                <option value="">{f.emptyLabel ?? t("admin.select")}</option>
                 {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ) : (
