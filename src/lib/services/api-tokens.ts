@@ -196,8 +196,9 @@ export async function verifyApiToken(
   return { id: user.id, name: user.name, email: user.email, role: user.role, token: toTokenContext(row) };
 }
 
-/** The caller's own tokens plus every agent token, so an ADMIN sees what each agent may do. */
-export async function listApiTokens(userId: string) {
+/** The caller's own tokens. `includeAgents` adds every agent token so an ADMIN sees what each
+ *  agent may do; only callers that have already checked the ADMIN role may pass it. */
+export async function listApiTokens(userId: string, opts: { includeAgents?: boolean } = {}) {
   return db
     .select({
       id: apiTokens.id,
@@ -215,7 +216,7 @@ export async function listApiTokens(userId: string) {
       autoApproveCurrency: apiTokens.autoApproveCurrency,
     })
     .from(apiTokens)
-    .where(or(eq(apiTokens.userId, userId), eq(apiTokens.kind, "agent")))
+    .where(opts.includeAgents ? or(eq(apiTokens.userId, userId), eq(apiTokens.kind, "agent")) : eq(apiTokens.userId, userId))
     .orderBy(desc(apiTokens.createdAt));
 }
 
