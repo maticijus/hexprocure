@@ -98,7 +98,7 @@ export function createApiClient(config: ClientConfig, fetchImpl: typeof fetch = 
 export function describeError(error: unknown, options: { write?: boolean } = {}): string {
   if (!(error instanceof ApiError)) return "Unexpected error while calling HexProcure";
   if (error.code === "IDEMPOTENCY_UNCERTAIN" || error.code === "IDEMPOTENCY_IN_PROGRESS") {
-    return `An earlier attempt with this request_id (HTTP 409, ${error.code}) may have completed or may still be running. Check before acting: a draft with list_requisitions (request_id filter), a submit with get_request_status, a receipt with get_purchase_order. Never repeat the same intent under a new request_id until you know it did not happen.`;
+    return `An earlier attempt with this request_id (HTTP 409, ${error.code}) may have completed or may still be running. Check before acting: a draft with list_requisitions (request_id filter), a submit with get_request_status, a receipt with get_purchase_order, an RFQ with compare_quotes, a contract with list_contracts. Never repeat the same intent under a new request_id until you know it did not happen.`;
   }
   if (error.status === 401) {
     return `Not authorised (HTTP 401, ${error.code}): ${error.message}. Check HEXPROCURE_TOKEN.`;

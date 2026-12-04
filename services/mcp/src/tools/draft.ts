@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, type ApiClient, cleanText } from "../api.js";
-import { findLastPrice, firstOptions, type Named, type PastOrder, resolveNamed, type Resolution } from "../lookup.js";
+import { ApiError, type ApiClient } from "../api.js";
+import { findLastPrice, type PastOrder } from "../lookup.js";
+import { resolveLineCategories } from "./categories.js";
+import { loadOptions, type MissingField, notCreated, resolveField } from "./resolve.js";
 import { currencyCode, idempotencyKey, MAX_PG_INT, ok, registerWrite, requestId } from "./shared.js";
 
 const MAX_HISTORY = 10;
@@ -11,6 +13,7 @@ const line = z.object({
   quantity: z.number().int().min(1).max(1_000_000),
   unit_price_minor: z.number().int().min(0).max(MAX_PG_INT).optional().describe("Price of ONE unit in minor units (cents). Leave out when unknown: the tool will ask, and may suggest the last price paid."),
   kind: z.enum(["GOODS", "SERVICE"]).optional(),
+  category: z.string().trim().min(1).max(200).optional().describe("Spend category: exact name or id (see list_categories)"),
 });
 type Line = z.infer<typeof line>;
 
@@ -19,23 +22,6 @@ const lines = z
   .min(1)
   .max(50)
   .refine((all) => all.every((l) => l.quantity * (l.unit_price_minor ?? 0) <= MAX_PG_INT) && all.reduce((s, l) => s + l.quantity * (l.unit_price_minor ?? 0), 0) <= MAX_PG_INT, "A line or the total exceeds 2147483647 minor units");
-
-interface MissingField {
-  field: string;
-  reason: string;
-  candidates?: Named[];
-  suggestion?: unknown;
-}
-
-function missingParty(field: string, label: string, input: string | undefined, found: Resolution, options: Named[]): MissingField | null {
-  if (found.status === "resolved") return null;
-  if (found.status === "missing") {
-    return { field, reason: `No ${label} given.`, candidates: firstOptions(options) };
-  }
-  const ambiguous = found.candidates.length > 1 && found.candidates.every((c) => c.name.toLowerCase() === input?.trim().toLowerCase());
-  const why = ambiguous ? " (more than one name matches ignoring case)" : "";
-  return { field, reason: `No exact match for "${cleanText(input ?? "", 80)}"${why}. Use one of the candidates (by id) and confirm it with the human.`, candidates: found.candidates };
-}
 
 async function purchaseHistory(client: ApiClient, supplierId: string): Promise<PastOrder[]> {
   const list = (await client.get("/purchase-orders", { supplierId, limit: MAX_HISTORY })) as { purchaseOrders: { id: string }[] };
@@ -62,19 +48,18 @@ async function suggestions(client: ApiClient, supplierId: string, currency: stri
 }
 
 async function findMissing(client: ApiClient, a: { supplier?: string; cost_center?: string; currency: string; lines: Line[] }) {
-  const options = (await client.get("/meta/options")) as { suppliers: Named[]; costCenters: Named[] };
-  const supplier = resolveNamed(a.supplier, options.suppliers);
-  const costCenter = resolveNamed(a.cost_center, options.costCenters);
-  const missing = [missingParty("supplier", "supplier", a.supplier, supplier, options.suppliers), missingParty("cost_center", "cost center", a.cost_center, costCenter, options.costCenters)].filter((m): m is MissingField => m !== null);
+  const options = await loadOptions(client);
+  const supplier = resolveField("supplier", "supplier", a.supplier, options.suppliers);
+  const costCenter = resolveField("cost_center", "cost center", a.cost_center, options.costCenters);
+  const categories = await resolveLineCategories(client, a.lines);
+  const missing = [supplier.missing, costCenter.missing, ...categories.missing].filter((m): m is MissingField => m !== undefined);
   const notes: string[] = [];
-  if (missing.some((m) => m.candidates)) notes.push("Archived suppliers and cost centers are never matched or offered as candidates.");
-  const unpriced = a.lines.some((l) => l.unit_price_minor === undefined);
-  const hints = unpriced && supplier.status === "resolved" ? await suggestions(client, supplier.item.id, a.currency, a.lines, notes) : new Map<number, unknown>();
+  const hints = supplier.item && a.lines.some((l) => l.unit_price_minor === undefined) ? await suggestions(client, supplier.item.id, a.currency, a.lines, notes) : new Map<number, unknown>();
   a.lines.forEach((l, i) => {
     if (l.unit_price_minor !== undefined) return;
     missing.push({ field: `lines[${i}].unit_price_minor`, reason: `No unit price given for "${l.description}".`, suggestion: hints.get(i) });
   });
-  return { missing, notes, supplier, costCenter };
+  return { missing, notes, supplier: supplier.item, costCenter: costCenter.item, categoryIds: categories.ids };
 }
 
 export function registerDraftTool(server: McpServer, client: ApiClient) {
@@ -94,19 +79,17 @@ export function registerDraftTool(server: McpServer, client: ApiClient) {
     },
     async (a) => {
       const currency = a.currency ?? "EUR";
-      const { missing, notes, supplier, costCenter } = await findMissing(client, { ...a, currency });
-      if (missing.length > 0 || supplier.status !== "resolved" || costCenter.status !== "resolved") {
-        return ok({ created: false, missing_fields: missing, notes, message: "Nothing was created. Ask the human for the missing values, then call draft_requisition again with the same items." });
-      }
+      const { missing, notes, supplier, costCenter, categoryIds } = await findMissing(client, { ...a, currency });
+      if (missing.length > 0 || !supplier || !costCenter) return ok(notCreated(missing, notes, "draft_requisition"));
       const key = idempotencyKey(a.request_id);
       const res = await client.post(
         "/requisitions",
         {
           clientReference: key,
-          supplierId: supplier.item.id,
-          costCenterId: costCenter.item.id,
+          supplierId: supplier.id,
+          costCenterId: costCenter.id,
           currency,
-          lines: a.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, kind: l.kind ?? "GOODS" })),
+          lines: a.lines.map((l, i) => ({ description: l.description, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, kind: l.kind ?? "GOODS", ...(categoryIds.has(i) ? { categoryId: categoryIds.get(i) } : {}) })),
         },
         { idempotencyKey: key },
       );
@@ -117,8 +100,8 @@ export function registerDraftTool(server: McpServer, client: ApiClient) {
         requisition: {
           id: created.id,
           status: created.status,
-          supplier: supplier.item,
-          costCenter: costCenter.item,
+          supplier,
+          costCenter,
           currency,
           totalMinor: a.lines.reduce((sum, l) => sum + l.quantity * (l.unit_price_minor ?? 0), 0),
           lines: a.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, kind: l.kind ?? "GOODS" })),
