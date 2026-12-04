@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
+import { categories } from "./schema/categories";
+
+export * from "./schema/categories";
+
 export const userRole = pgEnum("user_role", [
   "REQUESTER",
   "MANAGER",
@@ -116,6 +120,7 @@ export const requisitionLines = pgTable("requisition_lines", {
   quantity: integer("quantity").notNull(),
   unitPriceMinor: integer("unit_price_minor").notNull(),
   kind: poLineKind("kind").notNull().default("GOODS"),
+  categoryId: uuid("category_id").references(() => categories.id),
 });
 
 export const approvals = pgTable("approvals", {
@@ -165,6 +170,7 @@ export const poLines = pgTable("po_lines", {
   quantityOrdered: integer("quantity_ordered").notNull(),
   unitPriceMinor: integer("unit_price_minor").notNull(),
   kind: poLineKind("kind").notNull().default("GOODS"),
+  categoryId: uuid("category_id").references(() => categories.id),
 });
 
 export const receipts = pgTable("receipts", {
@@ -300,6 +306,7 @@ export const orderTemplateLines = pgTable("order_template_lines", {
   quantity: integer("quantity").notNull(),
   unitPriceMinor: integer("unit_price_minor").notNull(),
   kind: poLineKind("kind").notNull().default("GOODS"),
+  categoryId: uuid("category_id").references(() => categories.id),
 });
 
 export const integrationConnectionStatus = pgEnum("integration_connection_status", [
