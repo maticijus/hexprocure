@@ -11,6 +11,8 @@ import { POST as orderReq } from "@/app/api/v1/requisitions/[id]/order/route";
 import { GET as listTokens, POST as mintToken } from "@/app/api/v1/auth/tokens/route";
 import { POST as approveInvoice } from "@/app/api/v1/invoices/[id]/approve/route";
 import { POST as sendPo } from "@/app/api/v1/purchase-orders/[id]/send/route";
+import { POST as dispatchJob } from "@/app/api/v1/integrations/dispatch/route";
+import { POST as runTemplates } from "@/app/api/v1/order-templates/run/route";
 import { POST as decide } from "@/app/api/v1/approvals/[id]/decide/route";
 
 const url = (p: string) => `http://x/api/v1${p}`;
@@ -99,6 +101,28 @@ describe("scope guard", () => {
     await seedOrg();
     const cookie = await sessionCookie("REQUESTER");
     expect((await listReqs(apiRequest(cookie, "GET", undefined, url("/requisitions")))).status).toBe(200);
+  });
+});
+
+describe("jobs:run", () => {
+  it("lets a cron token run the two job routes and nothing else", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const [admin] = await db.select().from(users).where(sql`${users.role} = 'ADMIN'`);
+    const minted = await mintToken(apiRequest(cookie, "POST", { name: "cron", scopes: ["jobs:run"] }, url("/auth/tokens")));
+    expect(minted.status).toBe(201);
+    const { plaintext } = await createApiToken({ name: "cron2", userId: admin.id, scopes: ["jobs:run"] });
+    expect((await dispatchJob(bearerRequest(plaintext, "POST", undefined, url("/integrations/dispatch")))).status).toBe(200);
+    expect((await runTemplates(bearerRequest(plaintext, "POST", undefined, url("/order-templates/run")))).status).toBe(200);
+    expect((await listReqs(bearerRequest(plaintext, "GET", undefined, url("/requisitions")))).status).toBe(403);
+    expect((await listTokens(bearerRequest(plaintext, "GET", undefined, url("/auth/tokens")))).status).toBe(403);
+  });
+
+  it("an agent token cannot be minted with it", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const res = await mintToken(apiRequest(cookie, "POST", { name: "b", kind: "agent", agentLabel: "B", scopes: ["jobs:run"] }, url("/auth/tokens")));
+    expect(res.status).toBe(400);
   });
 });
 

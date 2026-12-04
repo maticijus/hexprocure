@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
-import { apiTokens } from "@/lib/db/schema";
+import { apiTokens, users } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { legacyToken } from "@/lib/testing/tokens";
 import {
@@ -140,6 +140,16 @@ describe("scopes and agent tokens", () => {
     expect(await verifyApiToken(plaintext)).not.toBeNull();
     await db.update(apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(apiTokens.id, id));
     expect(await verifyApiToken(plaintext)).toBeNull();
+  });
+
+  it("jobs:run is for user tokens owned by an ADMIN only", async () => {
+    const s = await seedOrg();
+    await expect(createApiToken(agent(s, { scopes: ["jobs:run"] }))).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(createApiToken({ name: "cron", userId: s.manager.id, scopes: ["jobs:run"] })).rejects.toMatchObject({ code: "VALIDATION" });
+    const [admin] = await db.insert(users).values({ name: "A", email: "a@hex.test", role: "ADMIN" }).returning();
+    await expect(createApiToken({ name: "cron", userId: admin.id, scopes: ["jobs:run"] })).resolves.toBeTruthy();
+    await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, kind, scopes, agent_label)
+      VALUES ('x', 'hjobs', ${admin.id}, 'agent', ARRAY['jobs:run'], 'a')`)).rejects.toThrow();
   });
 
   it.each(["receipts:write", "invoices:write", "master-data:write"])(

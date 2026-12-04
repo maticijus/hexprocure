@@ -9,7 +9,7 @@ describe("scope list", () => {
       "requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write",
       "receipts:write", "invoices:read", "invoices:write", "suppliers:read", "analytics:read",
       "sourcing:read", "sourcing:write", "contracts:read", "contracts:write", "master-data:write",
-      "categories:read", "categories:write",
+      "categories:read", "categories:write", "jobs:run",
     ]);
   });
   it("rejects unknown strings and the legacy marker", () => {
@@ -40,6 +40,8 @@ describe("requiredScope", () => {
     ["GET", "/cost-centers", "requisitions:read"],
     ["GET", "/meta/options", "requisitions:read"],
     ["GET", "/analytics/spend", "analytics:read"],
+    ["POST", "/integrations/dispatch", "jobs:run"],
+    ["POST", "/order-templates/run", "jobs:run"],
   ])("%s %s -> %s", (method, path, scope) => {
     expect(requiredScope(method, path)).toBe(scope);
   });
@@ -55,9 +57,7 @@ describe("requiredScope", () => {
     ["GET", "/auth/tokens"],
     ["POST", "/users/abc/sessions/revoke"],
     ["GET", "/license"],
-    ["POST", "/integrations/dispatch"],
     ["POST", "/attachments"],
-    ["POST", "/order-templates/run"],
     ["GET", "/nothing-here"],
     ["GET", ""],
     ["OPTIONS", "/requisitions"],
@@ -121,6 +121,16 @@ describe("route table covers every route in the app", () => {
 });
 
 describe("tokenAllows", () => {
+  it("jobs:run reaches the two job routes and nothing else", () => {
+    expect(tokenAllows(["jobs:run"], "POST", "/integrations/dispatch")).toBe(true);
+    expect(tokenAllows(["jobs:run"], "POST", "/order-templates/run")).toBe(true);
+    expect(tokenAllows(["jobs:run"], "GET", "/order-templates")).toBe(false);
+    expect(tokenAllows(["jobs:run"], "POST", "/order-templates")).toBe(false);
+    expect(tokenAllows(["jobs:run"], "GET", "/requisitions")).toBe(false);
+    expect(tokenAllows(["jobs:run"], "GET", "/integrations/qbo/status")).toBe(false);
+    const holders = ROUTE_SCOPES.filter(([, , scope]) => scope === "jobs:run").map(([m, p]) => `${m} ${p}`);
+    expect(holders.sort()).toEqual(["POST /integrations/dispatch", "POST /order-templates/run"]);
+  });
   it("legacy:full allows everything, including unmapped paths", () => {
     expect(tokenAllows([LEGACY_FULL_SCOPE], "POST", "/approvals/x/decide")).toBe(true);
   });
