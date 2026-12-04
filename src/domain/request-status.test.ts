@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { currentApproval, nextAction, type StatusFacts } from "./request-status";
 
 const base: StatusFacts = { requisitionStatus: "DRAFT", purchaseOrder: null, invoiceStatuses: [] };
-const po = (over: Partial<NonNullable<StatusFacts["purchaseOrder"]>> = {}) => ({ status: "OPEN" as const, goodsOutstanding: true, ...over });
+const po = (over: Partial<NonNullable<StatusFacts["purchaseOrder"]>> = {}) => ({ status: "OPEN" as const, ...over });
 
 describe("nextAction", () => {
   it.each<[string, StatusFacts, string]>([
@@ -11,12 +11,12 @@ describe("nextAction", () => {
     ["rejected", { ...base, requisitionStatus: "REJECTED" }, "REJECTED"],
     ["approved, no PO yet", { ...base, requisitionStatus: "APPROVED" }, "PLACE_ORDER"],
     ["ordered, goods outstanding", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po() }, "RECEIVE_GOODS"],
-    ["fully received, no invoice", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED", goodsOutstanding: false }) }, "WAIT_FOR_INVOICE"],
+    ["fully received, no invoice", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED" }) }, "WAIT_FOR_INVOICE"],
     ["invoice exception beats receiving", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po(), invoiceStatuses: ["EXCEPTION"] }, "RESOLVE_INVOICE_EXCEPTION"],
-    ["invoice awaiting finance", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED", goodsOutstanding: false }), invoiceStatuses: ["MATCHED"] }, "WAIT_FOR_APPROVAL"],
-    ["invoice pending match", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED", goodsOutstanding: false }), invoiceStatuses: ["PENDING"] }, "WAIT_FOR_APPROVAL"],
-    ["received and invoice approved", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED", goodsOutstanding: false }), invoiceStatuses: ["APPROVED"] }, "DONE"],
-    ["one invoice approved, one exception", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED", goodsOutstanding: false }), invoiceStatuses: ["APPROVED", "EXCEPTION"] }, "RESOLVE_INVOICE_EXCEPTION"],
+    ["invoice awaiting finance", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED" }), invoiceStatuses: ["MATCHED"] }, "WAIT_FOR_APPROVAL"],
+    ["invoice pending match", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED" }), invoiceStatuses: ["PENDING"] }, "WAIT_FOR_APPROVAL"],
+    ["received and invoice approved", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED" }), invoiceStatuses: ["APPROVED"] }, "DONE"],
+    ["one invoice approved, one exception", { ...base, requisitionStatus: "ORDERED", purchaseOrder: po({ status: "CLOSED" }), invoiceStatuses: ["APPROVED", "EXCEPTION"] }, "RESOLVE_INVOICE_EXCEPTION"],
     ["ordered but PO missing", { ...base, requisitionStatus: "ORDERED" }, "PLACE_ORDER"],
   ])("%s -> %s", (_name, facts, expected) => {
     expect(nextAction(facts)).toBe(expected);
