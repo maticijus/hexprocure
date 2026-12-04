@@ -9,6 +9,7 @@ describe("scope list", () => {
       "requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write",
       "receipts:write", "invoices:read", "invoices:write", "suppliers:read", "analytics:read",
       "sourcing:read", "sourcing:write", "contracts:read", "contracts:write", "master-data:write",
+      "categories:read", "categories:write",
     ]);
   });
   it("rejects unknown strings and the legacy marker", () => {
@@ -70,7 +71,7 @@ describe("requiredScope", () => {
 
   it("every scope in the list is reachable through some route", () => {
     const used = new Set(ROUTE_SCOPES.map(([, , scope]) => scope));
-    for (const scope of SCOPES.filter((x) => !x.startsWith("sourcing") && !x.startsWith("contracts"))) {
+    for (const scope of SCOPES.filter((x) => !/^(sourcing|contracts|categories)/.test(x))) {
       expect(used.has(scope)).toBe(true);
     }
   });

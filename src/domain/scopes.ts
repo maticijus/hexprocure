@@ -13,6 +13,8 @@ export const SCOPES = [
   "contracts:read",
   "contracts:write",
   "master-data:write",
+  "categories:read",
+  "categories:write",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];
