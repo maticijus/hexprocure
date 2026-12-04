@@ -110,7 +110,7 @@ describe("Idempotency-Key", () => {
     const { plaintext, body } = await setup();
     const first = await post(plaintext, body, "fresh");
     const [row] = await db.select().from(idempotencyKeys);
-    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 60_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
+    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 5_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
     expect(first.status).toBe(201);
     const res = await post(plaintext, body, "fresh");
     expect(res.status).toBe(409);

@@ -7,6 +7,8 @@ import type { Actor } from "./helpers";
 
 const MAX_KEY_LENGTH = 200;
 const COMPLETED_HOURS = 24;
+/** An unfinished claim older than this has probably committed its write and lost the response. */
+const UNCERTAIN_AFTER_SECONDS = 60;
 
 const SUPPORTED: readonly (readonly [string, string])[] = [
   ["POST", "/requisitions"],
@@ -100,6 +102,11 @@ async function replay(tokenId: string, key: string, requestHash: string) {
   if (row.requestHash !== requestHash) {
     return fail(422, "VALIDATION", "Idempotency-Key was already used for a different request");
   }
-  if (row.statusCode === null) return fail(409, "INVALID_STATE", "A request with this Idempotency-Key is still running");
+  if (row.statusCode === null) {
+    const ageSeconds = (Date.now() - row.createdAt.getTime()) / 1000;
+    return ageSeconds > UNCERTAIN_AFTER_SECONDS
+      ? fail(409, "IDEMPOTENCY_UNCERTAIN", "An earlier request with this Idempotency-Key never reported back. It may have completed: check the resource before acting, and do not send the same intent under a new key until you know")
+      : fail(409, "IDEMPOTENCY_IN_PROGRESS", "A request with this Idempotency-Key is still running; check again shortly");
+  }
   return NextResponse.json(row.response, { status: row.statusCode, headers: { "idempotent-replay": "true" } });
 }
