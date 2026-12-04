@@ -2,40 +2,44 @@ import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { AgentTokenForm } from "@/components/admin/AgentTokenForm";
 import { Card, TABLE_HEAD } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { listApiTokens } from "@/lib/services/api-tokens";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAgentTokensPage() {
   const user = await userWithRole(["ADMIN"]);
-  if (!user) return <NoAccess title="Agent tokens" who="Admin users" />;
-  const agents = (await listApiTokens(user.id)).filter((t) => t.kind === "agent");
+  if (!user) return <NoAccess title={t("agent_tokens.title")} who={t("admin.who_admin")} />;
+  const agents = (await listApiTokens(user.id)).filter((row) => row.kind === "agent");
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">Agent tokens</h1>
+      <h1 className="text-xl font-bold mb-6">{t("agent_tokens.title")}</h1>
       <AgentTokenForm />
-      <Card title="Agent tokens">
+      <Card title={t("agent_tokens.title")}>
         <table className="w-full text-sm">
           <thead>
             <tr className={TABLE_HEAD}>
-              <th className="px-5 py-3">Agent</th>
-              <th className="px-5 py-3">Scopes</th>
-              <th className="px-5 py-3">Auto-approve</th>
-              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">{t("agent_tokens.col_agent")}</th>
+              <th className="px-5 py-3">{t("agent_tokens.col_scopes")}</th>
+              <th className="px-5 py-3">{t("agent_tokens.col_auto_approve")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
             </tr>
           </thead>
           <tbody>
-            {agents.map((t) => (
-              <tr key={t.id} className="border-t border-gray-50">
-                <td className="px-5 py-3 font-medium">{t.agentLabel}</td>
-                <td className="px-5 py-3 font-mono text-xs">{t.scopes.join(", ")}</td>
+            {agents.map((row) => (
+              <tr key={row.id} className="border-t border-gray-50">
+                <td className="px-5 py-3 font-medium">{row.agentLabel}</td>
+                <td className="px-5 py-3 font-mono text-xs">{row.scopes.join(", ")}</td>
                 <td className="px-5 py-3">
-                  {t.autoApproveLimitMinor === null || t.autoApproveCurrency === null
-                    ? "Off"
-                    : `${formatMoney(t.autoApproveLimitMinor, t.autoApproveCurrency)} per order, ${formatMoney(t.autoApproveDailyLimitMinor ?? 0, t.autoApproveCurrency)} per day`}
+                  {row.autoApproveLimitMinor === null || row.autoApproveCurrency === null
+                    ? t("agent_tokens.off")
+                    : t("agent_tokens.limits_line", {
+                        perOrder: formatMoney(row.autoApproveLimitMinor, row.autoApproveCurrency),
+                        perDay: formatMoney(row.autoApproveDailyLimitMinor ?? 0, row.autoApproveCurrency),
+                      })}
                 </td>
-                <td className="px-5 py-3">{t.revokedAt ? "Revoked" : "Active"}</td>
+                <td className="px-5 py-3">{row.revokedAt ? t("agent_tokens.revoked") : t("agent_tokens.active")}</td>
               </tr>
             ))}
           </tbody>

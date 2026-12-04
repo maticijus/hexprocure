@@ -32,7 +32,15 @@ type RouteEntry = readonly [method: string, path: string, scope: Scope | null];
 
 const R = (method: string, path: string, scope: Scope | null): RouteEntry => [method, path, scope];
 
-/** Every API route and method, listed explicitly. A scope grants exactly the
+/** HOW TO ADD A MODULE'S ROUTES. For each exported method of each new route.ts add one
+ *  line R("METHOD", "/path/:id/action", scope) below, path relative to /api/v1 with
+ *  every dynamic segment written as :id. Use the module's own read or write scope
+ *  (add the scope to SCOPES first if it is missing), or null when no scoped token may
+ *  ever call it (approvals, cancellations, governance, anything a human signs off).
+ *  Keep reads on the read scope and everything else on the write scope. The test in
+ *  scopes.test.ts walks src/app/api/v1 and fails until every route and method has a line.
+ *
+ *  Every API route and method, listed explicitly. A scope grants exactly the
  *  entries that name it; null means no scoped token may ever call it (human
  *  sign-offs such as approvals, invoice approval and PO cancellation; governance
  *  such as budgets and approval rules; auth, users, licence, integrations).

@@ -6,20 +6,8 @@ import { INPUT } from "@/components/RequisitionLineFields";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, toMinorUnits } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { SCOPES } from "@/domain/scopes";
-
-const TEXT = {
-  title: "Create an agent token",
-  name: "Token name",
-  label: "Agent name shown in the audit trail",
-  scopes: "Scopes (the agent can never do more than its owner's role allows)",
-  limits: "Auto-approve limits (leave blank so every order goes through normal approval)",
-  perOrder: "Per order",
-  perDay: "Per 24 hours, all orders together",
-  currency: "Currency",
-  submit: "Create token",
-  shownOnce: "Copy this token now. It is shown once.",
-};
 
 export function AgentTokenForm() {
   const router = useRouter();
@@ -54,19 +42,19 @@ export function AgentTokenForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-xl bg-white p-6 shadow-sm border border-gray-100 mb-6">
-      <h2 className="text-sm font-semibold">{TEXT.title}</h2>
+      <h2 className="text-sm font-semibold">{t("agent_tokens.create_title")}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-medium text-gray-700">
-          {TEXT.name}
+          {t("agent_tokens.name")}
           <input required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </label>
         <label className="block text-sm font-medium text-gray-700">
-          {TEXT.label}
+          {t("agent_tokens.label")}
           <input required value={agentLabel} onChange={(e) => setAgentLabel(e.target.value)} className={INPUT} />
         </label>
       </div>
       <fieldset>
-        <legend className="text-sm font-medium text-gray-700">{TEXT.scopes}</legend>
+        <legend className="text-sm font-medium text-gray-700">{t("agent_tokens.scopes")}</legend>
         <div className="mt-2 grid gap-1 sm:grid-cols-2">
           {SCOPES.map((s) => (
             <label key={s} className="text-sm font-mono">
@@ -76,18 +64,18 @@ export function AgentTokenForm() {
         </div>
       </fieldset>
       <fieldset>
-        <legend className="text-sm font-medium text-gray-700">{TEXT.limits}</legend>
+        <legend className="text-sm font-medium text-gray-700">{t("agent_tokens.limits")}</legend>
         <div className="mt-2 grid gap-4 sm:grid-cols-3">
           <label className="block text-sm">
-            {TEXT.perOrder}
+            {t("agent_tokens.per_order")}
             <input type="number" min="0" step="0.01" value={perOrder} onChange={(e) => setPerOrder(e.target.value)} className={INPUT} />
           </label>
           <label className="block text-sm">
-            {TEXT.perDay}
+            {t("agent_tokens.per_day")}
             <input type="number" min="0" step="0.01" value={perDay} onChange={(e) => setPerDay(e.target.value)} className={INPUT} />
           </label>
           <label className="block text-sm">
-            {TEXT.currency}
+            {t("agent_tokens.currency")}
             <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={INPUT}>
               {SUPPORTED_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
@@ -97,11 +85,11 @@ export function AgentTokenForm() {
       <ErrorNote message={error} />
       {created && (
         <p className="rounded-lg bg-green-50 text-green-800 text-sm px-3 py-2 break-all">
-          {TEXT.shownOnce} <code>{created}</code>
+          {t("agent_tokens.shown_once")} <code>{created}</code>
         </p>
       )}
       <button type="submit" className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]">
-        {TEXT.submit}
+        {t("agent_tokens.submit")}
       </button>
     </form>
   );
