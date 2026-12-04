@@ -1,5 +1,6 @@
 ALTER TABLE "api_tokens" ADD COLUMN "scopes" text[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
 UPDATE "api_tokens" SET "scopes" = ARRAY['legacy:full'];--> statement-breakpoint
+ALTER TABLE "api_tokens" ADD COLUMN "created_by" uuid REFERENCES "users"("id");--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD COLUMN "kind" text DEFAULT 'user' NOT NULL;--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD COLUMN "agent_label" text;--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD COLUMN "auto_approve_limit_minor" integer;--> statement-breakpoint

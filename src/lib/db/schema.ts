@@ -231,6 +231,7 @@ export const apiTokens = pgTable("api_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
   scopes: text("scopes").array().notNull().default(sql`'{}'`),
   kind: text("kind").$type<"user" | "agent">().notNull().default("user"),
   agentLabel: text("agent_label"),

@@ -26,32 +26,121 @@ export function isKnownScope(value: unknown): value is Scope {
   return typeof value === "string" && (SCOPES as readonly string[]).includes(value);
 }
 
-const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+type RouteEntry = readonly [method: string, path: string, scope: Scope | null];
 
-const SIMPLE: Record<string, [read: Scope, write: Scope]> = {
-  requisitions: ["requisitions:read", "requisitions:write"],
-  "purchase-orders": ["purchase-orders:read", "purchase-orders:write"],
-  invoices: ["invoices:read", "invoices:write"],
-  sourcing: ["sourcing:read", "sourcing:write"],
-  contracts: ["contracts:read", "contracts:write"],
-};
+const R = (method: string, path: string, scope: Scope | null): RouteEntry => [method, path, scope];
 
-/** Scope a token needs for a request. `path` is relative to /api/v1. Null means
- *  no scope covers it (approvals, budgets, approval rules, auth, attachments...):
- *  scoped tokens are refused, so a new route is closed to agents by default. */
+/** Every API route and method, listed explicitly. A scope grants exactly the
+ *  entries that name it; null means no scoped token may ever call it (human
+ *  sign-offs such as approvals, invoice approval and PO cancellation; governance
+ *  such as budgets and approval rules; auth, users, licence, integrations).
+ *  A route missing here is denied, and domain/scopes.test.ts fails until it is
+ *  listed, so a new route cannot inherit a scope by accident. */
+export const ROUTE_SCOPES: readonly RouteEntry[] = [
+  R("GET", "/analytics/spend", "analytics:read"),
+  R("GET", "/analytics/summary", "analytics:read"),
+  R("GET", "/approval-rules", null),
+  R("POST", "/approval-rules", null),
+  R("GET", "/approval-rules/:id", null),
+  R("PATCH", "/approval-rules/:id", null),
+  R("POST", "/approval-rules/:id/archive", null),
+  R("POST", "/approvals/:id/decide", null),
+  R("GET", "/attachments", null),
+  R("POST", "/attachments", null),
+  R("GET", "/attachments/:id", null),
+  R("DELETE", "/attachments/:id", null),
+  R("POST", "/auth/login", null),
+  R("POST", "/auth/logout", null),
+  R("POST", "/auth/register", null),
+  R("GET", "/auth/tokens", null),
+  R("POST", "/auth/tokens", null),
+  R("DELETE", "/auth/tokens/:id", null),
+  R("GET", "/budgets", null),
+  R("POST", "/budgets", null),
+  R("GET", "/budgets/:id", null),
+  R("PATCH", "/budgets/:id", null),
+  R("POST", "/budgets/:id/archive", null),
+  R("GET", "/cost-centers", "requisitions:read"),
+  R("POST", "/cost-centers", "master-data:write"),
+  R("GET", "/cost-centers/:id", "requisitions:read"),
+  R("PATCH", "/cost-centers/:id", "master-data:write"),
+  R("POST", "/cost-centers/:id/archive", "master-data:write"),
+  R("POST", "/cost-centers/import", "master-data:write"),
+  R("POST", "/integrations/dispatch", null),
+  R("GET", "/integrations/qbo/callback", null),
+  R("GET", "/integrations/qbo/connect", null),
+  R("POST", "/integrations/qbo/disconnect", null),
+  R("GET", "/integrations/qbo/status", null),
+  R("GET", "/invoices", "invoices:read"),
+  R("POST", "/invoices", "invoices:write"),
+  R("GET", "/invoices/:id", "invoices:read"),
+  R("POST", "/invoices/:id/approve", null),
+  R("POST", "/invoices/:id/match", "invoices:write"),
+  R("POST", "/invoices/extract", "invoices:write"),
+  R("GET", "/license", null),
+  R("GET", "/meta/entities", "requisitions:read"),
+  R("GET", "/meta/options", "requisitions:read"),
+  R("GET", "/order-templates", null),
+  R("POST", "/order-templates", null),
+  R("POST", "/order-templates/run", null),
+  R("GET", "/purchase-orders", "purchase-orders:read"),
+  R("GET", "/purchase-orders/:id", "purchase-orders:read"),
+  R("POST", "/purchase-orders/:id/cancel", null),
+  R("GET", "/purchase-orders/:id/lines", "purchase-orders:read"),
+  R("GET", "/purchase-orders/:id/pdf", "purchase-orders:read"),
+  R("POST", "/purchase-orders/:id/receipts", "receipts:write"),
+  R("POST", "/purchase-orders/:id/send", "purchase-orders:write"),
+  R("GET", "/requisitions", "requisitions:read"),
+  R("POST", "/requisitions", "requisitions:write"),
+  R("GET", "/requisitions/:id", "requisitions:read"),
+  R("POST", "/requisitions/:id/order", "purchase-orders:write"),
+  R("POST", "/requisitions/:id/submit", "requisitions:write"),
+  R("GET", "/suppliers", "suppliers:read"),
+  R("POST", "/suppliers", "master-data:write"),
+  R("GET", "/suppliers/:id", "suppliers:read"),
+  R("PATCH", "/suppliers/:id", "master-data:write"),
+  R("POST", "/suppliers/:id/archive", "master-data:write"),
+  R("POST", "/suppliers/import", "master-data:write"),
+  R("POST", "/users/:id/sessions/revoke", null),
+];
+
+const segments = (path: string) => path.split("/").filter(Boolean);
+
+/** Static segments beat :id, as in the Next router; -1 when the path does not match. */
+function specificity(pattern: string[], actual: string[]): number {
+  if (pattern.length !== actual.length) return -1;
+  let literal = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    if (pattern[i] === actual[i]) literal++;
+    else if (pattern[i] !== ":id") return -1;
+  }
+  return literal;
+}
+
+function findEntry(method: string, path: string): RouteEntry | null {
+  const verb = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase();
+  const actual = segments(path);
+  let best: RouteEntry | null = null;
+  let bestScore = -1;
+  for (const entry of ROUTE_SCOPES) {
+    if (entry[0] !== verb) continue;
+    const score = specificity(segments(entry[1]), actual);
+    if (score > bestScore) {
+      best = entry;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+export function hasRouteEntry(method: string, path: string): boolean {
+  return ROUTE_SCOPES.some(([m, p]) => m === method && p === path);
+}
+
+/** Scope a token needs for a request; `path` is relative to /api/v1. Null means
+ *  no scope covers it and scoped tokens are refused. */
 export function requiredScope(method: string, path: string): Scope | null {
-  const [resource, , action] = path.split("/").filter(Boolean);
-  const read = READ_METHODS.has(method.toUpperCase());
-  if (!resource) return null;
-  if (resource === "requisitions" && action === "order") return "purchase-orders:write";
-  if (resource === "purchase-orders" && action === "receipts" && !read) return "receipts:write";
-  const simple = SIMPLE[resource];
-  if (simple) return read ? simple[0] : simple[1];
-  if (resource === "analytics") return read ? "analytics:read" : null;
-  if (resource === "meta") return read ? "requisitions:read" : null;
-  if (resource === "suppliers") return read ? "suppliers:read" : "master-data:write";
-  if (resource === "cost-centers") return read ? "requisitions:read" : "master-data:write";
-  return null;
+  return findEntry(method, path)?.[2] ?? null;
 }
 
 export function tokenAllows(scopes: readonly string[], method: string, path: string): boolean {

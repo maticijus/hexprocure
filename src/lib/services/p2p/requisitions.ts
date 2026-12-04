@@ -14,7 +14,7 @@ import { Money } from "@/domain/money";
 import { resolveApprovalChain } from "@/domain/approval";
 import { decideAgentAutoApproval } from "@/domain/agent-approval";
 import { toTokenContext, type TokenContext } from "@/lib/services/api-tokens";
-import { budgetAllows, createPurchaseOrderInTx } from "./purchase-orders";
+import { actorMayOrder, budgetAllows, createPurchaseOrderInTx } from "./purchase-orders";
 import { audit, DomainError, type Tx } from "./shared";
 
 type Requisition = typeof requisitions.$inferSelect;
@@ -168,6 +168,8 @@ async function tryAutoApprove(
   token: TokenContext,
 ) {
   if (!token.limits || !token.scopes.includes("purchase-orders:write")) return null;
+  // roles change after minting: an owner who may no longer order gets the human path
+  if (!(await actorMayOrder(tx, actorUserId))) return null;
   const spentTodayMinor = await autoApprovedSpendLast24h(tx, token.id);
   const decision = decideAgentAutoApproval({
     totalMinor: total,

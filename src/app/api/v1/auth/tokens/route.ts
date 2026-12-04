@@ -3,7 +3,7 @@ import { createApiToken, listApiTokens, type CreateApiTokenInput } from "@/lib/s
 import { isUuid } from "@/lib/ids";
 import { errorToResponse, getActor, readJson } from "@/lib/api/helpers";
 
-type TokenBody = Partial<Omit<CreateApiTokenInput, "userId">> & { ownerUserId?: string };
+type TokenBody = Partial<Omit<CreateApiTokenInput, "userId" | "createdBy">> & { ownerUserId?: string };
 
 export async function GET(request: Request) {
   try {
@@ -36,15 +36,23 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const { ownerUserId, ...rest } = body;
-    if (ownerUserId !== undefined && !isUuid(ownerUserId)) {
+    const agent = body.kind === "agent";
+    if (body.ownerUserId !== undefined && (!agent || !isUuid(body.ownerUserId))) {
       return NextResponse.json(
-        { error: { code: "VALIDATION", message: "ownerUserId must be a user id" } },
+        { error: { code: "VALIDATION", message: "ownerUserId is only for agent tokens and must be a user id" } },
         { status: 400 },
       );
     }
     return NextResponse.json(
-      await createApiToken({ ...rest, name: body.name, userId: ownerUserId ?? actor.id }),
+      await createApiToken({
+        name: body.name,
+        userId: body.ownerUserId ?? actor.id,
+        createdBy: actor.id,
+        kind: body.kind,
+        agentLabel: body.agentLabel,
+        scopes: body.scopes,
+        autoApprove: body.autoApprove,
+      }),
       { status: 201 },
     );
   } catch (error) {

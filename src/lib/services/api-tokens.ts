@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiTokens, users } from "@/lib/db/schema";
-import { DomainError } from "./p2p/shared";
+import { audit, DomainError, ORDER_ROLES } from "./p2p/shared";
 import { isKnownScope, LEGACY_FULL_SCOPE } from "@/domain/scopes";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { MAX_PG_INT } from "@/lib/api/validate";
@@ -22,6 +22,8 @@ export interface AutoApproveInput {
 export interface CreateApiTokenInput {
   name: string;
   userId: string;
+  /** The ADMIN who minted it; defaults to the owner. */
+  createdBy?: string;
   kind?: "user" | "agent";
   agentLabel?: string;
   scopes?: unknown;
@@ -81,14 +83,20 @@ export async function createApiToken(input: CreateApiTokenInput) {
   const limits = input.autoApprove === undefined ? null : parseAutoApprove(input.autoApprove);
   const [user] = await db.select().from(users).where(eq(users.id, input.userId));
   if (!user) throw new DomainError("NOT_FOUND", "User not found");
+  if (limits && !ORDER_ROLES.has(user.role)) {
+    throw new DomainError("VALIDATION", "Auto-approve limits need an owner who may create purchase orders (MANAGER, FINANCE or ADMIN)");
+  }
 
   const plaintext = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-  const [row] = await db
+  const createdBy = input.createdBy ?? input.userId;
+  const row = await db.transaction(async (tx) => {
+    const [created] = await tx
     .insert(apiTokens)
     .values({
       name: input.name.trim(),
       tokenHash: hashToken(plaintext),
       userId: input.userId,
+      createdBy,
       kind: agent ? "agent" : "user",
       agentLabel: agent ? input.agentLabel!.trim() : null,
       scopes,
@@ -97,6 +105,15 @@ export async function createApiToken(input: CreateApiTokenInput) {
       autoApproveCurrency: limits?.currency ?? null,
     })
     .returning();
+    await audit(tx, "api_token", created.id, "API_TOKEN_CREATED", createdBy, {
+      ownerUserId: input.userId,
+      kind: created.kind,
+      agentLabel: created.agentLabel,
+      scopes,
+      autoApprove: limits,
+    });
+    return created;
+  });
 
   return { id: row.id, name: row.name, plaintext };
 }

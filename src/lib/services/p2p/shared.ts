@@ -19,6 +19,9 @@ export class DomainError extends Error {
   }
 }
 
+/** Roles allowed to turn an approved requisition into a purchase order. */
+export const ORDER_ROLES: ReadonlySet<string> = new Set(["MANAGER", "FINANCE", "ADMIN"]);
+
 export type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function withToken(payload: Record<string, unknown> | undefined) {
