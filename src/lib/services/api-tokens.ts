@@ -110,9 +110,15 @@ export async function createApiToken(input: CreateApiTokenInput) {
   const scopes = parseScopes(input);
   const limits = input.autoApprove === undefined ? null : parseAutoApprove(input.autoApprove);
   if (limits) assertSegregated(scopes);
+  if (agent && scopes.includes("jobs:run")) {
+    throw new DomainError("VALIDATION", "jobs:run is for cron tokens (kind user), not agent tokens");
+  }
   const expiresAt = parseExpiry(input);
   const [user] = await db.select().from(users).where(eq(users.id, input.userId));
   if (!user) throw new DomainError("NOT_FOUND", "User not found");
+  if (scopes.includes("jobs:run") && user.role !== "ADMIN") {
+    throw new DomainError("VALIDATION", "jobs:run needs a token owned by an ADMIN");
+  }
   if (limits && !ORDER_ROLES.has(user.role)) {
     throw new DomainError("VALIDATION", "Auto-approve limits need an owner who may create purchase orders (MANAGER, FINANCE or ADMIN)");
   }

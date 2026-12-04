@@ -10,7 +10,7 @@ ALTER TABLE "api_tokens" ADD COLUMN "auto_approve_limit_minor" integer;--> state
 ALTER TABLE "api_tokens" ADD COLUMN "auto_approve_daily_limit_minor" integer;--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD COLUMN "auto_approve_currency" text;--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_kind_ck" CHECK ("kind" IN ('user', 'agent'));--> statement-breakpoint
-ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_agent_ck" CHECK ("kind" = 'user' OR ("agent_label" IS NOT NULL AND char_length("agent_label") <= 80 AND cardinality("scopes") > 0 AND NOT ('legacy:full' = ANY("scopes"))));--> statement-breakpoint
+ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_agent_ck" CHECK ("kind" = 'user' OR ("agent_label" IS NOT NULL AND char_length("agent_label") <= 80 AND cardinality("scopes") > 0 AND NOT ('legacy:full' = ANY("scopes")) AND NOT ('jobs:run' = ANY("scopes"))));--> statement-breakpoint
 ALTER TABLE "api_tokens" ADD CONSTRAINT "api_tokens_auto_approve_ck" CHECK (
   ("auto_approve_limit_minor" IS NULL AND "auto_approve_daily_limit_minor" IS NULL AND "auto_approve_currency" IS NULL)
   OR ("kind" = 'agent'

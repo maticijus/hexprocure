@@ -15,6 +15,7 @@ export const SCOPES = [
   "master-data:write",
   "categories:read",
   "categories:write",
+  "jobs:run",
 ] as const;
 
 export type Scope = (typeof SCOPES)[number];
@@ -76,7 +77,7 @@ export const ROUTE_SCOPES: readonly RouteEntry[] = [
   R("PATCH", "/cost-centers/:id", "master-data:write"),
   R("POST", "/cost-centers/:id/archive", "master-data:write"),
   R("POST", "/cost-centers/import", "master-data:write"),
-  R("POST", "/integrations/dispatch", null),
+  R("POST", "/integrations/dispatch", "jobs:run"),
   R("GET", "/integrations/qbo/callback", null),
   R("GET", "/integrations/qbo/connect", null),
   R("POST", "/integrations/qbo/disconnect", null),
@@ -92,7 +93,7 @@ export const ROUTE_SCOPES: readonly RouteEntry[] = [
   R("GET", "/meta/options", "requisitions:read"),
   R("GET", "/order-templates", null),
   R("POST", "/order-templates", null),
-  R("POST", "/order-templates/run", null),
+  R("POST", "/order-templates/run", "jobs:run"),
   R("GET", "/purchase-orders", "purchase-orders:read"),
   R("GET", "/purchase-orders/:id", "purchase-orders:read"),
   R("POST", "/purchase-orders/:id/cancel", null),
