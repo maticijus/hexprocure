@@ -230,8 +230,17 @@ Every UI string lives in a catalog under `src/lib/i18n/`. English is the source 
 - Add a locale: create `src/lib/i18n/<name>.ts` exporting `definePack(lang, { ...messages })` (`lang` goes into `<html lang>`), then add one import and one entry to the `locales` map in `src/lib/i18n/index.ts`. `definePack` rejects keys English does not have, and a test checks every registered pack uses the same `{placeholders}` as English. A key the locale leaves out falls back to English.
 - `t()` checks `{placeholders}` against the English message at type level. For markup inside one sentence use `tRich(key, { slot: <node/> })` from `@/lib/i18n/rich`.
 - Add a message area (for example `sourcing`): create `src/lib/i18n/en/sourcing.ts` exporting `as const` keys prefixed `sourcing.`, then add one import and one spread to `en.ts`.
-- Known limits: no plural rules (write messages that work for any count), the locale is per instance not per request, dates stay `en-GB`, and the PO email text is not translated.
+- Known limits: no plural rules (write messages that work for any count), the locale is per instance not per request, dates stay `en-GB`, and the PO email text is not translated (the PO PDF is).
 - Database enum values (statuses, roles, line kinds) go through `enumLabel(group, value)`; keys are `status.DRAFT`, `role.ADMIN` and so on. API error messages and audit codes are not translated.
+
+### Pirate English
+
+Set `HEXPROCURE_LOCALE=pirate` and every screen talks like an old sea captain who takes three-way match very seriously. Crewmates file requisitions fer the hold, the Quartermaster approves plunder, and invoices that do not match meet foul winds.
+
+- It is a complete reference locale: it translates every key in the English catalog (a test enforces 100% coverage), which proves the catalog reaches every string in the UI.
+- The pirate pack also changes the purchase order PDF sent to suppliers, so it is for demos and brave crews.
+- Real languages are welcome. Copy `src/lib/i18n/locales/pirate/` as the template; its `README.md` has the three contribution rules and `GLOSSARY.md` shows how to keep one word to one meaning.
+- Smoke test: `npm run build && npm run test:e2e:pirate` (starts the app with the pirate locale and checks every screen for raw keys and `{placeholders}`).
 
 ## Modules
 

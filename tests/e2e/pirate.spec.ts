@@ -66,7 +66,7 @@ test("nav, requisition list and a form speak pirate", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Abandon ship" })).toBeVisible();
   await page.goto("/requisitions");
   await expect(page.getByRole("heading", { name: "Requisitions fer the Hold" })).toBeVisible();
-  await expect(page.getByTestId("status").first()).not.toHaveText(/^[A-Z_]+$/);
+  await expect(page.locator("tbody")).toContainText(/Sent aloft|Scribbled|Aye|Order hoisted/);
   await page.goto("/requisitions/new");
   await expect(page.getByRole("button", { name: "Chart Requisition" })).toBeVisible();
   await expect(page.getByPlaceholder("What be ye buyin'?")).toBeVisible();
