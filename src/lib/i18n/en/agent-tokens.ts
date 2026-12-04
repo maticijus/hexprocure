@@ -18,4 +18,7 @@ export const agentTokens = {
   "agent_tokens.limits_line": "{perOrder} per order, {perDay} per day",
   "agent_tokens.revoked": "Revoked",
   "agent_tokens.active": "Active",
+  "agent_tokens.err_amount": "Enter an amount such as 500.00: more than zero, at most {digits} decimals, no thousands separator",
+  "agent_tokens.err_both": "Set both limits, or leave both blank",
+  "agent_tokens.err_order": "The 24 hour limit cannot be below the per order limit",
 } as const;

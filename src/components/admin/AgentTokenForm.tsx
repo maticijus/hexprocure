@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { INPUT } from "@/components/RequisitionLineFields";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
-import { SUPPORTED_CURRENCIES, toMinorUnits } from "@/lib/format";
+import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { SCOPES } from "@/domain/scopes";
+import { currencyDigits, parseMajorAmount } from "@/domain/money";
 
 export function AgentTokenForm() {
   const router = useRouter();
@@ -20,18 +21,33 @@ export function AgentTokenForm() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
 
+  /** Operators type major units ("500.00"); the API takes integer minor units. */
+  function parseLimits(): { limitMinor: number; dailyLimitMinor: number } | null | "invalid" {
+    if (perOrder.trim() === "" && perDay.trim() === "") return null;
+    if (perOrder.trim() === "" || perDay.trim() === "") return fail(t("agent_tokens.err_both"));
+    const one = parseMajorAmount(perOrder, currency);
+    const day = parseMajorAmount(perDay, currency);
+    if (!one.ok || !day.ok) return fail(t("agent_tokens.err_amount", { digits: String(currencyDigits(currency)) }));
+    if (day.minor < one.minor) return fail(t("agent_tokens.err_order"));
+    return { limitMinor: one.minor, dailyLimitMinor: day.minor };
+  }
+
+  function fail(message: string): "invalid" {
+    setError(message);
+    return "invalid";
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const withLimits = perOrder.trim() !== "" || perDay.trim() !== "";
+    const limits = parseLimits();
+    if (limits === "invalid") return;
     const result = await postJson<{ plaintext: string }>("/api/v1/auth/tokens", {
       name,
       kind: "agent",
       agentLabel,
       scopes,
-      autoApprove: withLimits
-        ? { limitMinor: toMinorUnits(Number(perOrder), currency), dailyLimitMinor: toMinorUnits(Number(perDay), currency), currency }
-        : undefined,
+      autoApprove: limits ? { ...limits, currency } : undefined,
     });
     if (!result.ok) return setError(result.message);
     setCreated(result.body.plaintext);
@@ -68,11 +84,11 @@ export function AgentTokenForm() {
         <div className="mt-2 grid gap-4 sm:grid-cols-3">
           <label className="block text-sm">
             {t("agent_tokens.per_order")}
-            <input type="number" min="0" step="0.01" value={perOrder} onChange={(e) => setPerOrder(e.target.value)} className={INPUT} />
+            <span className="flex items-center gap-2"><input inputMode="decimal" placeholder="500.00" value={perOrder} onChange={(e) => setPerOrder(e.target.value)} className={INPUT} /><span className="font-mono text-xs">{currency}</span></span>
           </label>
           <label className="block text-sm">
             {t("agent_tokens.per_day")}
-            <input type="number" min="0" step="0.01" value={perDay} onChange={(e) => setPerDay(e.target.value)} className={INPUT} />
+            <span className="flex items-center gap-2"><input inputMode="decimal" placeholder="1000.00" value={perDay} onChange={(e) => setPerDay(e.target.value)} className={INPUT} /><span className="font-mono text-xs">{currency}</span></span>
           </label>
           <label className="block text-sm">
             {t("agent_tokens.currency")}
