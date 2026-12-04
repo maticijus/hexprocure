@@ -215,7 +215,7 @@ async function seedHistory(ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) 
   }
 }
 
-async function seedSourcing(who: Who, ids: { supplier: Ids; cc: Ids }, ctx: Ctx) {
+async function seedSourcing(who: Who, ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) {
   const invited = ["Harbor Rope Co", "Northwind Marine Supply", "Blue Anchor Tools"].map((n) => ids.supplier[n]);
   const lines = [
     { description: "Mooring line 20 m", quantity: 10, unit: "pcs" },
@@ -224,7 +224,7 @@ async function seedSourcing(who: Who, ids: { supplier: Ids; cc: Ids }, ctx: Ctx)
   ];
   const rfq = await createRfq({
     title: "Dock hardware for the spring refit", description: "Delivery to the main yard before the end of next month.", currency: "EUR",
-    dueDate: addDaysIso(ctx.today, 14), costCenterId: ids.cc["Operations"], lines, supplierIds: invited,
+    dueDate: addDaysIso(ctx.today, 14), costCenterId: ids.cc["Operations"], categoryId: cat["Rope and Rigging"], lines, supplierIds: invited,
   }, who.ada);
   await sendRfq(rfq.id, who.ada, null);
   const rfqLines = await db.execute(sql`SELECT id FROM rfq_lines WHERE rfq_id = ${rfq.id} ORDER BY position`);
@@ -242,20 +242,20 @@ async function seedSourcing(who: Who, ids: { supplier: Ids; cc: Ids }, ctx: Ctx)
   }
   // Left in DRAFT with the same three suppliers invited, for the create-and-send take.
   await createRfq({
-    title: "Office chairs for the new desks", description: null, currency: "EUR", dueDate: null, costCenterId: ids.cc["Facilities"],
+    title: "Office chairs for the new desks", description: null, currency: "EUR", dueDate: null, costCenterId: ids.cc["Facilities"], categoryId: cat["Furniture"],
     lines: [{ description: "Task chair", quantity: 8, unit: "pcs" }], supplierIds: invited,
   }, who.ada);
 }
 
-async function seedContracts(who: Who, ids: { supplier: Ids; cc: Ids }, ctx: Ctx) {
+async function seedContracts(who: Who, ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) {
   const day = (offset: number) => addDaysIso(ctx.today, offset);
   const base = { autoRenew: false, renewalTermMonths: null, currency: "EUR", costCenterId: null, notes: null };
   const specs = [
     { supplier: "Acme Office GmbH", title: "Office furniture framework", type: "SUPPLY" as const, start: -300, end: 430, notice: 30, value: eur(60_000), owner: who.ada },
-    { supplier: "Northwind Marine Supply", title: "Cloud hosting agreement", type: "SERVICE" as const, start: -200, end: 520, notice: 60, value: eur(28_800), owner: who.max },
+    { supplier: "Northwind Marine Supply", title: "Cloud hosting agreement", category: "Cloud", type: "SERVICE" as const, start: -200, end: 520, notice: 60, value: eur(28_800), owner: who.max },
     { supplier: "Cedar Paper Ltd", title: "Paper and toner supply", type: "SUPPLY" as const, start: -120, end: 700, notice: 30, value: eur(12_000), owner: who.ada },
     // Warned: the notice deadline (day 45) is inside the 60-day warning period, the renewal date (day 90) is after it.
-    { supplier: "Harbor Rope Co", title: "Rope and rigging supply", type: "SUPPLY" as const, start: -275, end: 90, notice: 45, value: eur(36_000), owner: who.ada, autoRenew: true, renewalTermMonths: 12 },
+    { supplier: "Harbor Rope Co", title: "Rope and rigging supply", category: "Rope and Rigging", type: "SUPPLY" as const, start: -275, end: 90, notice: 45, value: eur(36_000), owner: who.ada, autoRenew: true, renewalTermMonths: 12 },
     // Already past its notice deadline (10 days ago), still running.
     { supplier: "Blue Anchor Tools", title: "Tool servicing", type: "SERVICE" as const, start: -340, end: 20, notice: 30, value: eur(9_600), owner: who.ada },
   ];
@@ -264,6 +264,7 @@ async function seedContracts(who: Who, ids: { supplier: Ids; cc: Ids }, ctx: Ctx
     const view = await createContract({
       ...base, supplierId: ids.supplier[s.supplier], title: s.title, type: s.type, startDate: day(s.start), endDate: day(s.end),
       noticePeriodDays: s.notice, totalValueMinor: s.value, ownerUserId: s.owner,
+      categoryId: s.category ? cat[s.category] : null,
       ...(s.autoRenew ? { autoRenew: true, renewalTermMonths: s.renewalTermMonths } : {}),
     }, who.ada);
     await activateContract(view.id, who.ada);
@@ -295,8 +296,8 @@ export async function runDemoSeed(opts: { password: string }): Promise<DemoSeedR
   const cat = await seedCategories(who, ids.supplier);
   await seedHistory(ids, cat, ctx);
   await seedCoreFlow(who, ids, cat);
-  await seedSourcing(who, ids, ctx);
-  await seedContracts(who, ids, ctx);
+  await seedSourcing(who, ids, cat, ctx);
+  await seedContracts(who, ids, cat, ctx);
   const token = await createApiToken({
     name: "Procurement agent", userId: who.ada, createdBy: who.ada, kind: "agent", agentLabel: "Procurement agent",
     scopes: ["requisitions:read", "requisitions:write"],

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
+import { auditEvents, categories, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
 import { compareQuotes, type QuotePrices } from "@/domain/sourcing";
 import { DomainError } from "@/lib/services/p2p/shared";
 
@@ -8,6 +8,9 @@ export const rfqStatuses = rfqStatus.enumValues;
 
 export interface RfqListQuery {
   status?: (typeof rfqStatuses)[number];
+  categoryId?: string;
+  /** Only DRAFT, SENT and CLOSED RFQs: nothing awarded or cancelled. */
+  openOnly?: boolean;
   limit: number;
   offset: number;
 }
@@ -23,11 +26,14 @@ export async function listRfqs(q: RfqListQuery) {
       dueDate: rfqs.dueDate,
       createdAt: rfqs.createdAt,
       createdBy: rfqs.createdBy,
+      categoryId: rfqs.categoryId,
       supplierCount: sql<number>`(SELECT count(*)::int FROM rfq_suppliers rs WHERE rs.rfq_id = "rfqs"."id")`,
       quoteCount: sql<number>`(SELECT count(*)::int FROM quotes qt WHERE qt.rfq_id = "rfqs"."id" AND qt.status = 'RECEIVED')`,
     })
     .from(rfqs)
-    .where(q.status ? eq(rfqs.status, q.status) : undefined)
+    .where(and(
+      q.status ? eq(rfqs.status, q.status) : undefined, q.categoryId ? eq(rfqs.categoryId, q.categoryId) : undefined,
+      q.openOnly ? inArray(rfqs.status, ["DRAFT", "SENT", "CLOSED"]) : undefined))
     .orderBy(desc(rfqs.createdAt), asc(rfqs.id))
     .limit(q.limit)
     .offset(q.offset);
@@ -70,10 +76,11 @@ async function loadQuotes(rfqId: string) {
 
 export async function getRfq(id: string) {
   const [row] = await db
-    .select({ rfq: rfqs, createdByName: users.name, costCenter: costCenters.name })
+    .select({ rfq: rfqs, createdByName: users.name, costCenter: costCenters.name, category: categories.name })
     .from(rfqs)
     .innerJoin(users, eq(users.id, rfqs.createdBy))
     .leftJoin(costCenters, eq(costCenters.id, rfqs.costCenterId))
+    .leftJoin(categories, eq(categories.id, rfqs.categoryId))
     .where(eq(rfqs.id, id));
   if (!row) throw new DomainError("NOT_FOUND", "RFQ not found");
   const lines = await db.select().from(rfqLines).where(eq(rfqLines.rfqId, id)).orderBy(asc(rfqLines.position));
@@ -90,7 +97,7 @@ export async function getRfq(id: string) {
     row.rfq.currency,
     new Date().toISOString().slice(0, 10),
   );
-  return { ...row.rfq, createdByName: row.createdByName, costCenter: row.costCenter, lines, suppliers: invited, quotes: quoteRows, comparison };
+  return { ...row.rfq, createdByName: row.createdByName, costCenter: row.costCenter, category: row.category, lines, suppliers: invited, quotes: quoteRows, comparison };
 }
 
 export type RfqDetail = Awaited<ReturnType<typeof getRfq>>;

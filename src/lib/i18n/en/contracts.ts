@@ -53,7 +53,7 @@ export const contracts = {
   "contracts.no_attachments": "No document attached yet",
   "contracts.save": "Save contract",
   "contracts.saving": "Saving…",
-  "contracts.only_notes_and_owner": "Only notes and owner can be edited while the contract is active. Use Extend end date to prolong it.",
+  "contracts.only_notes_and_owner": "Only notes, owner and category can be edited while the contract is active. Use Extend end date to prolong it.",
   "contracts.attention_title": "Contracts needing attention",
   "contracts.attention_empty": "No contract is close to its notice deadline",
   "contracts.supplier_contracts": "Contracts",

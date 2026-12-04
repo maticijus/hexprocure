@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTRACT_TYPES } from "@/domain/contracts";
+import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { ErrorNote } from "@/components/ui";
 import { sendJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, toMajorUnitsInput, toMinorUnits } from "@/lib/format";
@@ -22,6 +23,7 @@ export interface ContractFormValues {
   ownerUserId: string;
   costCenterId: string | null;
   notes: string | null;
+  categoryId: string | null;
 }
 
 interface Option { id: string; name: string }
@@ -33,13 +35,14 @@ interface Props {
   suppliers: Option[];
   costCenters: Option[];
   users: Option[];
+  categories: CategoryOption[];
 }
 
 const INPUT = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-light)] disabled:bg-gray-50 disabled:text-gray-500";
 const LABEL = "block text-sm font-medium text-gray-700";
 const EMPTY: ContractFormValues = {
   supplierId: "", title: "", type: "SERVICE", startDate: "", endDate: null, noticePeriodDays: null, autoRenew: false,
-  renewalTermMonths: null, totalValueMinor: null, currency: "EUR", ownerUserId: "", costCenterId: null, notes: null,
+  renewalTermMonths: null, totalValueMinor: null, currency: "EUR", ownerUserId: "", costCenterId: null, notes: null, categoryId: null,
 };
 
 const toInt = (v: string) => (v === "" ? null : Number(v));
@@ -49,13 +52,14 @@ function toPayload(v: ContractFormValues, value: string) {
     ...v,
     endDate: v.endDate || null,
     costCenterId: v.costCenterId || null,
+    categoryId: v.categoryId || null,
     notes: v.notes || null,
     renewalTermMonths: v.autoRenew ? v.renewalTermMonths : null,
     totalValueMinor: value.trim() === "" ? null : toMinorUnits(parseFloat(value), v.currency),
   };
 }
 
-export function ContractForm({ contractId, initial, limited = false, suppliers, costCenters, users }: Props) {
+export function ContractForm({ contractId, initial, limited = false, suppliers, costCenters, users, categories }: Props) {
   const router = useRouter();
   const [v, setV] = useState<ContractFormValues>(initial ?? EMPTY);
   const [value, setValue] = useState(initial?.totalValueMinor != null ? toMajorUnitsInput(initial.totalValueMinor, initial.currency) : "");
@@ -67,7 +71,7 @@ export function ContractForm({ contractId, initial, limited = false, suppliers, 
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const payload = limited ? { notes: v.notes || null, ownerUserId: v.ownerUserId } : toPayload(v, value);
+    const payload = limited ? { notes: v.notes || null, ownerUserId: v.ownerUserId, categoryId: v.categoryId || null } : toPayload(v, value);
     const result = contractId
       ? await sendJson<{ id: string }>("PATCH", `/api/v1/contracts/${contractId}`, payload)
       : await sendJson<{ id: string }>("POST", "/api/v1/contracts", payload);
@@ -146,6 +150,10 @@ export function ContractForm({ contractId, initial, limited = false, suppliers, 
             <option value="">{t("contracts.no_cost_center")}</option>
             {costCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
+        </label>
+        <label className={LABEL}>
+          {t("categories.field_category_optional")}
+          <CategorySelect value={v.categoryId ?? ""} categories={categories} onChange={(id) => set({ categoryId: id || null })} />
         </label>
       </div>
       <label className={LABEL}>

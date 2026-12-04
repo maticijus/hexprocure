@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { ArchiveButton } from "@/components/admin/ArchiveButton";
 import { CsvUpload } from "@/components/admin/CsvUpload";
@@ -117,7 +118,9 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           <tbody>
             {inTreeOrder(rows).map(({ row: c, depth }) => (
               <tr key={c.id} className="border-t border-gray-50">
-                <td className={`px-5 py-3 font-medium ${depth ? "pl-10" : ""}`}>{c.name}</td>
+                <td className={`px-5 py-3 font-medium ${depth ? "pl-10" : ""}`}>
+                  {c.archivedAt ? c.name : <Link href={`/categories/${c.id}`} className="text-[var(--brand)] hover:underline">{c.name}</Link>}
+                </td>
                 <td className="px-5 py-3 font-mono text-xs">{c.code ?? ""}</td>
                 <td className="px-5 py-3">{c.ownerUserId ? ownerName.get(c.ownerUserId) ?? "" : ""}</td>
                 <td className="px-5 py-3">

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { costCenters, rfqLines, rfqSuppliers, rfqs, suppliers } from "@/lib/db/schema";
 import { canEditLines } from "@/domain/sourcing";
+import { assertCategoriesPickable } from "@/lib/services/master-data/categories";
 import { audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import type { RfqInput } from "./input";
 import { assertBuyer, isBuyer, loadActor, lockRfq, moveRfq } from "./shared";
@@ -40,6 +41,7 @@ export async function createRfq(input: RfqInput, actorUserId: string) {
   return db.transaction(async (tx) => {
     await loadActor(tx, actorUserId);
     await assertActiveCostCenter(tx, input.costCenterId);
+    if (input.categoryId) await assertCategoriesPickable([input.categoryId]);
     const [rfq] = await tx
       .insert(rfqs)
       .values({
@@ -49,6 +51,7 @@ export async function createRfq(input: RfqInput, actorUserId: string) {
         currency: input.currency,
         dueDate: input.dueDate,
         costCenterId: input.costCenterId,
+        categoryId: input.categoryId,
         createdBy: actorUserId,
       })
       .returning();
@@ -72,6 +75,7 @@ export async function updateRfq(rfqId: string, patch: Partial<RfqInput>, actorUs
     }
     if (!canEditLines(rfq.status)) throw new DomainError("INVALID_STATE", `Cannot edit an RFQ in status ${rfq.status}`);
     await assertActiveCostCenter(tx, patch.costCenterId);
+    if (patch.categoryId) await assertCategoriesPickable([patch.categoryId]);
     const { lines, supplierIds, ...fields } = patch;
     await tx.update(rfqs).set({ ...fields, updatedAt: new Date() }).where(eq(rfqs.id, rfqId));
     if (lines) await writeLines(tx, rfqId, lines);

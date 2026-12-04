@@ -53,6 +53,7 @@ export async function awardRfq(
         description: l.unit ? `${l.description} (${l.unit})` : l.description,
         quantity: l.quantity,
         unitPriceMinor: prices[l.id],
+        categoryId: rfq.categoryId,
       })),
     );
     const totalMinor = quoteTotalMinor(lines, prices, rfq.currency)!;

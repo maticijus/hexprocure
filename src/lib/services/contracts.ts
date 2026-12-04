@@ -11,9 +11,10 @@ import {
 } from "@/domain/contracts";
 import { isValidIsoDate } from "@/domain/dates";
 import { db } from "@/lib/db";
-import { contracts, costCenters, integrationEvents, suppliers, users } from "@/lib/db/schema";
+import { categories, contracts, costCenters, integrationEvents, suppliers, users } from "@/lib/db/schema";
 import { todayIso } from "@/lib/timezone";
 import { audit, DomainError, type DbOrTx } from "@/lib/services/p2p/shared";
+import { assertCategoriesPickable } from "./master-data/categories";
 import { purgeStoredFiles, removeEntityAttachments } from "./attachments";
 import { effectiveContracts } from "./contracts-query";
 import type { ContractInput } from "./contracts-input";
@@ -21,18 +22,19 @@ import { DEFAULT_LIMIT } from "./reads";
 
 export type { ContractInput };
 export type ContractRow = typeof contracts.$inferSelect;
-export type ContractView = ContractRow & ContractTimeline & { supplierName: string; ownerName: string };
+export type ContractView = ContractRow & ContractTimeline & { supplierName: string; ownerName: string; categoryName: string | null };
 
 export interface ContractFilters {
   status?: EffectiveStatus;
   supplierId?: string;
   ownerId?: string;
+  categoryId?: string;
   expiringWithinDays?: number;
   limit?: number;
   offset?: number;
 }
 
-const ACTIVE_EDITABLE = new Set(["notes", "ownerUserId"]);
+const ACTIVE_EDITABLE = new Set(["notes", "ownerUserId", "categoryId"]);
 const ALERT_BATCH = 500;
 let warnedAlertDays = false;
 
@@ -48,7 +50,7 @@ export function contractAlertDays(): number {
   return DEFAULT_ALERT_DAYS;
 }
 
-const viewColumns = { ...getTableColumns(contracts), supplierName: suppliers.name, ownerName: users.name };
+const viewColumns = { ...getTableColumns(contracts), supplierName: suppliers.name, ownerName: users.name, categoryName: categories.name };
 
 function selectViews(where?: SQL) {
   return db
@@ -56,6 +58,7 @@ function selectViews(where?: SQL) {
     .from(contracts)
     .innerJoin(suppliers, eq(suppliers.id, contracts.supplierId))
     .innerJoin(users, eq(users.id, contracts.ownerUserId))
+    .leftJoin(categories, eq(categories.id, contracts.categoryId))
     .where(where);
 }
 
@@ -74,6 +77,7 @@ function filterSql(filters: ContractFilters, today: string): SQL {
     filters.status ? sql`AND d.eff = ${filters.status}` : sql``,
     filters.supplierId ? sql`AND d.supplier_id = ${filters.supplierId}` : sql``,
     filters.ownerId ? sql`AND d.owner_user_id = ${filters.ownerId}` : sql``,
+    filters.categoryId ? sql`AND d.category_id = ${filters.categoryId}` : sql``,
     filters.expiringWithinDays === undefined
       ? sql``
       : sql`AND d.eff IN ('ACTIVE', 'EXPIRING') AND d.deadline IS NOT NULL AND d.deadline <= ${today}::date + ${filters.expiringWithinDays}::int`,
@@ -122,6 +126,7 @@ async function assertReferences(input: Partial<ContractInput>) {
     const [cc] = await db.select().from(costCenters).where(eq(costCenters.id, input.costCenterId));
     if (!cc) throw new DomainError("NOT_FOUND", "Cost center not found");
   }
+  if (input.categoryId) await assertCategoriesPickable([input.categoryId]);
 }
 
 async function nextNumber(tx: DbOrTx): Promise<string> {

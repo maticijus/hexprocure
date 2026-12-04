@@ -26,6 +26,24 @@ test("categories: starter tree, child, preferred supplier, categorised line to P
   await expect(ada.getByRole("status")).toHaveText("Saved.");
   await ada.goto("/admin/categories");
   await expect(ada.locator("tr", { hasText: "Laptops" })).toContainText("Acme Office GmbH (preferred)");
+
+  const contractTitle = `Laptop lease ${Date.now()}`;
+  await ada.goto("/contracts/new");
+  await ada.waitForLoadState("networkidle");
+  await ada.getByLabel("Supplier").selectOption({ label: "Acme Office GmbH" });
+  await ada.getByLabel("Title").fill(contractTitle);
+  await ada.getByLabel("Owner").selectOption({ label: "Ada Admin" });
+  await ada.getByLabel("Starts").fill("2026-01-01");
+  await ada.getByLabel("Category (optional)").selectOption({ label: "Laptops" });
+  await ada.getByRole("button", { name: "Save contract" }).click();
+  await ada.waitForURL(/\/contracts\/[0-9a-f-]{36}$/);
+  await expect(ada.getByTestId("contract-category")).toHaveText("Laptops");
+  await ada.getByTestId("contract-category").click();
+  await ada.waitForURL(/\/categories\/[0-9a-f-]{36}$/);
+  await expect(ada.getByRole("heading", { name: "Laptops" })).toBeVisible();
+  await expect(ada.getByTestId("category-contracts")).toContainText(contractTitle);
+  await expect(ada.getByTestId("category-facts")).toContainText("Acme Office GmbH");
+  await expect(ada.getByTestId("category-rfqs")).toContainText("No open RFQs under this category");
   await ada.close();
 
   const rita = await browser.newPage();

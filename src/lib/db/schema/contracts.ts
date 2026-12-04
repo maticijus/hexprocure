@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, date, index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { CONTRACT_TYPES, STORED_STATUSES } from "@/domain/contracts";
-import { costCenters, suppliers, users } from "../schema";
+import { categories, costCenters, suppliers, users } from "../schema";
 
 export const contractType = pgEnum("contract_type", CONTRACT_TYPES);
 export const contractStatus = pgEnum("contract_status", STORED_STATUSES);
@@ -29,6 +29,7 @@ export const contracts = pgTable(
       .references(() => users.id),
     costCenterId: uuid("cost_center_id").references(() => costCenters.id),
     notes: text("notes"),
+    categoryId: uuid("category_id").references(() => categories.id),
     terminatedAt: timestamp("terminated_at", { withTimezone: true }),
     terminationReason: text("termination_reason"),
     lastAlertedForDeadline: date("last_alerted_for_deadline", { mode: "string" }),
@@ -41,6 +42,7 @@ export const contracts = pgTable(
   (t) => [
     index("contracts_supplier_idx").on(t.supplierId),
     index("contracts_owner_idx").on(t.ownerUserId),
+    index("contracts_category_idx").on(t.categoryId),
     index("contracts_status_end_idx").on(t.status, t.endDate),
     check("contracts_end_after_start", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
     check("contracts_value_nonneg", sql`${t.totalValueMinor} IS NULL OR ${t.totalValueMinor} >= 0`),

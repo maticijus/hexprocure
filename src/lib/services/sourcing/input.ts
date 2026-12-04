@@ -17,6 +17,7 @@ export interface RfqInput {
   currency: string;
   dueDate: string | null;
   costCenterId: string | null;
+  categoryId?: string | null;
   lines: RfqLineDraft[];
   supplierIds: string[];
 }
@@ -118,6 +119,16 @@ function readCostCenterId(body: Raw, errors: string[]): string | null | undefine
   return body.costCenterId;
 }
 
+function readCategoryId(body: Raw, errors: string[]): string | null | undefined {
+  if (!("categoryId" in body)) return undefined;
+  if (body.categoryId === null) return null;
+  if (typeof body.categoryId !== "string" || !isUuid(body.categoryId)) {
+    errors.push("categoryId must be a valid id");
+    return undefined;
+  }
+  return body.categoryId;
+}
+
 function singleLine(reader: BodyReader, raw: Raw, field: string): string | undefined {
   const value = reader.string(field);
   if (value === undefined) return undefined;
@@ -137,6 +148,7 @@ export function parseRfqInput(body: unknown, partial = false): Partial<RfqInput>
     description: optionalText(raw, "description", 2000, errors),
     dueDate: optionalDate(raw, "dueDate", errors),
     costCenterId: readCostCenterId(raw, errors),
+    categoryId: readCategoryId(raw, errors),
     lines: skip("lines") ? undefined : readLines(raw.lines, errors),
     supplierIds: skip("supplierIds") ? undefined : readSupplierIds(raw.supplierIds, errors),
   };
@@ -144,6 +156,7 @@ export function parseRfqInput(body: unknown, partial = false): Partial<RfqInput>
     input.description ??= null;
     input.dueDate ??= null;
     input.costCenterId ??= null;
+    input.categoryId ??= null;
   }
   reader.done();
   return Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) as Partial<RfqInput>;
