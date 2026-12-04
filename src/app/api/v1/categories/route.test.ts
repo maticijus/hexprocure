@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { pool } from "@/lib/db";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
-import { apiRequest, idParams, sessionCookie } from "@/lib/testing/api";
+import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
+import { createApiToken } from "@/lib/services/api-tokens";
 import { GET as list, POST as create } from "./route";
 import { GET as getOne, PATCH as patch } from "./[id]/route";
 import { POST as archive } from "./[id]/archive/route";
@@ -147,5 +148,18 @@ describe("GET /api/v1/meta/options", () => {
       { id: top.id, name: "IT", parentId: null, preferredSupplierIds: [] },
       { id: child.id, name: "IT / Laptops", parentId: top.id, preferredSupplierIds: [s.supplier.id] },
     ]);
+  });
+});
+
+describe("/api/v1/categories for an agent token", () => {
+  it("leaves archived categories out unless includeArchived is asked for", async () => {
+    const admin = await sessionCookie("ADMIN");
+    await create(apiRequest(admin, "POST", { name: "Live" }));
+    const old = await (await create(apiRequest(admin, "POST", { name: "Old" }))).json();
+    await archive(apiRequest(admin, "POST"), idParams(old.id));
+    const org = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "bot", userId: org.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["categories:read"] });
+    const names = async (url: string) => (await (await list(bearerRequest(plaintext, "GET", undefined, url))).json()).categories.map((c: { name: string }) => c.name);
+    expect(await names("http://x/api/v1/categories")).toEqual(["Live"]);
   });
 });
