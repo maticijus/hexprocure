@@ -44,7 +44,7 @@ describe("API responses are not translated", () => {
     expect((req.body as { entities: { status: string }[] }).entities[0].status).toBe("ORDERED");
   });
 
-  it("POST /invoices/extract rejects a bad file with a stable code and English message in every locale", async () => {
+  it("POST /invoices/extract rejects a bad file with the stable VALIDATION code and English message in every locale", async () => {
     const f = await seedReadFixture();
     process.env.INTEGRATION_OCR_URL = "http://ocr.invalid";
     const call = () => {
@@ -54,7 +54,7 @@ describe("API responses are not translated", () => {
     };
     const [a, b] = await underLocales(call);
     expect(a.status).toBe(400);
-    expect(a.body).toEqual({ error: { code: "INVALID_FILE_TYPE", message: "Invoice file must be a PDF, PNG or JPEG" } });
+    expect(a.body).toEqual({ error: { code: "VALIDATION", message: "Invoice file must be a PDF, PNG or JPEG" } });
     expect(b).toEqual(a);
   });
 });

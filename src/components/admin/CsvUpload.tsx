@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ui";
 import { t } from "@/lib/i18n";
+import { tRich } from "@/lib/i18n/rich";
 
 interface ImportResult {
   created: number;
@@ -40,8 +41,7 @@ export function CsvUpload({ path, header }: { path: string; header: string }) {
     <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 mb-6 space-y-3">
       <h2 className="text-sm font-semibold">{t("admin.import_from_a_csv_file")}</h2>
       <p className="text-sm text-gray-500">
-        {t("admin.csv_first_line")} <code>{header}</code>
-        {t("admin.csv_rules")}
+        {tRich("admin.csv_help", { header: <code>{header}</code> })}
       </p>
       <input type="file" accept=".csv,text/csv" onChange={upload} disabled={busy} className="text-sm" />
       <ErrorNote message={error} />

@@ -26,4 +26,6 @@ export const invoices = {
   "invoices.file_type_problem": "Invoice file must be a PDF, PNG or JPEG",
   "invoices.file_size_problem": "Invoice file must be 10 MB or smaller",
   "invoices.invoice_n": "Invoice {number}",
+  "invoices.unmatched_line": "Unmatched line",
+  "invoices.none": "none",
 } as const;

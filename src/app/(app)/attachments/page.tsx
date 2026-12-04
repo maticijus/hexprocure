@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { enumLabel, t, type MessageKey } from "@/lib/i18n";
+import { enumLabel, t, type PlainKey } from "@/lib/i18n";
 
 interface AttachmentRow {
   id: string;
@@ -12,7 +12,21 @@ interface AttachmentRow {
   sizeBytes: number;
 }
 
-const ENTITY_TYPES: { value: string; label: MessageKey }[] = [
+interface EntityRow {
+  id: string;
+  status?: string;
+  number?: string;
+}
+
+function entityLabel(type: string, e: EntityRow): string {
+  const id = e.id.slice(0, 8);
+  const status = enumLabel("status", e.status ?? "");
+  if (type === "requisition") return t("attachments.entity_requisition", { id, status });
+  if (type === "purchase_order") return t("attachments.entity_po", { id, status });
+  return t("attachments.entity_invoice", { number: e.number ?? "" });
+}
+
+const ENTITY_TYPES: { value: string; label: PlainKey }[] = [
   { value: "requisition", label: "attachments.type_requisition" },
   { value: "purchase_order", label: "attachments.type_purchase_order" },
   { value: "invoice", label: "attachments.type_invoice" },
@@ -48,7 +62,7 @@ export default function AttachmentsPage() {
     if (!type) return;
     fetch(`/api/v1/meta/entities?type=${type}`)
       .then((r) => r.json())
-      .then((d) => setEntities(d.entities ?? []))
+      .then((d) => setEntities((d.entities ?? []).map((e: EntityRow) => ({ id: e.id, label: entityLabel(type, e) }))))
       .catch(() => setEntities([]));
   }, []);
 
@@ -156,7 +170,7 @@ export default function AttachmentsPage() {
                 {r.filename}
               </a>
               <div className="text-xs text-gray-400">
-                {enumLabel("entity", r.entityType)} · {(r.sizeBytes / 1024).toFixed(1)} KB
+                {t("attachments.meta_line", { type: enumLabel("entity", r.entityType), size: (r.sizeBytes / 1024).toFixed(1) })}
               </div>
             </div>
             <button onClick={() => remove(r.id)} className="text-xs text-red-500 hover:underline">

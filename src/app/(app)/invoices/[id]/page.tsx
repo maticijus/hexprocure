@@ -72,7 +72,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           <tbody>
             {lines.map((l, i) => (
               <tr key={i} className="border-t border-gray-50">
-                <td className="px-5 py-3">{l.description ?? "Unmatched line"}</td>
+                <td className="px-5 py-3">{l.description ?? t("invoices.unmatched_line")}</td>
                 <td className="px-5 py-3">{l.quantity}</td>
                 <td className="px-5 py-3">{money(l.unit_price_minor)}</td>
                 <td className="px-5 py-3">{money(lineTotal(l))}</td>
@@ -93,7 +93,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 <tr key={i} className="border-t border-gray-50">
                   <td className="px-5 py-3 font-medium">{x.type}</td>
                   <td className="px-5 py-3">{x.invoiceLineIndex + 1}</td>
-                  <td className="px-5 py-3 font-mono text-xs">{x.poLineId ? x.poLineId.slice(0, 8) : "none"}</td>
+                  <td className="px-5 py-3 font-mono text-xs">{x.poLineId ? x.poLineId.slice(0, 8) : t("invoices.none")}</td>
                   <td className="px-5 py-3">{x.detail}</td>
                 </tr>
               ))}

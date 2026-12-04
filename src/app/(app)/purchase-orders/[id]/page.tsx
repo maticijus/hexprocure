@@ -93,7 +93,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
                   <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>
                   <td className="px-5 py-3">{service ? money(l.quantity_ordered * l.unit_price_minor) : l.quantity_ordered}</td>
                   <td className="px-5 py-3">{service ? "n/a" : Number(l.received)}</td>
-                  <td className="px-5 py-3">{service ? (Number(l.accepted_count) > 0 ? "Yes" : "No") : Number(l.received)}</td>
+                  <td className="px-5 py-3">{service ? (Number(l.accepted_count) > 0 ? t("common.yes") : t("common.no")) : Number(l.received)}</td>
                   <td className="px-5 py-3">{service ? money(Number(l.invoiced_amount)) : Number(l.invoiced_qty)}</td>
                 </tr>
               );

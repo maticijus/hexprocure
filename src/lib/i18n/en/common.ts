@@ -25,4 +25,6 @@ export const common = {
   "common.active": "Active",
   "common.currency": "Currency",
   "common.request_failed": "Request failed ({status})",
+  "common.yes": "Yes",
+  "common.no": "No",
 } as const;

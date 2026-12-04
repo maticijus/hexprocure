@@ -41,7 +41,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
       </Card>
       <Card title={t("suppliers.open_purchase_orders")}>
         <table className="w-full text-sm">
-          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">PO</th><th className="px-5 py-3">{t("common.total")}</th></tr></thead>
+          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">{t("purchaseOrders.po")}</th><th className="px-5 py-3">{t("common.total")}</th></tr></thead>
           <tbody>
             {pos.map((p) => (
               <tr key={p.id} className="border-t border-gray-50">

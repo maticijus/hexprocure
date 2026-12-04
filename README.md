@@ -179,8 +179,10 @@ An Admin group in the sidebar holds the master data pages: Manage suppliers, Cos
 Every UI string lives in a catalog under `src/lib/i18n/`. English is the source of truth (`en.ts`, assembled from one file per area in `en/`) and defines the `MessageKey` type. Code calls `t(key, vars?)` from `@/lib/i18n`, with `{name}` placeholders filled from `vars`. A new UI string means a new key in an area file; a test fails on hardcoded text in JSX under `src/app` and `src/components`.
 
 - Select the locale for the whole instance with the env var `HEXPROCURE_LOCALE` (default `en`). It is read at runtime, not build time. An unknown value renders English.
-- Add a locale: create `src/lib/i18n/<name>.ts` exporting a `Partial<Record<MessageKey, string>>`, then add one import and one entry to the `locales` map in `src/lib/i18n/index.ts`. A key the locale leaves out falls back to English.
+- Add a locale: create `src/lib/i18n/<name>.ts` exporting `definePack(lang, { ...messages })` (`lang` goes into `<html lang>`), then add one import and one entry to the `locales` map in `src/lib/i18n/index.ts`. `definePack` rejects keys English does not have, and a test checks every registered pack uses the same `{placeholders}` as English. A key the locale leaves out falls back to English.
+- `t()` checks `{placeholders}` against the English message at type level. For markup inside one sentence use `tRich(key, { slot: <node/> })` from `@/lib/i18n/rich`.
 - Add a message area (for example `sourcing`): create `src/lib/i18n/en/sourcing.ts` exporting `as const` keys prefixed `sourcing.`, then add one import and one spread to `en.ts`.
+- Known limits: no plural rules (write messages that work for any count), the locale is per instance not per request, dates stay `en-GB`, and the PO email text is not translated.
 - Database enum values (statuses, roles, line kinds) go through `enumLabel(group, value)`; keys are `status.DRAFT`, `role.ADMIN` and so on. API error messages and audit codes are not translated.
 
 ## Roadmap

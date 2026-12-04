@@ -29,4 +29,5 @@ export const purchaseOrders = {
   "purchaseOrders.accept_work_aria": "Accept work: {description}",
   "purchaseOrders.po_n": "Purchase order {id}",
   "purchaseOrders.none": "None",
+  "purchaseOrders.po": "PO",
 } as const;

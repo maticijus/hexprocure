@@ -93,7 +93,7 @@ Archived suppliers and cost centers are left out of `GET /meta/options` and reje
 
 ### Meta and licence
 - `GET /meta/options` - active suppliers and cost centers as `{ id, name }` lists. Any authenticated user.
-- `GET /meta/entities?type=requisition|purchase_order|invoice` - latest 50 `{ id, label }` entries for the attachment picker. 400 without `type`.
+- `GET /meta/entities?type=requisition|purchase_order|invoice` - latest 50 entries for the attachment picker: `{ id, status }` for requisitions and purchase orders, `{ id, number }` for invoices. Not translated; the UI builds the labels. 400 without `type`.
 - `GET /license` - ADMIN only. Current licence tier and validity.
 
 ### Health

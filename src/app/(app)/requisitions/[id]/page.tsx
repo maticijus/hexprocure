@@ -94,7 +94,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
             <li key={a.id} className="px-5 py-3 flex justify-between">
               <span>{enumLabel("role", a.approver_role)}{a.decider ? `: ${a.decider}` : ""}{a.comment ? ` (${a.comment})` : ""}</span>
               <span className="text-gray-500">
-                {a.decision ? enumLabel("status", a.decision) : t("requisitions.pending")}
+                {a.decision ? enumLabel("decision", a.decision) : t("requisitions.pending")}
                 {a.decided_at ? `, ${new Date(a.decided_at).toLocaleDateString("en-GB")}` : ""}
               </span>
             </li>

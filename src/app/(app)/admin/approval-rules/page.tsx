@@ -85,8 +85,9 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
               <tr key={r.id} className="border-t border-gray-50">
                 <td className="px-5 py-3 font-medium">{r.sequence}</td>
                 <td className="px-5 py-3">
-                  {formatMoney(r.minMinor, r.currency)}
-                  {r.maxMinor === null ? t("admin.and_more") : t("admin.to_amount", { amount: formatMoney(r.maxMinor, r.currency) })}
+                  {r.maxMinor === null
+                    ? t("admin.range_open", { min: formatMoney(r.minMinor, r.currency) })
+                    : t("admin.range_closed", { min: formatMoney(r.minMinor, r.currency), max: formatMoney(r.maxMinor, r.currency) })}
                 </td>
                 <td className="px-5 py-3">{ROLE_LABEL[r.approverRole] ?? r.approverRole}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!r.archivedAt} /></td>

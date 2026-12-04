@@ -28,4 +28,6 @@ export const enums = {
   "qboStatus.EXPIRED": "Needs reconnect",
   "qboStatus.ERROR": "Needs reconnect",
   "qboStatus.REVOKED": "Disconnected",
+  "decision.APPROVE": "APPROVE",
+  "decision.REJECT": "REJECT",
 } as const;

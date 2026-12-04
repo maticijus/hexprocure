@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { enumLabel, t, type MessageKey } from "@/lib/i18n";
+import { enumLabel, t, type PlainKey } from "@/lib/i18n";
 
-const NAV: { href: string; label: MessageKey; icon: string }[] = [
+const NAV: { href: string; label: PlainKey; icon: string }[] = [
   { href: "/dashboard", label: "nav.dashboard", icon: "▦" },
   { href: "/requisitions", label: "nav.requisitions", icon: "✎" },
   { href: "/approvals", label: "nav.approvals", icon: "✓" },
@@ -16,7 +16,7 @@ const NAV: { href: string; label: MessageKey; icon: string }[] = [
   { href: "/suppliers", label: "nav.suppliers", icon: "☰" },
 ];
 
-const ADMIN_NAV: { href: string; label: MessageKey; roles: string[] }[] = [
+const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
   { href: "/admin/suppliers", label: "nav.manage_suppliers", roles: ["ADMIN", "FINANCE"] },
   { href: "/admin/cost-centers", label: "nav.cost_centers", roles: ["ADMIN"] },
   { href: "/admin/budgets", label: "nav.budgets", roles: ["ADMIN", "FINANCE"] },

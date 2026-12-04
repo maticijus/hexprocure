@@ -36,7 +36,7 @@ export default async function PurchaseOrdersPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">PO</th>
+              <th className="px-5 py-3">{t("purchaseOrders.po")}</th>
               <th className="px-5 py-3">{t("common.supplier")}</th>
               <th className="px-5 py-3">{t("common.total")}</th>
               <th className="px-5 py-3">{t("common.status")}</th>

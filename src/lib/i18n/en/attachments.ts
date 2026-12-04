@@ -18,4 +18,5 @@ export const attachments = {
   "attachments.entity_requisition": "Requisition {id} ({status})",
   "attachments.entity_po": "PO {id} ({status})",
   "attachments.entity_invoice": "Invoice {number}",
+  "attachments.meta_line": "{type} · {size} KB",
 } as const;
