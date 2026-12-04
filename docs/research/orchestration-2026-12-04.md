@@ -94,3 +94,13 @@ Skip for now: a visual workflow builder (the enterprise products need one becaus
 - Zip help-centre MCP article and `developer.zip.com`: not opened; Zip's tool list claim rests on its product page and the Claude connector page.
 - G2 pages were read only as search excerpts, not opened in full.
 - Third-party pages (spendflo.com, thefinancestack.com, itechguides.com) are used for price absence and size mix only, and spendflo.com sells a competing product.
+
+## 9. Status after the 2026-12-04 build
+
+Section 4 describes the codebase at `844b73b`, before the same day's work landed. Since then:
+
+- Slice 1 (draft requisition via MCP) and slice 3 (request status) are built as MCP tools `draft_requisition`, `submit_requisition` and `get_request_status`.
+- Token scopes and per-token auto-approve limits (per order and per rolling 24 hours) are built. Slice 2 is therefore partly covered: the auto-approve outcome exists per token, while rule conditions by category or new supplier are not built.
+- Slice 5 (agent audit view) is built as the admin audit log page, which marks rows that came from an agent token.
+- Sourcing, contracts and category management are built, with MCP tools for each.
+- Not built: slice 4 (review tasks as steps) and slice 6 (chat intake channel).
