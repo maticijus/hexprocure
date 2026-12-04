@@ -105,3 +105,19 @@ describe("GET /api/v1/audit-log content", () => {
     expect(seen).toEqual(all);
   });
 });
+
+describe("audit log detail text", () => {
+  it("names user references, writes lists as comma text and keeps unknown ids as plain text", async () => {
+    const org = await seedOrg();
+    await db.insert(auditEvents).values({
+      entityType: "api_token", entityId: crypto.randomUUID(), action: "API_TOKEN_CREATED", actorUserId: org.manager.id,
+      payload: { ownerUserId: org.requester.id, userId: crypto.randomUUID(), scopes: ["requisitions:read", "requisitions:write"], kind: "agent" },
+    });
+    const item = (await (await get(await sessionCookie("ADMIN"))).json()).items[0];
+    expect(item.detail.ownerUserId).toBe(org.requester.name);
+    expect(item.detail.userId).not.toMatch(/^[0-9a-f-]{36}$/);
+    expect(item.detail.scopes).toBe("requisitions:read, requisitions:write");
+    expect(item.detail.kind).toBe("agent");
+  });
+});
+
