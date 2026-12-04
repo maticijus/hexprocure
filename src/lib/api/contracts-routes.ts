@@ -21,6 +21,7 @@ import {
   type ContractInput,
 } from "@/lib/services/contracts-input";
 import { DomainError } from "@/lib/services/p2p/shared";
+import { withIdempotency } from "./idempotency";
 import { errorToResponse, getActor, readJson } from "./helpers";
 import { requireRole } from "./master-data-routes";
 
@@ -53,8 +54,10 @@ export const collection = {
   }),
   POST: guarded(async (request: Request) => {
     const actor = await requireRole(request, WRITE_ROLES);
-    const input = parseContractInput(await readJson(request)) as ContractInput;
-    return NextResponse.json(await createContract(input, actor.id), { status: 201 });
+    return withIdempotency(request, actor, async () => {
+      const input = parseContractInput(await readJson(request)) as ContractInput;
+      return NextResponse.json(await createContract(input, actor.id), { status: 201 });
+    });
   }),
 };
 

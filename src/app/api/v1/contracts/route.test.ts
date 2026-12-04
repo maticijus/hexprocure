@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db";
-import { apiRequest, idParams, sessionCookie } from "@/lib/testing/api";
+import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
+import { createApiToken } from "@/lib/services/api-tokens";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { GET as list, POST as create } from "./route";
 import { GET as expiring } from "./expiring/route";
@@ -137,5 +138,31 @@ describe("/api/v1/contracts behaviour", () => {
     expect(window.contracts.map((c: { title: string }) => c.title)).toEqual(["Soon"]);
     expect((await expiring(apiRequest(admin, "GET", undefined, "http://x/api/v1/contracts/expiring?days=-1"))).status).toBe(400);
     expect((await (await expiring(apiRequest(admin))).json()).days).toBe(60);
+  });
+});
+
+describe("/api/v1/contracts with agent tokens", () => {
+  const url = "http://x/api/v1/contracts";
+
+  it("lets a scoped token draft and edit, dedupes on Idempotency-Key, never binds the company", async () => {
+    const { plaintext: t } = await createApiToken({
+      name: "bot", userId: org.finance.id, kind: "agent", agentLabel: "Bot", scopes: ["contracts:read", "contracts:write"],
+    });
+    const req = () => {
+      const r = bearerRequest(t, "POST", body(), url);
+      r.headers.set("idempotency-key", "k1");
+      return r;
+    };
+    const first = await create(req());
+    expect(first.status).toBe(201);
+    const { id } = await first.json();
+    expect((await (await create(req())).json()).id).toBe(id);
+    expect((await (await list(bearerRequest(t, "GET", undefined, url))).json()).contracts).toHaveLength(1);
+    expect((await patch(bearerRequest(t, "PATCH", { title: "Edited" }, `${url}/${id}`), idParams(id))).status).toBe(200);
+    for (const [call, payload] of [[activate, {}], [renew, { endDate: "2099-01-01" }], [terminate, { reason: "x" }]] as const) {
+      expect((await call(bearerRequest(t, "POST", payload, `${url}/${id}/x`), idParams(id))).status).toBe(403);
+    }
+    const readOnly = (await createApiToken({ name: "ro", userId: org.finance.id, kind: "agent", agentLabel: "Bot", scopes: ["contracts:read"] })).plaintext;
+    expect((await create(bearerRequest(readOnly, "POST", body(), url))).status).toBe(403);
   });
 });

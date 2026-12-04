@@ -19,6 +19,7 @@ const SUPPORTED: readonly (readonly [string, string])[] = [
   ["POST", "/rfqs"],
   ["POST", "/rfqs/:id/quotes"],
   ["POST", "/rfqs/:id/award"],
+  ["POST", "/contracts"],
 ];
 
 export function supportsIdempotency(method: string, path: string): boolean {
