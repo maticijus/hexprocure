@@ -4,7 +4,10 @@ import { db, pool } from "@/lib/db";
 import { poLines, requisitionLines, requisitions } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { sessionCookie, apiRequest, idParams } from "@/lib/testing/api";
-import { createPurchaseOrder } from "@/lib/services/p2p";
+import { createPurchaseOrder, submitRequisition } from "@/lib/services/p2p";
+import { createApiToken, verifyApiToken } from "@/lib/services/api-tokens";
+import { POST as createCategoryRoute } from "@/app/api/v1/categories/route";
+import { bearerRequest } from "@/lib/testing/api";
 import { createOrderTemplate, generateDueRequisitions } from "@/lib/services/recurring";
 import { archiveCategory, createCategory } from "@/lib/services/master-data/categories";
 import { POST as createRequisition } from "@/app/api/v1/requisitions/route";
@@ -146,5 +149,42 @@ describe("PO line creation copies the category", () => {
     });
     expect((await createTemplateRoute(apiRequest(cookie, "POST", body(gone.id)))).status).toBe(400);
     expect((await createTemplateRoute(apiRequest(cookie, "POST", body(sw.id)))).status).toBe(201);
+  });
+
+  it("the agent auto-approve path orders with the category on every PO line", async () => {
+    const s = await seedOrg();
+    const it = await cat("IT", s.finance.id);
+    const [req] = await db
+      .insert(requisitions)
+      .values({ requesterId: s.manager.id, supplierId: s.supplier.id, costCenterId: s.cc.id })
+      .returning();
+    await db.insert(requisitionLines).values([
+      { requisitionId: req.id, description: "A", quantity: 1, unitPriceMinor: 2000, categoryId: it.id },
+      { requisitionId: req.id, description: "B", quantity: 1, unitPriceMinor: 1000, categoryId: null },
+    ]);
+    const { plaintext } = await createApiToken({
+      name: "bot", userId: s.manager.id, kind: "agent", agentLabel: "Bot",
+      scopes: ["requisitions:write", "purchase-orders:write"],
+      autoApprove: { limitMinor: 10_000, dailyLimitMinor: 15_000, currency: "EUR" },
+    });
+    const token = (await verifyApiToken(plaintext))!.token;
+    const result = await submitRequisition(req.id, s.manager.id, token);
+    expect(result).toMatchObject({ status: "ORDERED", autoApproved: true });
+    const lines = await db.select().from(poLines);
+    expect(lines.map((l) => [l.description, l.categoryId]).sort()).toEqual([["A", it.id], ["B", null]]);
+  });
+
+  it("category create replays under the same Idempotency-Key for a token", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "admin", userId: s.manager.id, scopes: ["categories:write"] });
+    await db.update((await import("@/lib/db/schema")).users).set({ role: "ADMIN" }).where(eq((await import("@/lib/db/schema")).users.id, s.manager.id));
+    const call = () =>
+      createCategoryRoute(bearerRequest(plaintext, "POST", { name: "IT" }, "http://x/api/v1/categories", { "idempotency-key": "k1" }));
+    expect((await call()).status).toBe(201);
+    const second = await call();
+    expect(second.status).toBe(201);
+    expect(second.headers.get("idempotent-replay")).toBe("true");
+    const { listCategories } = await import("@/lib/services/master-data/categories");
+    expect(await listCategories()).toHaveLength(1);
   });
 });

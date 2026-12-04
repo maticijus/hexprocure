@@ -12,6 +12,7 @@ const COMPLETED_HOURS = 24;
 
 const SUPPORTED: readonly (readonly [string, string])[] = [
   ["POST", "/requisitions"],
+  ["POST", "/categories"],
   ["POST", "/requisitions/:id/submit"],
   ["POST", "/requisitions/:id/order"],
   ["POST", "/purchase-orders/:id/receipts"],
