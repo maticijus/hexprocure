@@ -26,7 +26,6 @@ export async function describeOwnToken(tokenId: string) {
     kind: row.kind,
     label: row.agentLabel,
     scopes: row.scopes,
-    ownerUserId: row.userId,
     ownerRole: owner?.role ?? null,
     expiresAt: row.expiresAt,
     autoApprove,
