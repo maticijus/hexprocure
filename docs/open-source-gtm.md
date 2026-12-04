@@ -1,18 +1,18 @@
 # Open-source GTM and repository layout
 
 Written 2026-10-20. Companion to `pricing-tiers.md`. The question: the repo is
-already public under MIT, the free tier is the GTM engine, and the paid tiers
+already public (MIT until 2026-12-04, Apache-2.0 since), the free tier is the GTM engine, and the paid tiers
 need a paywall. Where does paid code live?
 
 ## 1. Recommendation: one public repo, open-core with an `ee/` directory
 
-Keep a single public repository. Core stays MIT. Paid code lives in the same
+Keep a single public repository. Core is Apache-2.0 (MIT until 2026-12-04). Paid code lives in the same
 repo under `ee/` with a separate source-available licence and a runtime
 licence-key check. Only secrets and cloud plumbing go to a private repo.
 
 ```text
 hexprocure/                      public
-  LICENSE                        MIT, applies to everything outside ee/
+  LICENSE                        Apache-2.0, applies to everything outside ee/
   src/, services/, drizzle/      Community tier: full P2P loop, OCR, CSV, webhooks,
                                  email, BYOK lane 1, QBO connector (exists today).
                                  Planned, not in the repo: Xero connector,
@@ -56,7 +56,7 @@ security reviewers like.
 
 ## 3. Licence choices
 
-- **Core: keep MIT.** Changing to AGPL later is possible (all commits are the
+- **Core: keep MIT** (superseded 2026-12-04: core moved to Apache-2.0, see section 7). Changing to AGPL later is possible (all commits are the
   founder's so far) but AGPL scares exactly the SME IT people we want to
   self-host, and no hosting competitor is going to clone an SME P2P tool.
 - **`ee/`: HexProcure Commercial Licence**, modelled on the PostHog or Cal.com
@@ -78,7 +78,7 @@ security reviewers like.
   rendering as locked with an upgrade link (no feature is gated yet;
   `isFeatureEnabled` is not called in `src/`).
 - Planned, not built: build flag `HEXPROCURE_EDITION=community` to exclude `ee/`
-  from the bundle for users who want a pure MIT image. The default image would
+  from the bundle for users who want a pure Apache-2.0 image. The default image would
   include `ee/` locked.
 - Planned: usage counters (AI documents) in the existing `llm_usage` table (it
   exists and logs every LLM call), so the cap is enforced where the cost is
@@ -127,8 +127,10 @@ In priority order, each a small pull request:
 
 - **Decided 2026-10-20 by the founder:** core stays MIT; proceed with the `ee/` layout and licence gate. Build lane dispatched the same day (branch `ee-license`). Landed so far: `src/lib/license.ts`, `GET /api/v1/license`, `ee/LICENSE` (draft), `ee/features.ts`. No paid feature code exists and nothing is gated.
 
+- **Decided 2026-12-04 by the founder:** the core moves from MIT to Apache-2.0, for the NOTICE attribution that forks carry forward and the patent grant. `ee/` keeps its commercial licence. See `docs/licensing.md`.
+
 Still open:
 
 - `ee/` licence text: `ee/LICENSE` is a draft for legal review; adapt PostHog's or Cal.com's, or have counsel draft the final one.
 - Name of the private repo and whether it sits under HEXENKRAFT's GitHub org.
-- DCO versus CLA for contributions (`CONTRIBUTING.md` currently requires a DCO sign-off).
+- DCO versus CLA for contributions: DCO kept, no CLA (2026-12-04, see `docs/licensing.md`).

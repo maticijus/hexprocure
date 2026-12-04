@@ -1,16 +1,17 @@
 HexProcure Commercial Licence (Draft for legal review)
 
-Copyright (c) 2026 HexProcure. All rights reserved.
+Copyright (c) 2026 HEXENKRAFT s.r.o. All rights reserved.
 
 This licence applies to every file in the ee/ directory of the HexProcure
 repository and to nothing else. All files outside ee/ are licensed under the
-MIT licence in the root LICENSE file.
+Apache License, Version 2.0 in the root LICENSE file; third-party
+dependencies keep their own licences (see docs/licensing.md).
 
 1. Definitions
 
 "Software" means the files in the ee/ directory and any copy or modification
-of them. "Licence Key" means a signed token issued by HexProcure and verified
-by the check in src/lib/license.ts. "Licensor" means HexProcure.
+of them. "Licence Key" means a signed token issued by the Licensor and verified
+by the check in src/lib/license.ts. "Licensor" means HEXENKRAFT s.r.o.
 
 2. Grant to view, modify and contribute
 
@@ -42,8 +43,8 @@ all notices intact, such as a fork made for contribution.
 6. Contributions
 
 Contributions to ee/ are accepted under this licence. By sending a
-contribution you confirm the Developer Certificate of Origin (see
-CONTRIBUTING.md) and grant the Licensor the right to use, relicense and
+contribution you confirm you have the right to grant the rights in this
+section and grant the Licensor the right to use, relicense and
 distribute it as part of the Software.
 
 7. Termination
