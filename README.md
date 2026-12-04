@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/banner.png" alt="HexProcure banner: a hexagon mark and the line Open-source procure-to-pay for small business, beside a cartoon of three colleagues in an office with parcels"></p>
+<p align="center"><img src="docs/assets/banner.jpg" alt="HexProcure banner: a hexagon mark and the line Open-source procure-to-pay for small business, beside a cartoon of three colleagues in an office with parcels"></p>
 
 # HexProcure
 
@@ -198,16 +198,16 @@ Every UI string lives in a catalog under `src/lib/i18n/`. English is the source 
 
 <table>
   <tr>
-    <td><a href="#procure-to-pay-workflow"><img src="docs/assets/card-core.png" alt="Procure-to-pay: a cartoon of a colleague handing a request slip to a manager who stamps it, three checked documents on the desk"></a></td>
-    <td><a href="#sourcing"><img src="docs/assets/card-sourcing.png" alt="Sourcing: a cartoon of three colleagues comparing three quotes side by side, one marked with a gold star"></a></td>
+    <td><a href="#procure-to-pay-workflow"><img src="docs/assets/card-core.jpg" alt="Procure-to-pay: a cartoon of a colleague handing a request slip to a manager who stamps it, three checked documents on the desk"></a></td>
+    <td><a href="#sourcing"><img src="docs/assets/card-sourcing.jpg" alt="Sourcing: a cartoon of three colleagues comparing three quotes side by side, one marked with a gold star"></a></td>
   </tr>
   <tr>
-    <td><a href="#contracts"><img src="docs/assets/card-contracts.png" alt="Contracts: a cartoon of a filing cabinet with one red-tagged folder and an hourglass"></a></td>
-    <td><a href="#categories"><img src="docs/assets/card-categories.png" alt="Categories: a cartoon of colleagues sorting goods into four flagged piles"></a></td>
+    <td><a href="#contracts"><img src="docs/assets/card-contracts.jpg" alt="Contracts: a cartoon of a filing cabinet with one red-tagged folder and an hourglass"></a></td>
+    <td><a href="#categories"><img src="docs/assets/card-categories.jpg" alt="Categories: a cartoon of colleagues sorting goods into four flagged piles"></a></td>
   </tr>
   <tr>
-    <td><a href="#mcp-server"><img src="docs/assets/card-agents.png" alt="Agent-ready: a cartoon of a person holding a limit dial while a helper robot places a parcel on a shelf"></a></td>
-    <td><a href="#locales"><img src="docs/assets/card-pirate.png" alt="Pirate English: a cartoon of the three colleagues as a pirate crew on a ship's deck"></a></td>
+    <td><a href="#mcp-server"><img src="docs/assets/card-agents.jpg" alt="Agent-ready: a cartoon of a person holding a limit dial while a helper robot places a parcel on a shelf"></a></td>
+    <td><a href="#locales"><img src="docs/assets/card-pirate.jpg" alt="Pirate English: a cartoon of the three colleagues as a pirate crew on a ship's deck"></a></td>
   </tr>
 </table>
 
