@@ -10,7 +10,7 @@ Protocol: ~/.claude/rules/common/parallel-sessions.md
   **machine:** local-mac
   **scope:** main plus lane worktrees ../hexprocure-<lane>: i18n catalog, token scopes and agent auto-approve, sourcing, contracts, MCP write tools, pirate locale, ORO research doc
   **started:** 2026-12-04T09:22:19Z
-  **heartbeat:** 2026-12-04T11:03:06Z
+  **heartbeat:** 2026-12-04T13:04:20Z
   **next:** wave 1 (i18n, token scopes, ORO research), then sourcing and contracts, then MCP writes and pirate pack, then demo video in hexmotion
 
 ## History
