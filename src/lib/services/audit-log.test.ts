@@ -14,7 +14,7 @@ describe("publicDetail", () => {
     const text = publicDetail({ autoApprove: { currency: "EUR", limitMinor: 50000 }, scopes: ["a:read", "b:write"] });
     expect(text.autoApprove).toBe("currency: EUR, limitMinor: 50000");
     expect(text.scopes).toBe("a:read, b:write");
-    expect(JSON.stringify(text)).not.toContain("{");
+    expect(Object.values(text).join(" ")).not.toContain("{");
   });
 
   it("leaves ids out of nested objects too", () => {

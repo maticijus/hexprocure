@@ -300,6 +300,9 @@ export async function runDemoSeed(opts: { password: string }): Promise<DemoSeedR
   const today = new Date().toISOString().slice(0, 10);
   const ctx: Ctx = { password: opts.password, today, month: today.slice(0, 7) };
   await truncateAll();
+  // Human numbers start again at 0001 on every run, so the videos can name RFQ-0001 and CTR-0004.
+  await db.execute(sql`ALTER SEQUENCE rfq_number_seq RESTART`);
+  await db.execute(sql`ALTER SEQUENCE contract_number_seq RESTART`);
   const who = await seedUsers(ctx.password);
   const ids = await seedMasterData(who, ctx);
   const cat = await seedCategories(who, ids.supplier);

@@ -19,6 +19,9 @@ test("audit log: admin sees an agent-attributed row, others are refused", async 
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Submitted");
   await expect(row.locator("td[title='SUBMITTED']")).toHaveCount(1);
+  await expect(row).toContainText("Requisition");
+  await expect(ada.getByLabel("Action").locator("option", { hasText: "Submitted" })).toHaveCount(1);
+  await expect(ada.getByLabel("Record type").locator("option", { hasText: "Requisition" })).toHaveCount(1);
   await expect(ada.getByText("00000000-0000-0000-0000-000000000001")).toHaveCount(0);
 
   const rita = await browser.newPage();
