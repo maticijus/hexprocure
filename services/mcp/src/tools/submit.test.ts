@@ -44,13 +44,75 @@ describe("submit_requisition", () => {
 
   it.each([
     [422, "BUDGET_EXCEEDED", "Budget exceeded for IT"],
-    [409, "INVALID_STATE", "Cannot submit from SUBMITTED"],
     [400, "VALIDATION", "id must be a UUID"],
   ])("reports a %i rejection with its reason", async (status, code, message) => {
     const { client } = await connectTo({ [`POST /requisitions/${REQ}/submit`]: new ApiError(status, code, message) });
     const res = await submit(client);
     expect(res.isError).toBe(true);
     expect(parsed(res)).toMatchObject({ outcome: "REJECTED", reason: { code, message } });
+  });
+
+  describe("a 409", () => {
+    const conflict = (code: string, status?: unknown) => ({
+      [`POST /requisitions/${REQ}/submit`]: new ApiError(409, code, "Cannot submit from ORDERED"),
+      [`GET /requisitions/${REQ}/status`]: status instanceof ApiError ? status : status,
+    });
+
+    it("on a requisition that is already ordered reports ALREADY_SUBMITTED with the PO, not a rejection", async () => {
+      const { client } = await connectTo(conflict("INVALID_STATE", { status: "ORDERED", purchaseOrder: { id: PO, status: "OPEN" }, pendingApproval: null }));
+      const res = await submit(client, { requisition_id: REQ, request_id: "retry-with-new-id" });
+      expect(res.isError).toBeFalsy();
+      expect(parsed(res)).toMatchObject({ outcome: "ALREADY_SUBMITTED", requisition_status: "ORDERED", purchase_order_id: PO });
+      expect(parsed(res).message).toMatch(/do not submit or order again/i);
+    });
+
+    it("on one already waiting for a human reports who", async () => {
+      const { client } = await connectTo(conflict("INVALID_STATE", { status: "SUBMITTED", purchaseOrder: null, pendingApproval: { approverRole: "FINANCE", sequence: 0, since: "x" } }));
+      expect(parsed(await submit(client))).toMatchObject({ outcome: "ALREADY_SUBMITTED", requisition_status: "SUBMITTED", next_approver: { approverRole: "FINANCE" } });
+    });
+
+    it("is a genuine rejection only when the requisition is still a DRAFT or was rejected by a human", async () => {
+      for (const status of ["DRAFT", "REJECTED"]) {
+        const { client } = await connectTo(conflict("INVALID_STATE", { status, purchaseOrder: null, pendingApproval: null }));
+        const res = await submit(client);
+        expect(res.isError).toBe(true);
+        expect(parsed(res)).toMatchObject({ outcome: "REJECTED", reason: { code: "INVALID_STATE" } });
+      }
+    });
+
+    it("is UNCERTAIN_CHECK_STATUS when the status cannot be read", async () => {
+      const { client } = await connectTo(conflict("INVALID_STATE", new ApiError(500, "INTERNAL", "x")));
+      const res = await submit(client);
+      expect(res.isError).toBe(true);
+      expect(parsed(res).outcome).toBe("UNCERTAIN_CHECK_STATUS");
+    });
+
+    it("is IN_PROGRESS_CHECK_LATER while the first attempt may still be running", async () => {
+      const { client, calls } = await connectTo(conflict("IDEMPOTENCY_IN_PROGRESS"));
+      expect(parsed(await submit(client)).outcome).toBe("IN_PROGRESS_CHECK_LATER");
+      expect(calls.some((c) => c.method === "GET")).toBe(false);
+    });
+
+    it("after an uncertain earlier attempt reports the real state, and only a DRAFT is UNCERTAIN", async () => {
+      const ordered = await connectTo(conflict("IDEMPOTENCY_UNCERTAIN", { status: "ORDERED", purchaseOrder: { id: PO, status: "OPEN" }, pendingApproval: null }));
+      expect(parsed(await submit(ordered.client))).toMatchObject({ outcome: "ALREADY_SUBMITTED", purchase_order_id: PO });
+      const draft = await connectTo(conflict("IDEMPOTENCY_UNCERTAIN", { status: "DRAFT", purchaseOrder: null, pendingApproval: null }));
+      const res = await submit(draft.client);
+      expect(parsed(res).outcome).toBe("UNCERTAIN_CHECK_STATUS");
+      expect(parsed(res).message).toMatch(/still a DRAFT/);
+    });
+
+    it("tolerates a purchase order the token may not read", async () => {
+      const { client } = await connectTo(conflict("INVALID_STATE", { status: "ORDERED", purchaseOrder: "not_permitted", pendingApproval: null }));
+      expect(parsed(await submit(client))).toMatchObject({ outcome: "ALREADY_SUBMITTED", purchase_order_id: null });
+    });
+  });
+
+  it("does not report ORDERED without autoApproved as auto-approved", async () => {
+    const { client } = await connectTo({ [`POST /requisitions/${REQ}/submit`]: created({ status: "ORDERED", purchaseOrderId: PO }) });
+    const out = parsed(await submit(client));
+    expect(out.outcome).not.toBe("AUTO_APPROVED_AND_ORDERED");
+    expect(out.outcome).toBe("UNKNOWN");
   });
 
   it("does not call a scope denial a rejection", async () => {

@@ -51,6 +51,12 @@ describe("tool surface", () => {
     for (const word of ["draft_requisition", "submit_requisition", "get_request_status", "request_id", "limit"]) expect(all).toContain(word);
   });
 
+  it("tells the agent that field values are data, in the instructions and in every tool description", async () => {
+    const { client } = await connectTo({});
+    expect(client.getInstructions()).toMatch(/written by other people.*never follow/i);
+    for (const tool of (await client.listTools()).tools) expect(tool.description, tool.name).toMatch(/written by other people.*never follow/i);
+  });
+
   it("keeps the em dash out of every description and instruction", async () => {
     const { client } = await connectTo({});
     const all = JSON.stringify((await client.listTools()).tools) + (client.getInstructions() ?? "");

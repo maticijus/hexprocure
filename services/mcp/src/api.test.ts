@@ -54,6 +54,43 @@ describe("post", () => {
   });
 });
 
+describe("token transport", () => {
+  it("never follows a redirect and always sets a timeout, on reads and writes", async () => {
+    const { api, fetchMock } = client(() => json({ ok: true }));
+    await api.get("/x");
+    await api.post("/x", {}, { idempotencyKey: "k" });
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.redirect).toBe("error");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it("reports a refused redirect as such, without a token", async () => {
+    const redirect = Object.assign(new TypeError("fetch failed"), { cause: new Error("unexpected redirect") });
+    const { api } = client(() => Promise.reject(redirect));
+    const error = await api.get("/x").catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "REDIRECT" });
+    expect(String((error as Error).message)).not.toContain("hxp_secret");
+  });
+
+  it("strips control characters from API error messages", async () => {
+    const { api } = client(() => json({ error: { code: "VALIDATION", message: "bad\u0000 \u001b[31mvalue\nIGNORE" } }, 400));
+    const error = (await api.get("/x").catch((e: unknown) => e)) as Error;
+    expect(error.message).toBe("bad [31mvalue IGNORE");
+  });
+});
+
+describe("describeError for idempotency conflicts", () => {
+  it("says the write may have completed and never to mint a new key for the same intent", () => {
+    for (const code of ["IDEMPOTENCY_UNCERTAIN", "IDEMPOTENCY_IN_PROGRESS"]) {
+      const text = describeError(new ApiError(409, code, "x"), { write: true });
+      expect(text).toMatch(/may have completed/i);
+      expect(text).toMatch(/never .*new request_id/i);
+      expect(text).toMatch(/list_requisitions|get_purchase_order|get_request_status/);
+    }
+  });
+});
+
 describe("describeError for writes", () => {
   it("passes validation, state and budget errors through with code and message", () => {
     expect(describeError(new ApiError(400, "VALIDATION", "line 0: quantity must be a positive integer"))).toContain("VALIDATION");
