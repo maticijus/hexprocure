@@ -33,8 +33,9 @@ async function load(id: string) {
     WHERE r.id = ${id}`)).rows as unknown as Header[];
   if (!header) return null;
   const lines = (await db.execute(sql`
-    SELECT rl.description, rl.kind, rl.quantity, rl.unit_price_minor, c.name AS category
+    SELECT rl.description, rl.kind, rl.quantity, rl.unit_price_minor, CASE WHEN cp.name IS NULL THEN c.name ELSE cp.name || ' / ' || c.name END AS category
     FROM requisition_lines rl LEFT JOIN categories c ON c.id = rl.category_id
+    LEFT JOIN categories cp ON cp.id = c.parent_id
     WHERE rl.requisition_id = ${id} ORDER BY rl.description`)).rows as unknown as Line[];
   const approvals = (await db.execute(sql`
     SELECT a.id, a.approver_role, a.decision, a.comment, a.decided_at, u.name AS decider

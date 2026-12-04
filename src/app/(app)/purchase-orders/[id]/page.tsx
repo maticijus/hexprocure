@@ -28,12 +28,13 @@ async function load(id: string) {
     WHERE po.id = ${id}`)).rows as unknown as Header[];
   if (!header) return null;
   const lines = (await db.execute(sql`
-    SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor, c.name AS category,
+    SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor, CASE WHEN cp.name IS NULL THEN c.name ELSE cp.name || ' / ' || c.name END AS category,
       COALESCE((SELECT SUM(rl.quantity_received) FROM receipt_lines rl WHERE rl.po_line_id = pl.id), 0) AS received,
       (SELECT COUNT(*) FROM receipt_lines rl WHERE rl.po_line_id = pl.id) AS accepted_count,
       COALESCE((SELECT SUM(il.quantity) FROM invoice_lines il WHERE il.po_line_id = pl.id), 0) AS invoiced_qty,
       COALESCE((SELECT SUM(il.amount_minor) FROM invoice_lines il WHERE il.po_line_id = pl.id), 0) AS invoiced_amount
-    FROM po_lines pl LEFT JOIN categories c ON c.id = pl.category_id WHERE pl.purchase_order_id = ${id} ORDER BY pl.description`)).rows as unknown as Line[];
+    FROM po_lines pl LEFT JOIN categories c ON c.id = pl.category_id
+      LEFT JOIN categories cp ON cp.id = c.parent_id WHERE pl.purchase_order_id = ${id} ORDER BY pl.description`)).rows as unknown as Line[];
   return { header, lines };
 }
 

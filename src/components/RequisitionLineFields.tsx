@@ -50,14 +50,16 @@ export function RequisitionLineFields({ line, index, currency, canRemove, catego
         {t("common.description")}
         <input required value={line.description} onChange={(e) => set({ description: e.target.value })} className={INPUT} placeholder={t("requisitions.what_are_you_buying")} />
       </label>
-      <label className={LABEL}>
-        {t("categories.category")}
-        <select value={line.categoryId} onChange={(e) => set({ categoryId: e.target.value })} className={INPUT}>
-          <option value="">{t("categories.no_category_option")}</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        {hint && <span data-testid="preferred-hint" className="mt-1 block text-xs font-normal text-gray-500">{t("categories.preferred_hint", { names: hint })}</span>}
-      </label>
+      <div>
+        <label className={LABEL}>
+          {t("categories.category")}
+          <select value={line.categoryId} onChange={(e) => set({ categoryId: e.target.value })} className={INPUT}>
+            <option value="">{t("categories.no_category_option")}</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        {hint && <p data-testid="preferred-hint" className="mt-1 text-xs text-gray-500">{t("categories.preferred_hint", { names: hint })}</p>}
+      </div>
       <div className="grid grid-cols-3 gap-4">
         <label className={LABEL}>
           {t("common.kind")}
