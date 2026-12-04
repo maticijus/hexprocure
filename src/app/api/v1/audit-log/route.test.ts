@@ -119,5 +119,15 @@ describe("audit log detail text", () => {
     expect(item.detail.scopes).toBe("requisitions:read, requisitions:write");
     expect(item.detail.kind).toBe("agent");
   });
-});
 
+  it("names a supplier reference by the supplier's name", async () => {
+    const org = await seedOrg();
+    await db.insert(auditEvents).values({
+      entityType: "rfq", entityId: crypto.randomUUID(), action: "QUOTE_RECORDED", actorUserId: org.manager.id,
+      payload: { supplierId: org.supplier.id, quoteId: crypto.randomUUID() },
+    });
+    const item = (await (await get(await sessionCookie("ADMIN"))).json()).items[0];
+    expect(item.detail.supplierId).toBe(org.supplier.name);
+    expect(item.detail).not.toHaveProperty("quoteId");
+  });
+});

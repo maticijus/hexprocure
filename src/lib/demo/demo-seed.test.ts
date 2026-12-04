@@ -74,6 +74,11 @@ describe("runDemoSeed on a scratch demo database", () => {
     expect(first.agentToken).toMatch(/^[\w-]{20,}$/);
     const second = await runDemoSeed({ password: PASSWORD });
     expect(second.agentToken).not.toBe(first.agentToken);
+    const numbers = async (table: string) =>
+      ((await db.execute(sql.raw(`SELECT number FROM ${table} ORDER BY number`))).rows as { number: string }[]).map((r) => r.number);
+    expect(await numbers("rfqs")).toEqual(["RFQ-0001", "RFQ-0002"]);
+    expect(await numbers("contracts")).toEqual(["CTR-0001", "CTR-0002", "CTR-0003", "CTR-0004", "CTR-0005"]);
+    expect(await count("SELECT 1 FROM contracts WHERE number = 'CTR-0004' AND title LIKE 'Rope%'")).toBe(1);
 
     // people and master data
     expect(await count("SELECT 1 FROM users")).toBe(4);
