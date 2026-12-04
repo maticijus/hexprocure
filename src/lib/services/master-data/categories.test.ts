@@ -111,6 +111,42 @@ describe("categories: tree", () => {
   });
 });
 
+describe("tree races", () => {
+  it("never ends up three levels deep when a child is added while its parent is moved", async () => {
+    const { finance } = await seedOrg();
+    for (let i = 0; i < 8; i++) {
+      const a = await createCategory(input(`A${i}`), finance.id);
+      const b = await createCategory(input(`B${i}`), finance.id);
+      const results = await Promise.allSettled([
+        createCategory(input(`Kid${i}`, { parentId: a.id }), finance.id),
+        updateCategory(a.id, { parentId: b.id }, finance.id),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const rows = await listCategories();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      for (const r of rows) {
+        const parent = r.parentId ? byId.get(r.parentId) : undefined;
+        expect(parent?.parentId ?? null, r.name).toBeNull();
+      }
+    }
+  });
+
+  it("does not archive a parent while a child is being added", async () => {
+    const { finance } = await seedOrg();
+    for (let i = 0; i < 8; i++) {
+      const a = await createCategory(input(`P${i}`), finance.id);
+      await Promise.allSettled([
+        createCategory(input(`C${i}`, { parentId: a.id }), finance.id),
+        archiveCategory(a.id, finance.id),
+      ]);
+      const rows = await listCategories({ includeArchived: true });
+      for (const r of rows.filter((x) => x.parentId === a.id && !x.archivedAt)) {
+        expect(rows.find((x) => x.id === a.id)?.archivedAt, r.name).toBeNull();
+      }
+    }
+  });
+});
+
 describe("parseCategoryInput", () => {
   it("accepts optional fields and reports every problem", () => {
     expect(parseCategoryInput({ name: " IT " })).toEqual({ name: "IT", code: null, parentId: null, ownerUserId: null });
