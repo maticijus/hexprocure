@@ -67,7 +67,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
         <h1 className="text-xl font-bold">{t("requisitions.requisition_n", { id: id.slice(0, 8) })}</h1>
         <span data-testid="status"><StatusPill status={header.status} /></span>
       </div>
-      {submittedByAgent && <p className="mb-2 text-sm font-semibold text-amber-700">{t("approvals.submitted_by_agent", { label: submittedByAgent })}</p>}
+      {submittedByAgent && <p className="mb-2 text-sm font-semibold text-amber-700">{t(submittedByAgent.submitted ? "approvals.submitted_by_agent" : "approvals.created_by_agent", { label: submittedByAgent.label })}</p>}
       {agentPrices && <p className="mb-4 text-sm text-amber-700">{t("sourcing.prices_by_agent", { label: agentPrices })}</p>}
       {rfq && (
         <p className="mb-4 text-sm">

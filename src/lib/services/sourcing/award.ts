@@ -63,7 +63,7 @@ export async function awardRfq(
       .update(rfqs)
       .set({ status: "AWARDED", awardedQuoteId: quoteId, requisitionId: req.id, costCenterId: ccId, updatedAt: new Date() })
       .where(eq(rfqs.id, rfqId));
-    await audit(tx, "rfq", rfqId, "AWARDED", actorUserId, { quoteId, supplierId: quote.supplierId, requisitionId: req.id, totalMinor });
+    await audit(tx, "rfq", rfqId, "AWARDED", actorUserId, { quoteId, supplierId: quote.supplierId, requisitionId: req.id, totalMinor, currency: rfq.currency });
     const quoteEnteredByAgent = (await agentEnteredQuotes(rfqId)).get(quoteId) ?? null;
     const awardedByAgent = currentTokenAttribution()?.label ?? null;
     await audit(tx, "requisition", req.id, "CREATED", actorUserId, { lineCount: lines.length, fromRfq: rfq.number, quoteEnteredByAgent, awardedByAgent });

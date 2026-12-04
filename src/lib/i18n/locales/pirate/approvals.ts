@@ -6,6 +6,7 @@ export const approvals: Messages = {
   "approvals.approval_inbox": "Cap'n's Aye (Approval Inbox)",
   "approvals.reject": "Nay",
   "approvals.approve": "Aye",
+  "approvals.created_by_agent": "Created by parrot {label}",
   "approvals.submitted_by_agent": "Submitted by parrot {label}",
   "approvals.and_more": "and {count} more",
   "approvals.waiting": "Items waitin' on yer {role} nod",

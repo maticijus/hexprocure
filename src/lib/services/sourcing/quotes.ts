@@ -75,6 +75,7 @@ export async function recordQuote(rfqId: string, supplierId: string, input: Quot
       quoteId,
       supplierId,
       totalMinor,
+      currency: rfq.currency,
       replaced: existing !== undefined,
       previousValidUntil: existing?.validUntil ?? null,
       validUntil: input.validUntil,

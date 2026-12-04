@@ -128,7 +128,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
                     )}
                   </td>
                   <td className="px-5 py-3 text-xs text-gray-600">
-                    {displayDetail(row.detail).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
+                    {displayDetail(row.detail, row.currency).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
                   </td>
                 </tr>
               );
