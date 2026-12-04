@@ -1,8 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ApiClient } from "../api.js";
 import type { Named } from "../lookup.js";
-import type { MissingField } from "./resolve.js";
-import { resolveField } from "./resolve.js";
+import { type MissingField, resolveField } from "./resolve.js";
 import { ok, registerRead } from "./shared.js";
 
 interface Category extends Named {
@@ -33,18 +32,35 @@ export function registerCategoryTools(server: McpServer, client: ApiClient) {
   );
 }
 
+async function loadTree(client: ApiClient) {
+  const tree = ((await client.get("/categories")) as { categories: Category[] }).categories;
+  return { tree, byId: new Map(tree.map((c) => [c.id, c])) };
+}
+
+function resolveIn(field: string, input: string, tree: Category[], byId: Map<string, Category>) {
+  const r = resolveField(field, "category", input, tree);
+  if (r.item) return { id: r.item.id };
+  return { missing: { ...r.missing!, candidates: r.missing!.candidates?.map((c) => ({ ...c, path: pathOf(byId.get(c.id)!, byId) })) } as MissingField };
+}
+
+/** One optional category, by exact id or exact name; the tree is fetched only when one is given. */
+export async function resolveCategory(client: ApiClient, field: string, input: string | undefined): Promise<{ id?: string; missing?: MissingField }> {
+  if (input === undefined) return {};
+  const { tree, byId } = await loadTree(client);
+  return resolveIn(field, input, tree, byId);
+}
+
 /** Resolves each line's optional `category` by exact id or exact name; fetches the tree only when a line asks. */
 export async function resolveLineCategories(client: ApiClient, lines: { category?: string }[]) {
   const ids = new Map<number, string>();
   const missing: MissingField[] = [];
   if (!lines.some((l) => l.category !== undefined)) return { ids, missing };
-  const tree = ((await client.get("/categories")) as { categories: Category[] }).categories;
-  const byId = new Map(tree.map((c) => [c.id, c]));
+  const { tree, byId } = await loadTree(client);
   lines.forEach((l, i) => {
     if (l.category === undefined) return;
-    const r = resolveField(`lines[${i}].category`, "category", l.category, tree);
-    if (r.item) ids.set(i, r.item.id);
-    else missing.push({ ...r.missing!, candidates: r.missing!.candidates?.map((c) => ({ ...c, path: pathOf(byId.get(c.id)!, byId) })) });
+    const r = resolveIn(`lines[${i}].category`, l.category, tree, byId);
+    if (r.id) ids.set(i, r.id);
+    else missing.push(r.missing!);
   });
   return { ids, missing };
 }

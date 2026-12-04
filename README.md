@@ -98,13 +98,13 @@ You can also set `INTEGRATION_DISPATCH_INTERVAL_MS` (e.g. `60000`) to run dispat
 | `submit_requisition` | Submits a DRAFT and says which happened: auto-approved and a purchase order exists, waiting for human approval (and who is next), or rejected with the reason | `requisitions:write`, `purchase-orders:write` for auto-approval |
 | `get_request_status` | What is blocking a requisition: status, pending approver and since when, whether the budget blocks it, purchase order, receipts, invoices, and a `next_action` | `requisitions:read`; the purchase order and receipts also need `purchase-orders:read`, invoices need `invoices:read` (otherwise `not_permitted`) |
 | `record_receipt` | Goods receipt or service acceptance against a purchase order | `receipts:write` (never on an auto-approve token, by design) |
-| `create_rfq` | Creates a DRAFT RFQ from lines and invited suppliers (exact id or name; nothing is guessed). Nobody is contacted | `sourcing:write` |
+| `create_rfq` | Creates a DRAFT RFQ from lines and invited suppliers (exact id or name; nothing is guessed), with an optional `category`. Nobody is contacted | `sourcing:write` |
 | `send_rfq` | Sends a DRAFT RFQ. **Emails real suppliers** (the mail says an automated assistant prepared it for the token's owner); cannot be undone, so only after the human agreed. At most 10 sends per token per 24 hours | `sourcing:send` (not implied by `sourcing:write`) |
 | `record_quote` | Records one invited supplier's quote by line number (counted from 1, as `compare_quotes` shows) or `rfq_line_id`. An agent cannot replace a quote a person entered, revive a withdrawn one, confirm an expired one or extend its validity; the app refuses it | `sourcing:write`, `sourcing:read` |
 | `compare_quotes` | An RFQ with its quotes and the comparison (totals, complete, expired, lowest) | `sourcing:read` |
 | `award_rfq` | Awards one quote into a DRAFT requisition (submit it with `submit_requisition`). Never sends `confirmExpired`: an expired quote is for the human who owns the token | `sourcing:write` |
 | `list_contracts`, `contracts_expiring` | Contracts with computed status and notice deadline | `contracts:read` |
-| `draft_contract` | Creates a DRAFT contract only, always owned by the token's owner. No tool activates, renews or terminates one | `contracts:write` (the owner must be ADMIN or FINANCE) |
+| `draft_contract` | Creates a DRAFT contract (optional `category`) only, always owned by the token's owner. No tool activates, renews or terminates one | `contracts:write` (the owner must be ADMIN or FINANCE) |
 | `list_categories` | The spend category tree with a `Parent > Child` path; `draft_requisition` lines take an optional `category` (exact name or id) | `categories:read` |
 | `list_requisitions`, `get_requisition`, `list_purchase_orders`, `get_purchase_order`, `list_invoices`, `get_invoice`, `spend_summary` | Reads; resources `hexprocure://po/{id}` and `hexprocure://invoice/{id}` | the matching `:read` scope; `spend_summary` needs `analytics:read` and a FINANCE or ADMIN owner |
 

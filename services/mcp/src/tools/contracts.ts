@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ApiClient } from "../api.js";
+import { resolveCategory } from "./categories.js";
 import { loadOptions, type MissingField, notCreated, resolveField } from "./resolve.js";
 import { currencyCode, idempotencyKey, MAX_PG_INT, ok, registerRead, registerWrite, requestId, uuid } from "./shared.js";
 
@@ -41,6 +42,7 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
       total_value_minor: z.number().int().min(0).max(MAX_PG_INT).optional().describe("Total value in minor units (cents)"),
       currency: currencyCode.optional(),
       cost_center: text(200).optional().describe("Cost center id or exact name"),
+      category: text(200).optional().describe("Spend category: exact name or id (see list_categories)"),
       notes: text(2000).optional(),
       request_id: requestId,
     },
@@ -48,7 +50,8 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
       const options = await loadOptions(client);
       const supplier = resolveField("supplier", "supplier", a.supplier, options.suppliers);
       const cc = a.cost_center === undefined ? undefined : resolveField("cost_center", "cost center", a.cost_center, options.costCenters);
-      const missing = [supplier.missing, cc?.missing].filter((m): m is MissingField => m !== undefined);
+      const cat = await resolveCategory(client, "category", a.category);
+      const missing = [supplier.missing, cc?.missing, cat.missing].filter((m): m is MissingField => m !== undefined);
       if (missing.length > 0 || !supplier.item) return ok(notCreated(missing, [], "draft_contract"));
       const res = await client.post(
         "/contracts",
@@ -64,6 +67,7 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
           totalValueMinor: a.total_value_minor,
           currency: a.currency,
           costCenterId: cc?.item?.id,
+          categoryId: cat.id,
           notes: a.notes,
         },
         { idempotencyKey: idempotencyKey(a.request_id) },

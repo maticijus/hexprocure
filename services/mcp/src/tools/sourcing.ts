@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, type ApiClient, describeError } from "../api.js";
 import type { Named } from "../lookup.js";
+import { resolveCategory } from "./categories.js";
 import { loadOptions, type MissingField, notCreated, resolveField } from "./resolve.js";
 import { currencyCode, fail, idempotencyKey, MAX_PG_INT, ok, registerRead, registerWrite, requestId, uuid } from "./shared.js";
 
@@ -49,6 +50,7 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
       currency: currencyCode.optional().describe("Default EUR"),
       due_date: z.iso.date().optional().describe("YYYY-MM-DD, when quotes are due"),
       cost_center: text(200).optional().describe("Cost center id or exact name; may be left out and given at award time"),
+      category: text(200).optional().describe("Spend category: exact name or id (see list_categories)"),
       lines: z.array(rfqLine).min(1).max(30),
       suppliers: z.array(text(200)).min(1).max(20).describe("Suppliers to invite: ids or exact names"),
       request_id: requestId,
@@ -64,10 +66,12 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
       });
       const cc = a.cost_center === undefined ? undefined : resolveField("cost_center", "cost center", a.cost_center, options.costCenters);
       if (cc?.missing) missing.push(cc.missing);
+      const cat = await resolveCategory(client, "category", a.category);
+      if (cat.missing) missing.push(cat.missing);
       if (missing.length > 0) return ok(notCreated(missing, [], "create_rfq"));
       const res = await client.post(
         "/rfqs",
-        { title: a.title, description: a.description, currency: a.currency, dueDate: a.due_date, costCenterId: cc?.item?.id, lines: a.lines, supplierIds },
+        { title: a.title, description: a.description, currency: a.currency, dueDate: a.due_date, costCenterId: cc?.item?.id, categoryId: cat.id, lines: a.lines, supplierIds },
         { idempotencyKey: idempotencyKey(a.request_id) },
       );
       return ok({ created: true, replayed: res.replayed, rfq: numberLines(res.body as { lines?: unknown }), next: "This RFQ is a DRAFT; nobody has been contacted. If the human agrees, call send_rfq." });
