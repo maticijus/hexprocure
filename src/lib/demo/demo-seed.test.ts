@@ -92,16 +92,17 @@ describe("runDemoSeed on a scratch demo database", () => {
     expect(await count("SELECT 1 FROM budget_reservations")).toBeGreaterThanOrEqual(3);
 
     // sourcing
-    const rfqs = await listRfqs({});
+    const rfqs = await listRfqs({ limit: 50, offset: 0 });
     expect(rfqs).toHaveLength(2);
     const withQuotes = rfqs.find((r) => r.quoteCount === 3)!;
     expect(rfqs.some((r) => r.quoteCount === 0)).toBe(true);
     const detail = await getRfq(withQuotes.id);
     const today = new Date().toISOString().slice(0, 10);
-    const quotes = detail.quotes;
-    const expired = quotes.filter((q: { validUntil: string | null }) => q.validUntil !== null && q.validUntil < today);
+    const total = (q: (typeof detail.quotes)[number]) =>
+      detail.lines.reduce((sum, l) => sum + l.quantity * q.prices[l.id], 0);
+    const expired = detail.quotes.filter((q) => q.validUntil !== null && q.validUntil < today);
     expect(expired).toHaveLength(1);
-    const cheapest = [...quotes].sort((a: { totalMinor: number }, b: { totalMinor: number }) => a.totalMinor - b.totalMinor)[0];
+    const cheapest = [...detail.quotes].sort((a, b) => total(a) - total(b))[0];
     expect(cheapest.id).toBe(expired[0].id);
 
     // contracts: three healthy, two inside the warning window, one already past its notice date
@@ -122,9 +123,9 @@ describe("runDemoSeed on a scratch demo database", () => {
     expect(await count("SELECT 1 FROM categories WHERE parent_id IS NOT NULL")).toBe(7);
     expect(await count("SELECT 1 FROM categories WHERE owner_user_id IS NULL")).toBe(0);
     expect(await count("SELECT category_id FROM category_suppliers WHERE preferred GROUP BY category_id HAVING count(*) BETWEEN 1 AND 3")).toBe(10);
-    const spend = (await spendByGroup({ groupBy: "category", level: "leaf" })).filter((r) => r.total > 0);
+    const spend = (await spendByGroup({ groupBy: "category", level: "leaf" })).filter((r) => r.totalMinor > 0);
     expect(spend.length).toBeGreaterThanOrEqual(5);
-    const sorted = spend.map((r) => r.total).sort((a, b) => b - a);
+    const sorted = spend.map((r) => r.totalMinor).sort((a, b) => b - a);
     expect(sorted[0]).toBeGreaterThan(sorted[1] * 1.5);
     expect(await count("SELECT date_trunc('month', created_at) FROM invoices WHERE status = 'APPROVED' GROUP BY 1")).toBe(3);
 
