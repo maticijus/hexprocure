@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import React from "react";
-import { renderToBuffer } from "@react-pdf/renderer";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -87,7 +86,7 @@ export async function toPdfData(poId: string, forSupplier: boolean): Promise<PoP
 const money = (data: PoPdfData, minor: number) => formatMoney(minor, data.currency, "de-DE");
 
 async function renderPdf(data: PoPdfData): Promise<Buffer> {
-  const { Document, Page, Text, View, StyleSheet } = await import(
+  const { Document, Page, Text, View, StyleSheet, renderToBuffer } = await import(
     "@react-pdf/renderer"
   );
   const styles = StyleSheet.create({
