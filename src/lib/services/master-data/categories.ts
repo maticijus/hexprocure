@@ -38,8 +38,8 @@ export const STARTER_CATEGORIES = [
 export function parseCategoryInput(body: unknown, partial = false): Partial<CategoryInput> {
   const reader = new BodyReader(body, partial);
   const input = definedOnly({
-    name: reader.string("name"),
-    code: reader.optionalString("code"),
+    name: reader.singleLine("name"),
+    code: reader.optionalSingleLine("code", 40),
     parentId: reader.optionalUuid("parentId"),
     ownerUserId: reader.optionalUuid("ownerUserId"),
   });

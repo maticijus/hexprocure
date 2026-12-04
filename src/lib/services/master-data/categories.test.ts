@@ -165,8 +165,10 @@ describe("parseCategoryInput", () => {
   it("accepts optional fields and reports every problem", () => {
     expect(parseCategoryInput({ name: " IT " })).toEqual({ name: "IT", code: null, parentId: null, ownerUserId: null });
     expect(parseCategoryInput({ code: "X" }, true)).toEqual({ code: "X" });
+    expect(() => parseCategoryInput({ name: "IT\nHardware" })).toThrow(/name must not contain control characters/);
+    expect(() => parseCategoryInput({ name: "IT", code: "A\u0007B" })).toThrow(/code must not contain control characters/);
     expect(() => parseCategoryInput({ name: "", code: 5, parentId: "x", ownerUserId: "y" })).toThrow(
-      /name is required; code must be text; parentId must be a valid id; ownerUserId must be a valid id/,
+      /name is required; code is required; parentId must be a valid id; ownerUserId must be a valid id/,
     );
   });
 });

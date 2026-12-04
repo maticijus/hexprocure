@@ -118,9 +118,9 @@ export async function importCostCenters(text: string, actorUserId: string): Prom
 export async function importCategories(text: string, actorUserId: string): Promise<ImportResult> {
   return importRows(text, ["name", "code", "parent"], async (tx, row) => {
     const reader = new BodyReader(row);
-    const name = reader.string("name");
-    const code = reader.optionalString("code");
-    const parentName = reader.optionalString("parent", 200);
+    const name = reader.singleLine("name");
+    const code = reader.optionalSingleLine("code", 40);
+    const parentName = reader.optionalSingleLine("parent", 200);
     reader.done();
     assertNameAllowed(name);
     await lockTree(tx);
