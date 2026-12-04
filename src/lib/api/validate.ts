@@ -157,6 +157,19 @@ export class BodyReader {
     return value;
   }
 
+  /** null or an empty string clears the value. */
+  optionalString(field: string, max = 40): string | null | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (value === undefined || value === null || value === "") return null;
+    if (typeof value !== "string" || value.trim().length > max) {
+      this.errors.push(typeof value === "string" ? `${field} must be at most ${max} characters` : `${field} must be text`);
+      return undefined;
+    }
+    return value.trim() || null;
+  }
+
+  /** null clears the reference. */
   optionalUuid(field: string): string | null | undefined {
     if (this.skip(field)) return undefined;
     const value = this.body[field];
