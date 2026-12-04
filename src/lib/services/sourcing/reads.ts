@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { apiTokens, auditEvents, categories, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
+import { apiTokens, categories, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
 import { compareQuotes, type QuotePrices } from "@/domain/sourcing";
 import { DomainError } from "@/lib/services/p2p/shared";
 

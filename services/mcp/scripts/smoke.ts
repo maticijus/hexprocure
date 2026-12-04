@@ -38,7 +38,7 @@ console.log("\ntools: " + (await client.listTools()).tools.map((t) => t.name).jo
 await call("whoami", {});
 const desk = { description: "standing desk", quantity: 2 };
 await call("draft_requisition", { supplier: "Acme Office GmbH", cost_center: "IT", lines: [desk], request_id: "smoke-missing-price" });
-const drafted = await call("draft_requisition", { supplier: "Acme Office GmbH", cost_center: "IT", lines: [{ ...desk, unit_price_minor: 44_900 }], request_id: "smoke-draft-1" });
+const drafted = await call("draft_requisition", { supplier: "Acme Office GmbH", cost_center: "IT", lines: [{ ...desk, quantity: 1, unit_price_minor: 44_900 }], request_id: "smoke-draft-1" });
 const id = drafted.requisition.id as string;
 await call("submit_requisition", { requisition_id: id, request_id: "smoke-submit-1" });
 await call("get_request_status", { requisition_id: id });
