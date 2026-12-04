@@ -6,7 +6,7 @@ import { BodyReader } from "@/lib/api/validate";
 import { audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import { nameConflict as supplierConflict } from "./suppliers";
 import { nameConflict as costCenterConflict } from "./cost-centers";
-import { assertNameAllowed } from "./categories";
+import { assertNameAllowed, lockTree, nameConflict as categoryConflict } from "./categories";
 
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 export const MAX_IMPORT_ROWS = 2000;
@@ -123,6 +123,7 @@ export async function importCategories(text: string, actorUserId: string): Promi
     const parentName = reader.optionalString("parent", 200);
     reader.done();
     assertNameAllowed(name);
+    await lockTree(tx);
     let parentId: string | null = null;
     if (parentName) {
       const [parent] = await tx
@@ -143,10 +144,14 @@ export async function importCategories(text: string, actorUserId: string): Promi
         ),
       );
     if (known) return "skipped";
-    await tx.transaction(async (sp) => {
-      const [created] = await sp.insert(categories).values({ name: name!, code: code ?? null, parentId }).returning();
-      await audit(sp, "category", created.id, "CREATED", actorUserId, { source: "csv" });
-    });
+    try {
+      await tx.transaction(async (sp) => {
+        const [created] = await sp.insert(categories).values({ name: name!, code: code ?? null, parentId }).returning();
+        await audit(sp, "category", created.id, "CREATED", actorUserId, { source: "csv" });
+      });
+    } catch (error) {
+      throw categoryConflict(error, name!);
+    }
     return "created";
   });
 }

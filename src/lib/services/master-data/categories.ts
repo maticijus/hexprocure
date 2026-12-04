@@ -65,11 +65,18 @@ export async function listCategories(opts: { includeArchived?: boolean } = {}) {
     .orderBy(asc(categories.name));
 }
 
-export async function getCategory(id: string): Promise<Category> {
-  const [row] = await db.select().from(categories).where(eq(categories.id, id));
+export async function getCategory(id: string, tx: DbOrTx = db): Promise<Category> {
+  const [row] = await tx.select().from(categories).where(eq(categories.id, id));
   if (!row) throw new DomainError("NOT_FOUND", "Category not found");
   return row;
 }
+
+/** The tree is tiny and its depth rule spans rows, so every write takes one lock. */
+export async function lockTree(tx: DbOrTx): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(${TREE_LOCK})`);
+}
+
+const TREE_LOCK = 7_210_017;
 
 async function loadNodes(tx: DbOrTx): Promise<CategoryNode[]> {
   const rows = await tx.select().from(categories);
@@ -96,7 +103,7 @@ async function assertOwner(tx: DbOrTx, ownerUserId: string | null | undefined): 
   if (!owner) throw new DomainError("VALIDATION", "ownerUserId must be an existing user");
 }
 
-function nameConflict(error: unknown, name: string): unknown {
+export function nameConflict(error: unknown, name: string): unknown {
   return pgErrorCode(error) === "23505"
     ? new DomainError("INVALID_STATE", `A category named "${name}" already exists here`)
     : error;
@@ -106,6 +113,7 @@ export async function createCategory(input: CategoryInput, actorUserId: string):
   assertNameAllowed(input.name);
   try {
     return await db.transaction(async (tx) => {
+      await lockTree(tx);
       const nodes = await loadNodes(tx);
       rule(() => assertValidParent(nodes, null, input.parentId));
       await assertOwner(tx, input.ownerUserId);
@@ -123,12 +131,13 @@ export async function updateCategory(
   patch: Partial<CategoryInput>,
   actorUserId: string,
 ): Promise<Category> {
-  const current = await getCategory(id);
-  if (current.archivedAt) throw new DomainError("INVALID_STATE", "Archived categories cannot be edited");
-  if (Object.keys(patch).length === 0) return current;
   assertNameAllowed(patch.name);
   try {
     return await db.transaction(async (tx) => {
+      await lockTree(tx);
+      const current = await getCategory(id, tx);
+      if (current.archivedAt) throw new DomainError("INVALID_STATE", "Archived categories cannot be edited");
+      if (Object.keys(patch).length === 0) return current;
       if (patch.parentId !== undefined) {
         const nodes = await loadNodes(tx);
         rule(() => assertValidParent(nodes, id, patch.parentId ?? null));
@@ -139,14 +148,15 @@ export async function updateCategory(
       return row;
     });
   } catch (error) {
-    throw nameConflict(error, patch.name ?? current.name);
+    throw nameConflict(error, patch.name ?? "");
   }
 }
 
 export async function archiveCategory(id: string, actorUserId: string): Promise<Category> {
-  const current = await getCategory(id);
-  if (current.archivedAt) return current;
   return db.transaction(async (tx) => {
+    await lockTree(tx);
+    const current = await getCategory(id, tx);
+    if (current.archivedAt) return current;
     const nodes = await loadNodes(tx);
     rule(() => assertArchivable(nodes, id));
     const [row] = await tx.update(categories).set({ archivedAt: new Date() }).where(eq(categories.id, id)).returning();

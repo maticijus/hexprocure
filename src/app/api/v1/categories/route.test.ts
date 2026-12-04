@@ -120,6 +120,15 @@ describe("POST /api/v1/categories/import", () => {
     expect(rows.map((c: { name: string; code: string | null }) => [c.name, c.code])).toEqual([["IT", "IT"], ["Laptops", "LAP"]]);
   });
 
+  it("survives two imports of the same names at once", async () => {
+    const admin = await sessionCookie("ADMIN");
+    const responses = await Promise.all([csv(admin, "name\nIT\nFacilities\n"), csv(admin, "name\nIT\nFacilities\n")]);
+    expect(responses.map((r) => r.status)).toEqual([200, 200]);
+    const results = await Promise.all(responses.map((r) => r.json()));
+    expect(results.reduce((n, r) => n + r.created, 0)).toBe(2);
+    expect(results.every((r) => r.errors.length === 0)).toBe(true);
+  });
+
   it("rejects a wrong header", async () => {
     const admin = await sessionCookie("ADMIN");
     expect((await csv(admin, "title\nX")).status).toBe(400);
