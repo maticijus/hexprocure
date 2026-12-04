@@ -133,6 +133,8 @@ export const CONTRACT_PUBLIC_FIELDS = [
   "renewalTermMonths",
   "ownerUserId",
   "ownerName",
+  "categoryId",
+  "categoryName",
   "createdAt",
 ] as const;
 

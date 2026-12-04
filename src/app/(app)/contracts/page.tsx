@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
 import { TABLE_HEAD } from "@/components/ui";
 import { formatDate } from "@/lib/format";
+import { listPickableCategories } from "@/lib/services/master-data/categories";
 import { listSuppliers } from "@/lib/services/master-data/suppliers";
 import { contractView } from "@/domain/contracts";
 import { listContracts, type ContractFilters } from "@/lib/services/contracts";
@@ -29,7 +30,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const user = await getCurrentUser();
   const query = await searchParams;
   const filters = filtersFrom(query);
-  const [found, suppliers] = await Promise.all([listContracts(filters), listSuppliers()]);
+  const [found, suppliers, categories] = await Promise.all([listContracts(filters), listSuppliers(), listPickableCategories()]);
   const rows = user ? found.map((c) => contractView(user, c)) : [];
   const limit = filters.limit ?? DEFAULT_LIMIT;
   const offset = filters.offset ?? 0;
@@ -59,6 +60,10 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
           <option value="">{t("contracts.all_suppliers")}</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        <select name="categoryId" defaultValue={filters.categoryId ?? ""} aria-label={t("categories.category")} className={FIELD}>
+          <option value="">{t("categories.all_categories")}</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
         <button type="submit" className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50">{t("contracts.filter")}</button>
       </form>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
@@ -68,6 +73,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
               <th className="px-5 py-3">{t("contracts.number")}</th>
               <th className="px-5 py-3">{t("contracts.contract_title")}</th>
               <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("categories.category")}</th>
               <th className="px-5 py-3">{t("contracts.type")}</th>
               <th className="px-5 py-3">{t("common.status")}</th>
               <th className="px-5 py-3">{t("contracts.notice_by")}</th>
@@ -81,6 +87,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                 <td className="px-5 py-3 font-mono text-xs"><ContractLink id={c.id}>{c.number}</ContractLink></td>
                 <td className="px-5 py-3 font-medium">{c.title}</td>
                 <td className="px-5 py-3">{c.supplierName}</td>
+                <td className="px-5 py-3 text-gray-600">{c.categoryName ?? "-"}</td>
                 <td className="px-5 py-3 text-gray-600">{enumLabel("contractType", c.type)}</td>
                 <td className="px-5 py-3"><ContractStatusPill status={c.effectiveStatus} /></td>
                 <td className="px-5 py-3"><NoticeBy timeline={c} /></td>
@@ -88,7 +95,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                 <td className="px-5 py-3 text-gray-600">{c.ownerName}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="px-5 py-8 text-center text-gray-400">{t("contracts.no_contracts_yet")}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="px-5 py-8 text-center text-gray-400">{t("contracts.no_contracts_yet")}</td></tr>}
           </tbody>
         </table>
       </div>

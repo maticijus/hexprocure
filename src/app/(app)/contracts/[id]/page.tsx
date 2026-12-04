@@ -69,6 +69,9 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
           <Fact label={t("contracts.value")}>{contract.restricted ? <Restricted /> : contract.totalValueMinor === null ? "-" : formatMoney(contract.totalValueMinor, contract.currency)}</Fact>
           <Fact label={t("contracts.notice_period_days")}>{contract.noticePeriodDays ?? t("contracts.no_notice_period")}</Fact>
           <Fact label={t("contracts.auto_renew")}>{contract.autoRenew ? t("contracts.renews_every", { months: contract.renewalTermMonths ?? 0 }) : t("common.no")}</Fact>
+          <Fact label={t("categories.category")}>
+            {contract.categoryId ? <Link href={`/categories/${contract.categoryId}`} data-testid="contract-category" className="text-[var(--brand)] hover:underline">{contract.categoryName}</Link> : t("categories.uncategorised")}
+          </Fact>
           <Fact label={t("common.cost_center")}>{contract.restricted ? <Restricted /> : costCenter?.name ?? t("contracts.none")}</Fact>
         </div>
         {!contract.restricted && contract.notes && <p className="border-t border-gray-100 px-5 py-4 text-sm whitespace-pre-wrap">{contract.notes}</p>}

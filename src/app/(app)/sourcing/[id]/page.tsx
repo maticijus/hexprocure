@@ -47,6 +47,9 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
           <Fact label={t("common.currency")}>{rfq.currency}</Fact>
           <Fact label={t("sourcing.due")}>{rfq.dueDate ? fmt(rfq.dueDate) : t("sourcing.no_date")}</Fact>
           <Fact label={t("common.cost_center")}>{rfq.costCenter ?? "-"}</Fact>
+          <Fact label={t("categories.category")}>
+            {rfq.categoryId ? <Link href={`/categories/${rfq.categoryId}`} className="text-[var(--brand)] hover:underline">{rfq.category}</Link> : t("categories.uncategorised")}
+          </Fact>
           <Fact label={t("sourcing.created_by")}>{rfq.createdByName}</Fact>
         </div>
         {rfq.description && <p className="px-5 pb-5 text-sm text-gray-700">{rfq.description}</p>}
