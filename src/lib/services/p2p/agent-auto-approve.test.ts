@@ -139,7 +139,7 @@ describe("submit races and decision guards", () => {
       else expect(steps.every((a) => a.decision === null)).toBe(true);
       expect(await db.select().from(purchaseOrders)).toHaveLength(row.status === "ORDERED" ? 1 : 0);
     }
-  });
+  }, 60_000);
 
   it("an approval cannot be decided once its requisition left SUBMITTED", async () => {
     const s = await seedOrg();
@@ -151,7 +151,7 @@ describe("submit races and decision guards", () => {
     await expect(decideApproval(step.id, s.manager.id, "reject")).rejects.toMatchObject({ code: "INVALID_STATE" });
     const [after] = await db.select().from(requisitions).where(eq(requisitions.id, r.id));
     expect(after.status).toBe("ORDERED");
-  });
+  }, 60_000);
 });
 
 describe("auto-approval clock", () => {

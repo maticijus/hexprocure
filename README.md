@@ -283,6 +283,20 @@ node --env-file=.env scripts/migrate.mjs   # apply schema migrations (new migrat
 
 Tests use their own databases via `.env.test` / `.env.e2e` so they never touch dev data.
 
+### Demo data
+
+`npm run seed:demo` wipes the database and loads one deterministic demo dataset (four users, five suppliers, budgets, approval bands, an approved requisition, a PO awaiting receipt, a matched and an exception invoice, an RFQ with three quotes whose cheapest is expired, an empty RFQ, five contracts, a category tree and three months of categorised spend, and one agent token limited to 500 EUR per order and 1,000 EUR per day). Dates are relative to the day you run it, so the warned contract always sits in its notice window. It goes through the service layer.
+
+It truncates every table, so it refuses to run unless `HEXPROCURE_DEMO_SEED=1` is set **and** the database name contains `demo`:
+
+```bash
+createdb hexprocure_demo && DATABASE_URL=postgres://localhost/hexprocure_demo node scripts/migrate.mjs
+HEXPROCURE_DEMO_SEED=1 DATABASE_URL=postgres://localhost/hexprocure_demo npm run seed:demo   # also the reset command
+PORT=3000 npm run demo:url                                                                     # prints the app URL
+```
+
+The fixture users (`rita`, `max`, `fiona`, `admin` at `@hexprocure.dev`) share the password in `HEXPROCURE_DEMO_PASSWORD`, default `password123`, for a local demo only. The agent token is printed once to stdout and never written to a file. Not yet seeded: category links on contracts (needs the category-contract link migration) and the agent's own requisitions, which the MCP smoke run creates.
+
 ## Architecture
 
 ```
