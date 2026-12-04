@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
 import { RequisitionDetailActions } from "@/components/RequisitionDetailActions";
 import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { sumLinesMinor } from "@/lib/ui-text";
@@ -107,7 +107,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
               <span>{enumLabel("role", a.approver_role)}{a.decider ? `: ${a.decider}` : ""}{a.comment ? ` (${a.comment})` : ""}</span>
               <span className="text-gray-500">
                 {a.decision ? enumLabel("decision", a.decision) : t("requisitions.pending")}
-                {a.decided_at ? `, ${new Date(a.decided_at).toLocaleDateString("en-GB")}` : ""}
+                {a.decided_at ? `, ${formatDateValue(a.decided_at)}` : ""}
               </span>
             </li>
           ))}

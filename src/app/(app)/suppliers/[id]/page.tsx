@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
 import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
 import { db } from "@/lib/db";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { listSupplierRfqs } from "@/lib/services/sourcing";
@@ -16,7 +16,7 @@ import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-interface PoRow { id: string; status: string; currency: string; total_minor: string }
+interface PoRow { id: string; status: string; currency: string; total_minor: string; created_at: string }
 interface InvoiceRow { id: string; number: string; status: string }
 
 export default async function SupplierDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +28,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
   }[];
   if (!supplier) notFound();
   const pos = (await db.execute(sql`
-    SELECT po.id, po.status, po.currency, COALESCE(SUM(pl.quantity_ordered * pl.unit_price_minor), 0) AS total_minor
+    SELECT po.id, po.status, po.currency, po.created_at, COALESCE(SUM(pl.quantity_ordered * pl.unit_price_minor), 0) AS total_minor
     FROM purchase_orders po LEFT JOIN po_lines pl ON pl.purchase_order_id = po.id
     WHERE po.supplier_id = ${id} AND po.status = 'OPEN'
     GROUP BY po.id ORDER BY po.created_at DESC`)).rows as unknown as PoRow[];
@@ -66,7 +66,12 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           <tbody>
             {pos.map((p) => (
               <tr key={p.id} className="border-t border-gray-50">
-                <td className="px-5 py-3 font-mono text-xs"><Link href={`/purchase-orders/${p.id}`} className="text-[var(--brand)] hover:underline">{p.id.slice(0, 8)}</Link></td>
+                <td className="px-5 py-3">
+                  <Link href={`/purchase-orders/${p.id}`} className="text-[var(--brand)] hover:underline">
+                    {t("invoices.po_for_supplier", { supplier: supplier.name, date: formatDateValue(p.created_at) })}
+                  </Link>
+                  <div className="font-mono text-xs text-gray-400">{p.id.slice(0, 8)}</div>
+                </td>
                 <td className="px-5 py-3">{formatMoney(Number(p.total_minor), p.currency)}</td>
               </tr>
             ))}

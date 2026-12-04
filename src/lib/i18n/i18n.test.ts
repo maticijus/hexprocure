@@ -95,10 +95,16 @@ describe("enumLabel", () => {
       ["decision", ["APPROVE", "REJECT"]],
       ["contractStatus", [...contractStatus.enumValues, "EXPIRING", "EXPIRED"]],
       ["contractType", contractType.enumValues],
+      ["matchException", ["UNMATCHED_LINE", "QUANTITY_MISMATCH", "OVER_INVOICED", "OVER_INVOICED_AMOUNT", "SERVICE_NOT_ACCEPTED", "PRICE_MISMATCH"]],
     ] as const;
     for (const [group, values] of groups) {
       for (const value of values) expect(hasEnumLabel(group, value), `${group}.${value}`).toBe(true);
     }
+  });
+
+  it("labels the audit actions and shows an unknown action as it is", () => {
+    expect(enumLabel("auditAction", "API_TOKEN_CREATED")).toBe("Agent token created");
+    expect(enumLabel("auditAction", "SOMETHING_NEW")).toBe("SOMETHING_NEW");
   });
 
   it("shows an unknown value as it is", () => {

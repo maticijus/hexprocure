@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusPill } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { monthlyBudgetOverview } from "@/lib/services/analytics";
@@ -132,7 +132,7 @@ export default async function DashboardPage() {
                 <td className="px-5 py-3">{formatMoney(Number(r.total_minor), r.currency)}</td>
                 <td className="px-5 py-3"><StatusPill status={r.status} /></td>
                 <td className="px-5 py-3 text-gray-500">
-                  {new Date(r.created_at).toLocaleDateString("en-GB")}
+                  {formatDateValue(r.created_at)}
                 </td>
               </tr>
             ))}

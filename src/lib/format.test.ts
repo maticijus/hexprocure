@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { currencySymbol, formatDate, formatMoney, toMinorUnits, toMajorUnitsInput } from "./format";
+import { currencySymbol, formatDate, formatDateValue, formatMoney, toMinorUnits, toMajorUnitsInput } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -59,5 +59,13 @@ describe("formatDate", () => {
     expect(formatDate("2026-12-31")).toBe("31 Dec 2026");
     expect(formatDate("2028-02-29")).toBe("29 Feb 2028");
     expect(formatDate("2026-01-01")).toBe("1 Jan 2026");
+  });
+});
+
+describe("formatDateValue", () => {
+  it("shows a calendar date, a timestamp string and a Date the same way, in UTC", () => {
+    expect(formatDateValue("2026-12-04")).toBe("4 Dec 2026");
+    expect(formatDateValue("2026-12-04T23:30:00.000Z")).toBe("4 Dec 2026");
+    expect(formatDateValue(new Date("2026-12-04T00:10:00Z"))).toBe("4 Dec 2026");
   });
 });

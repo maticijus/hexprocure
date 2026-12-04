@@ -180,7 +180,16 @@ const HISTORY: { category: string; supplier: string; cc: string; item: string; u
   { category: "Cleaning", supplier: "Cedar Paper Ltd", cc: "Facilities", item: "Cleaning supplies crate", unit: 38, qty: [8, 8, 8] },
 ];
 
+const INVOICE_PREFIX: Record<string, string> = {
+  "Acme Office GmbH": "ACME", "Harbor Rope Co": "HARBOR", "Northwind Marine Supply": "NWM", "Blue Anchor Tools": "BLUE", "Cedar Paper Ltd": "CEDAR",
+};
+let historySeq = 0;
+/** A number that reads like a supplier's own, unique across the seed. */
+const historyInvoiceNumber = (supplier: string, when: Date) =>
+  `${INVOICE_PREFIX[supplier]}-${when.getUTCFullYear()}-${String(600 + ++historySeq * 37).padStart(4, "0")}`;
+
 async function seedHistory(ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) {
+  historySeq = 0;
   for (let back = 1; back <= 2; back++) {
     // Mid-month, so a backdated row never lands in the wrong month near a boundary.
     const when = new Date(`${addDaysIso(`${ctx.month}-15`, -30 * back)}T10:00:00Z`);
@@ -193,7 +202,7 @@ async function seedHistory(ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) 
         purchaseOrderId: po.id, description: row.item, quantityOrdered: qty, unitPriceMinor: eur(row.unit), categoryId: cat[row.category],
       }).returning();
       const [inv] = await db.insert(invoices).values({
-        supplierId: po.supplierId, purchaseOrderId: po.id, number: `HIST-${when.toISOString().slice(0, 7)}-${row.category.replace(/\W/g, "").toUpperCase()}`,
+        supplierId: po.supplierId, purchaseOrderId: po.id, number: historyInvoiceNumber(row.supplier, when),
         status: "APPROVED", createdAt: when,
       }).returning();
       await db.insert(invoiceLines).values({ invoiceId: inv.id, poLineId: line.id, quantity: qty, unitPriceMinor: eur(row.unit) });
@@ -209,7 +218,7 @@ async function seedHistory(ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) 
       purchaseOrderId: po.id, description: row.item, quantityOrdered: row.qty[0], unitPriceMinor: eur(row.unit), categoryId: cat[row.category],
     }).returning();
     const [inv] = await db.insert(invoices).values({
-      supplierId: po.supplierId, purchaseOrderId: po.id, number: `HIST-${ctx.month}-${row.category.replace(/\W/g, "").toUpperCase()}`, status: "APPROVED", createdAt: when,
+      supplierId: po.supplierId, purchaseOrderId: po.id, number: historyInvoiceNumber(row.supplier, when), status: "APPROVED", createdAt: when,
     }).returning();
     await db.insert(invoiceLines).values({ invoiceId: inv.id, poLineId: line.id, quantity: row.qty[0], unitPriceMinor: eur(row.unit) });
   }
@@ -249,22 +258,22 @@ async function seedSourcing(who: Who, ids: { supplier: Ids; cc: Ids }, cat: Ids,
 
 async function seedContracts(who: Who, ids: { supplier: Ids; cc: Ids }, cat: Ids, ctx: Ctx) {
   const day = (offset: number) => addDaysIso(ctx.today, offset);
-  const base = { autoRenew: false, renewalTermMonths: null, currency: "EUR", costCenterId: null, notes: null };
+  const base = { autoRenew: false, renewalTermMonths: null, currency: "EUR", notes: null };
   const specs = [
-    { supplier: "Acme Office GmbH", title: "Office furniture framework", type: "SUPPLY" as const, start: -300, end: 430, notice: 30, value: eur(60_000), owner: who.ada },
-    { supplier: "Northwind Marine Supply", title: "Cloud hosting agreement", category: "Cloud", type: "SERVICE" as const, start: -200, end: 520, notice: 60, value: eur(28_800), owner: who.max },
-    { supplier: "Cedar Paper Ltd", title: "Paper and toner supply", type: "SUPPLY" as const, start: -120, end: 700, notice: 30, value: eur(12_000), owner: who.ada },
+    { supplier: "Acme Office GmbH", title: "Office furniture framework", category: "Furniture", cc: "Facilities", type: "SUPPLY" as const, start: -300, end: 430, notice: 30, value: eur(60_000), owner: who.ada },
+    { supplier: "Northwind Marine Supply", title: "Cloud hosting agreement", category: "Cloud", cc: "IT", type: "SERVICE" as const, start: -200, end: 520, notice: 60, value: eur(28_800), owner: who.max },
+    { supplier: "Cedar Paper Ltd", title: "Paper and toner supply", category: "Paper", cc: "Operations", type: "SUPPLY" as const, start: -120, end: 700, notice: 30, value: eur(12_000), owner: who.ada },
     // Warned: the notice deadline (day 45) is inside the 60-day warning period, the renewal date (day 90) is after it.
-    { supplier: "Harbor Rope Co", title: "Rope and rigging supply", category: "Rope and Rigging", type: "SUPPLY" as const, start: -275, end: 90, notice: 45, value: eur(36_000), owner: who.ada, autoRenew: true, renewalTermMonths: 12 },
+    { supplier: "Harbor Rope Co", title: "Rope and rigging supply", category: "Rope and Rigging", cc: "Operations", type: "SUPPLY" as const, start: -275, end: 90, notice: 45, value: eur(36_000), owner: who.ada, autoRenew: true, renewalTermMonths: 12 },
     // Already past its notice deadline (10 days ago), still running.
-    { supplier: "Blue Anchor Tools", title: "Tool servicing", type: "SERVICE" as const, start: -340, end: 20, notice: 30, value: eur(9_600), owner: who.ada },
+    { supplier: "Blue Anchor Tools", title: "Tool servicing", category: "Hardware", cc: "IT", type: "SERVICE" as const, start: -340, end: 20, notice: 30, value: eur(9_600), owner: who.ada },
   ];
   const created: Record<string, string> = {};
   for (const s of specs) {
     const view = await createContract({
       ...base, supplierId: ids.supplier[s.supplier], title: s.title, type: s.type, startDate: day(s.start), endDate: day(s.end),
       noticePeriodDays: s.notice, totalValueMinor: s.value, ownerUserId: s.owner,
-      categoryId: s.category ? cat[s.category] : null,
+      categoryId: cat[s.category], costCenterId: ids.cc[s.cc],
       ...(s.autoRenew ? { autoRenew: true, renewalTermMonths: s.renewalTermMonths } : {}),
     }, who.ada);
     await activateContract(view.id, who.ada);

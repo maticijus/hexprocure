@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { enumLabel, t } from "@/lib/i18n";
+import { formatDateValue } from "@/lib/format";
 
 interface TemplateRow {
   id: string;
@@ -110,7 +111,7 @@ export default function RecurringPage() {
               <div>
                 <div className="text-sm font-medium">{tpl.name}</div>
                 <div className="text-xs text-gray-500">
-                  {t("recurring.schedule_line", { cadence: enumLabel("cadence", tpl.cadence), date: tpl.nextRunDate })}
+                  {t("recurring.schedule_line", { cadence: enumLabel("cadence", tpl.cadence), date: formatDateValue(tpl.nextRunDate) })}
                 </div>
               </div>
               <span

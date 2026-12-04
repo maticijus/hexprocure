@@ -3,6 +3,7 @@ import { StatusPill, TABLE_HEAD } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { listRfqs } from "@/lib/services/sourcing";
 import { t } from "@/lib/i18n";
+import { formatDateValue } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function SourcingPage() {
                 </td>
                 <td className="px-5 py-3 font-medium">{r.title}</td>
                 <td className="px-5 py-3"><StatusPill status={r.status} /></td>
-                <td className="px-5 py-3 text-gray-500">{r.dueDate ? new Date(r.dueDate).toLocaleDateString("en-GB") : "-"}</td>
+                <td className="px-5 py-3 text-gray-500">{r.dueDate ? formatDateValue(r.dueDate) : "-"}</td>
                 <td className="px-5 py-3">{r.supplierCount}</td>
                 <td className="px-5 py-3">{r.quoteCount}</td>
               </tr>

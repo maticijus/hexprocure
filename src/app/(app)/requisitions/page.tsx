@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { RequisitionRowActions } from "@/components/RequisitionRowActions";
@@ -58,7 +58,7 @@ export default async function RequisitionsPage() {
                   <StatusPill status={r.status} />
                 </td>
                 <td className="px-5 py-3 text-gray-500">
-                  {new Date(r.created_at).toLocaleDateString("en-GB")}
+                  {formatDateValue(r.created_at)}
                 </td>
                 <td className="px-5 py-3">
                   <RequisitionRowActions requisitionId={r.id} status={r.status} />
