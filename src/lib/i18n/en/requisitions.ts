@@ -1,4 +1,5 @@
 export const requisitions = {
+  "requisitions.page_title": "Requisitions",
   "requisitions.not_submitted_yet": "Not submitted yet",
   "requisitions.approval_history": "Approval history",
   "requisitions.requester": "Requester",
