@@ -9,7 +9,7 @@ import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { sumLinesMinor } from "@/lib/ui-text";
 import { enumLabel, t } from "@/lib/i18n";
-import { agentPriceLabels } from "@/lib/services/requisition-attribution";
+import { agentPriceLabels, agentSubmitters } from "@/lib/services/requisition-attribution";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +46,8 @@ async function load(id: string) {
     SELECT id FROM purchase_orders WHERE requisition_id = ${id} AND status <> 'CANCELLED' LIMIT 1`)).rows as { id: string }[];
   const [rfq] = (await db.execute(sql`SELECT id, number FROM rfqs WHERE requisition_id = ${id}`)).rows as { id: string; number: string }[];
   const agentPrices = (await agentPriceLabels([id])).get(id) ?? null;
-  return { header, lines, approvals, poId: po?.id ?? null, rfq: rfq ?? null, agentPrices };
+  const submittedByAgent = (await agentSubmitters([id])).get(id) ?? null;
+  return { header, lines, approvals, poId: po?.id ?? null, rfq: rfq ?? null, agentPrices, submittedByAgent };
 }
 
 export default async function RequisitionDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -55,7 +56,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
   if (!user || !isUuid(id)) notFound();
   const data = await load(id);
   if (!data) notFound();
-  const { header, lines, approvals, poId, rfq, agentPrices } = data;
+  const { header, lines, approvals, poId, rfq, agentPrices, submittedByAgent } = data;
   const total = sumLinesMinor(lines.map((l) => ({ quantity: l.quantity, unitPriceMinor: l.unit_price_minor })));
   const pending = approvals.find((a) => a.decision === null && (a.approver_role === user.role || user.role === "ADMIN"));
 
@@ -66,6 +67,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
         <h1 className="text-xl font-bold">{t("requisitions.requisition_n", { id: id.slice(0, 8) })}</h1>
         <span data-testid="status"><StatusPill status={header.status} /></span>
       </div>
+      {submittedByAgent && <p className="mb-2 text-sm font-semibold text-amber-700">{t("approvals.submitted_by_agent", { label: submittedByAgent })}</p>}
       {agentPrices && <p className="mb-4 text-sm text-amber-700">{t("sourcing.prices_by_agent", { label: agentPrices })}</p>}
       {rfq && (
         <p className="mb-4 text-sm">

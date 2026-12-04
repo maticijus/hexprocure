@@ -30,3 +30,30 @@ describe("publicDetail", () => {
     expect(out.slice(0, -1)).toMatch(/scope\d+:write$/);
   });
 });
+
+describe("publicDetail money, omitted values and key names", () => {
+  it("writes Minor keys as money when the row's currency is known", () => {
+    const out = publicDetail({ totalMinor: 82500 }, new Map(), "EUR");
+    expect(out).toEqual({ totalMinor: "€825.00" });
+  });
+
+  it("uses a currency inside a nested object, and does not show that currency as a field of its own", () => {
+    const out = publicDetail({ autoApprove: { currency: "EUR", limitMinor: 50000, dailyLimitMinor: 100000 } });
+    expect(out.autoApprove).toBe("limit: €500.00, dailyLimit: €1,000.00");
+  });
+
+  it("shows a plain number without the Minor suffix when no currency is known", () => {
+    expect(publicDetail({ limitMinor: 50000 }).limitMinor).toBe("50000");
+  });
+
+  it("leaves out null and false values, top level and nested", () => {
+    const out = publicDetail({ replaced: false, previousValidUntil: null, validUntil: "2027-12-31", nested: { a: null, b: false, c: 1 } });
+    expect(Object.keys(out)).toEqual(["validUntil", "nested"]);
+    expect(out.nested).toBe("c: 1");
+  });
+
+  it("keeps the raw key as the field name; the page maps common ones to labels", () => {
+    expect(Object.keys(publicDetail({ somethingNew: "x" }))).toEqual(["somethingNew"]);
+  });
+});
+

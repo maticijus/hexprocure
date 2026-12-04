@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { ApprovalActions } from "@/components/ApprovalActions";
 import { formatMoney } from "@/lib/format";
 import { enumLabel, t } from "@/lib/i18n";
-import { agentPriceLabels } from "@/lib/services/requisition-attribution";
+import { agentPriceLabels, agentSubmitters, requisitionSummaries } from "@/lib/services/requisition-attribution";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,8 @@ export default async function ApprovalsPage() {
     `)
   ).rows as { id: string; approver_role: string; req_id: string; currency: string; supplier: string; total_minor: string }[];
 
-  const agentPrices = await agentPriceLabels(rows.map((r) => r.req_id));
+  const ids = rows.map((r) => r.req_id);
+  const [agentPrices, submitters, summaries] = await Promise.all([agentPriceLabels(ids), agentSubmitters(ids), requisitionSummaries(ids)]);
 
   return (
     <div>
@@ -44,9 +45,16 @@ export default async function ApprovalsPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
-                <td className="px-5 py-3 font-mono text-xs">
-                  {r.req_id.slice(0, 8)}…
-                  {agentPrices.has(r.req_id) && <div className="font-sans text-gray-500">{t("sourcing.prices_by_agent", { label: agentPrices.get(r.req_id)! })}</div>}
+                <td className="px-5 py-3">
+                  {summaries.has(r.req_id) && (
+                    <div className="font-medium">
+                      {summaries.get(r.req_id)!.first}
+                      {summaries.get(r.req_id)!.more > 0 && ` ${t("approvals.and_more", { count: summaries.get(r.req_id)!.more })}`}
+                    </div>
+                  )}
+                  {submitters.has(r.req_id) && <div className="text-xs font-semibold text-amber-700">{t("approvals.submitted_by_agent", { label: submitters.get(r.req_id)! })}</div>}
+                  <div className="font-mono text-xs text-gray-400">{r.req_id.slice(0, 8)}…</div>
+                  {agentPrices.has(r.req_id) && <div className="text-xs text-gray-500">{t("sourcing.prices_by_agent", { label: agentPrices.get(r.req_id)! })}</div>}
                 </td>
                 <td className="px-5 py-3 font-medium">{r.supplier ?? "-"}</td>
                 <td className="px-5 py-3">{formatMoney(Number(r.total_minor), r.currency)}</td>

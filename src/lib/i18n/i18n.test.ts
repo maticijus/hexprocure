@@ -137,6 +137,8 @@ describe("enumLabel", () => {
     expect(enumLabel("auditAction", "SOMETHING_NEW")).toBe("SOMETHING_NEW");
     expect(enumLabel("auditEntity", "purchase_order")).toBe("Purchase order");
     expect(enumLabel("auditEntity", "something_new")).toBe("something_new");
+    expect(enumLabel("auditKey", "validUntil")).toBe("Valid until");
+    expect(enumLabel("auditKey", "somethingNew")).toBe("somethingNew");
   });
 
   it("shows an unknown value as it is", () => {
