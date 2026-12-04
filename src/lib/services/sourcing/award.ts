@@ -4,6 +4,8 @@ import { quoteLines, quotes, requisitionLines, requisitions, rfqLines, rfqs } fr
 import { awardBlocker, missingLineIds, quoteTotalMinor } from "@/domain/sourcing";
 import { assertPickable } from "@/lib/services/master-data/pickable";
 import { assertTotalWithinLimit, audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
+import { currentTokenAttribution } from "@/lib/services/actor-context";
+import { lastAgentEntries } from "./reads";
 import { assertBuyer, lockRfq } from "./shared";
 
 async function loadAwardable(tx: Tx, rfqId: string, quoteId: string, confirmExpired: boolean) {
@@ -62,7 +64,9 @@ export async function awardRfq(
       .set({ status: "AWARDED", awardedQuoteId: quoteId, requisitionId: req.id, costCenterId: ccId, updatedAt: new Date() })
       .where(eq(rfqs.id, rfqId));
     await audit(tx, "rfq", rfqId, "AWARDED", actorUserId, { quoteId, supplierId: quote.supplierId, requisitionId: req.id, totalMinor });
-    await audit(tx, "requisition", req.id, "CREATED", actorUserId, { lineCount: lines.length, fromRfq: rfq.number });
+    const quoteEnteredByAgent = (await lastAgentEntries(rfqId)).get(quoteId) ?? null;
+    const awardedByAgent = currentTokenAttribution()?.label ?? null;
+    await audit(tx, "requisition", req.id, "CREATED", actorUserId, { lineCount: lines.length, fromRfq: rfq.number, quoteEnteredByAgent, awardedByAgent });
     return { rfqId, requisitionId: req.id, totalMinor };
   });
 }
