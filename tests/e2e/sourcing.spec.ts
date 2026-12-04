@@ -87,3 +87,31 @@ test("source three quotes, compare, award and land on the draft requisition", as
   await expect(max.getByRole("link", { name: /^RFQ-\d+/ }).first()).toBeVisible();
   await max.close();
 });
+
+test("awarding an expired quote asks for confirmation with the expiry date", async ({ browser }) => {
+  const max = await browser.newPage();
+  await login(max, "max@hexprocure.dev");
+  const options = await max.request.get("/api/v1/meta/options").then((r) => r.json());
+  const created = await apiPost(max, "/api/v1/rfqs", {
+    title: `Expiry ${stamp}`,
+    costCenterId: options.costCenters[0].id,
+    lines: [{ description: "Stapler", quantity: 1 }],
+    supplierIds: [options.suppliers[0].id],
+  });
+  const { id } = await created.json();
+  await apiPost(max, `/api/v1/rfqs/${id}/send`);
+  const detail = await max.request.get(`/api/v1/rfqs/${id}`).then((r) => r.json());
+  await apiPost(max, `/api/v1/rfqs/${id}/quotes`, {
+    supplierId: options.suppliers[0].id,
+    validUntil: "2020-01-01",
+    prices: [{ rfqLineId: detail.lines[0].id, unitPriceMinor: 1200 }],
+  });
+
+  await max.goto(`/sourcing/${id}`);
+  await max.getByRole("button", { name: /^Award to / }).click();
+  await expect(max.getByRole("alert")).toContainText("expired on 2020-01-01");
+  await max.getByRole("button", { name: /^Confirm award to / }).click();
+  await max.waitForURL(/\/requisitions\/[0-9a-f-]{36}$/);
+  await expect(max.getByTestId("status")).toHaveText("DRAFT");
+  await max.close();
+});
