@@ -62,14 +62,26 @@ test("html lang and login page speak pirate", async ({ page }) => {
 
 test("nav, requisition list and a form speak pirate", async ({ page }) => {
   await login(page, "rita@hexprocure.dev");
-  await expect(page.getByRole("link", { name: "Requisitions fer the Hold" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Loot Requests", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Abandon ship" })).toBeVisible();
   await page.goto("/requisitions");
-  await expect(page.getByRole("heading", { name: "Requisitions fer the Hold" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Loot Requests (Requisitions)" })).toBeVisible();
   await expect(page.locator("tbody")).toContainText(/Sent aloft|Scribbled|Aye|Order hoisted/);
   await page.goto("/requisitions/new");
-  await expect(page.getByRole("button", { name: "Chart Requisition" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Chart the Request" })).toBeVisible();
   await expect(page.getByPlaceholder("What be ye buyin'?")).toBeVisible();
+});
+
+test("chrome is pirate, not English", async ({ page }) => {
+  await login(page, "admin@hexprocure.dev");
+  await page.goto("/dashboard");
+  const text = await page.locator("body").innerText();
+  for (const word of ["Crow's Nest", "Merchants", "Treasure Chests", "Parrot Tokens", "Request Loot"]) {
+    expect(text.toLowerCase(), word).toContain(word.toLowerCase());
+  }
+  for (const english of ["Purchase Orders", "Suppliers", "Budgets", "Agent tokens", "New Requisition"]) {
+    expect(text, `${english} should be pirate`).not.toContain(english);
+  }
 });
 
 test("every screen renders without raw keys or placeholders", async ({ page }) => {
