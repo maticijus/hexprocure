@@ -40,7 +40,7 @@ export async function listRfqs(q: RfqListQuery) {
 }
 
 /** The agent label for each quote whose latest entry came through an API token, from the audit trail. */
-async function lastAgentEntries(rfqId: string): Promise<Map<string, string>> {
+export async function lastAgentEntries(rfqId: string): Promise<Map<string, string>> {
   const events = await db
     .select({ payload: auditEvents.payload })
     .from(auditEvents)

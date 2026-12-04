@@ -5,6 +5,7 @@ import { canReceiveQuotes, missingLineIds, quoteTotalMinor, replaceBlocker } fro
 import { currentTokenAttribution } from "@/lib/services/actor-context";
 import { assertTotalWithinLimit, audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import type { QuoteInput } from "./input";
+import { lastAgentEntries } from "./reads";
 import { assertBuyer, lockRfq, type Rfq } from "./shared";
 
 async function loadRfqLines(tx: Tx, rfqId: string) {
@@ -62,7 +63,8 @@ export async function recordQuote(rfqId: string, supplierId: string, input: Quot
       .select()
       .from(quotes)
       .where(and(eq(quotes.rfqId, rfqId), eq(quotes.supplierId, supplierId)));
-    const blocker = replaceBlocker(existing, input, { today: new Date().toISOString().slice(0, 10), byToken: currentTokenAttribution() !== null });
+    const agentEntered = existing ? (await lastAgentEntries(rfqId)).has(existing.id) : false;
+    const blocker = replaceBlocker(existing && { ...existing, enteredByAgent: agentEntered }, input, { today: new Date().toISOString().slice(0, 10), byToken: currentTokenAttribution() !== null });
     if (blocker) throw new DomainError("FORBIDDEN", blocker);
     const quoteId = await upsertQuote(tx, rfq, supplierId, input, actorUserId, existing);
     await tx.insert(quoteLines).values(input.prices.map((p) => ({ quoteId, ...p })));
