@@ -4,6 +4,8 @@ import {
   allowedTransitions,
   analyzeContract,
   canDelete,
+  contractView,
+  CONTRACT_PUBLIC_FIELDS,
   isInAttentionWindow,
   validateTerms,
   type ContractTerms,
@@ -170,5 +172,31 @@ describe("validateTerms", () => {
     expect(validateTerms({ ...base, autoRenew: true, renewalTermMonths: 0 })).toEqual([
       "renewalTermMonths is required when autoRenew is true",
     ]);
+  });
+});
+
+describe("contractView", () => {
+  const contract = {
+    ...Object.fromEntries(CONTRACT_PUBLIC_FIELDS.map((f) => [f, f])),
+    ownerUserId: "owner",
+    totalValueMinor: 5,
+    currency: "EUR",
+    notes: "n",
+    terminationReason: "r",
+    costCenterId: "cc",
+  } as unknown as Record<(typeof CONTRACT_PUBLIC_FIELDS)[number], unknown> & Record<string, unknown>;
+
+  it.each([
+    [{ id: "x", role: "ADMIN" }],
+    [{ id: "x", role: "FINANCE" }],
+    [{ id: "owner", role: "REQUESTER" }],
+  ])("returns everything for %j", (actor) => {
+    expect(contractView(actor, contract)).toEqual({ ...contract, restricted: false });
+  });
+
+  it.each([[{ id: "x", role: "REQUESTER" }], [{ id: "x", role: "MANAGER" }]])("keeps the public fields only for %j", (actor) => {
+    const view = contractView(actor, contract);
+    expect(Object.keys(view).sort()).toEqual([...CONTRACT_PUBLIC_FIELDS, "restricted"].sort());
+    expect(view.restricted).toBe(true);
   });
 });

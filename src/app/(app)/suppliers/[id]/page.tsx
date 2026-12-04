@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { listSupplierRfqs } from "@/lib/services/sourcing";
+import { contractView } from "@/domain/contracts";
 import { listContracts } from "@/lib/services/contracts";
 import { MAX_LIMIT } from "@/lib/services/reads";
 import { listSupplierCategories } from "@/lib/services/master-data/categories";
@@ -35,7 +36,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     SELECT id, number, status FROM invoices WHERE supplier_id = ${id} ORDER BY created_at DESC`)).rows as unknown as InvoiceRow[];
   const rfqs = await listSupplierRfqs(id);
 
-  const supplierContracts = await listContracts({ supplierId: id, limit: MAX_LIMIT });
+  const supplierContracts = (await listContracts({ supplierId: id, limit: MAX_LIMIT })).map((c) => contractView(user, c));
 
   const supplierCategories = await listSupplierCategories(id);
 

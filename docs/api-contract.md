@@ -112,7 +112,7 @@ Archived suppliers and cost centers are left out of `GET /meta/options` and reje
 - `POST /suppliers/import`, `POST /cost-centers/import` - ADMIN only. Body `text/csv`, at most 1 MB and 2,000 rows, header `name,email` (suppliers) or `name` (cost centers). Rows upsert by name among active records, ignoring case. Response `{ created, updated, skipped, errors: [{ row, message }] }`; `row` counts the header as line 1 and rejected rows are listed, not counted.
 
 ### Contracts
-Supplier contracts with dates, value, owner and the signed document (attach it with `POST /attachments`, `entityType=contract`). All dates are calendar dates (`YYYY-MM-DD`), amounts are integer minor units. Reads are open to every authenticated role, writes need ADMIN or FINANCE.
+Supplier contracts with dates, value, owner and the signed document (attach it with `POST /attachments`, `entityType=contract`). All dates are calendar dates (`YYYY-MM-DD`), amounts are integer minor units. Every authenticated role may read, but what a reader sees depends on who they are (see Read policy below). Writes need ADMIN or FINANCE.
 - `GET /contracts?status&supplierId&ownerId&expiringWithinDays&limit&offset` - `{ contracts, limit, offset }` with the house paging (`limit` 1 to 100, default 50), newest first, or by notice deadline when `expiringWithinDays` is set. `status` is one of DRAFT, ACTIVE, EXPIRING, EXPIRED, TERMINATED (the computed status). Status and date bounds are evaluated in SQL.
 - `GET /contracts/expiring?days=N` - `{ days, contracts }`: ACTIVE or EXPIRING contracts whose notice deadline (the end date when there is no notice period) is at most N days away, including ones already past their deadline but not yet ended, sorted by deadline. `days` defaults to `CONTRACT_ALERT_DAYS` (60); `limit` and `offset` page it the same way, response `{ days, contracts, limit, offset }`. "Today" is the calendar day in `HEXPROCURE_TIMEZONE` (default UTC).
 - `GET /contracts/:id`, `POST /contracts`, `PATCH /contracts/:id`, `DELETE /contracts/:id` (DRAFT only; 409 while attachments exist).
@@ -120,6 +120,7 @@ Supplier contracts with dates, value, owner and the signed document (attach it w
 - Create body: `{ supplierId, title, type: MSA|SUPPLY|SERVICE|LICENCE|LEASE|NDA|OTHER, startDate, endDate?, noticePeriodDays?, autoRenew?, renewalTermMonths?, totalValueMinor?, currency?, ownerUserId, costCenterId?, notes? }`. `endDate` and `costCenterId` null means open ended and none. `autoRenew` needs `renewalTermMonths` and `endDate`; `endDate` may not be before `startDate`. All validation failures return together as one 400.
 - PATCH: every field while DRAFT; while ACTIVE only `notes` and `ownerUserId` (400 otherwise, use `renew` for the end date); TERMINATED is read only (409).
 - Every contract is returned with computed fields next to the stored ones: `effectiveStatus`, `noticeDeadline`, `currentEnd`, `nextRenewalEnd` (auto-renew only), `daysToDeadline`, `daysToEnd`, `supplierName`, `ownerName`. Stored dates are never rewritten by the passage of time.
+- Read policy (`contractView` in `src/domain/contracts.ts`, one definition used by the three read routes and every page). Every signed-in role sees that a contract exists: `id`, `number`, `title`, `supplierId`, `supplierName`, `type`, `status`, `effectiveStatus`, `startDate`, `endDate`, `currentEnd`, `noticeDeadline`, `nextRenewalEnd`, `daysToDeadline`, `daysToEnd`, `noticePeriodDays`, `autoRenew`, `renewalTermMonths`, `ownerUserId`, `ownerName`, `createdAt`. Only ADMIN, FINANCE and the contract's owner also get `totalValueMinor`, `currency`, `notes`, `terminationReason`, `costCenterId` and the documents. For everyone else those fields are omitted and the object carries `restricted: true`; the full shape carries `restricted: false`. A token request follows its owner user's role exactly like a session: `contracts:read` never widens it. Write responses (ADMIN and FINANCE only) are always full.
 - Contract documents (attachments with `entityType=contract`): upload, download and delete need ADMIN, FINANCE or the contract owner (403 otherwise). Uploads to a TERMINATED contract are 409, to an unknown one 404. `GET /attachments` and `GET /meta/entities?type=contract` leave out contracts the caller may not open. Deleting a DRAFT removes its documents and stored files in the same step. `POST /contracts` accepts `Idempotency-Key` on token requests.
 - Audit actions: CREATED, UPDATED, ACTIVATED, RENEWED (`{ from, to }`), TERMINATED (`{ reason }`), DELETED.
 
@@ -193,7 +194,8 @@ Quote:       RECEIVED ⇄ WITHDRAWN (re-entering a quote makes it RECEIVED again
 | Create or edit suppliers and budgets | – | – | ✓ | ✓ |
 | Create or edit cost centers and approval rules | – | – | – | ✓ |
 | Archive any master data record, CSV import | – | – | – | ✓ |
-| Read contracts and the expiring list | ✓ | ✓ | ✓ | ✓ |
+| Read contracts and the expiring list (dates, status, supplier, owner) | ✓ | ✓ | ✓ | ✓ |
+| See contract value, currency, notes, termination reason and documents | owner only | owner only | ✓ | ✓ |
 | Create, edit, activate, renew, terminate, delete contracts | – | – | ✓ | ✓ |
 | Read categories and their suppliers | ✓ | ✓ | ✓ | ✓ |
 | Create, edit, archive categories; set category suppliers; load starter categories | – | – | – | ✓ |

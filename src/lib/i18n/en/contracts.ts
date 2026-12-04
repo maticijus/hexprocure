@@ -23,6 +23,7 @@ export const contracts = {
   "contracts.open_ended": "Open ended",
   "contracts.no_notice_period": "No notice period",
   "contracts.none": "None",
+  "contracts.restricted": "Restricted",
   "contracts.all_statuses": "All statuses",
   "contracts.all_suppliers": "All suppliers",
   "contracts.filter": "Filter",

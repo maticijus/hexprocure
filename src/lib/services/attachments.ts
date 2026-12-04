@@ -1,6 +1,7 @@
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attachments, contracts, invoices, purchaseOrders, requisitions, users } from "@/lib/db/schema";
+import { CONTRACT_FULL_ROLES, canSeeContractTerms } from "@/domain/contracts";
 import { DomainError } from "./p2p";
 import type { DbOrTx } from "./p2p/shared";
 import { LocalFileStore, type FileStore } from "@/lib/storage/file-store";
@@ -36,11 +37,11 @@ export interface AttachmentActor {
   role: string;
 }
 
-const CONTRACT_ROLES = new Set(["ADMIN", "FINANCE"]);
+const CONTRACT_ROLES = new Set<string>(CONTRACT_FULL_ROLES);
 
 /** Contract documents are for ADMIN, FINANCE and the contract's owner. */
 export function canAccessContractFiles(actor: AttachmentActor, ownerUserId: string): boolean {
-  return CONTRACT_ROLES.has(actor.role) || actor.id === ownerUserId;
+  return canSeeContractTerms(actor, ownerUserId);
 }
 
 /** Locks the contract row so a concurrent delete, terminate or upload serializes with this one. */
