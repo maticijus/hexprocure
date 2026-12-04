@@ -90,13 +90,24 @@ export function compareQuotes(
   return columns;
 }
 
+/** Largest value of a Postgres integer column; totals are stored in one. */
+export const MAX_TOTAL_MINOR = 2_147_483_647;
+
+export function totalWithinLimit(lines: readonly { quantity: number; unitPriceMinor: number }[]): boolean {
+  return lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0) <= MAX_TOTAL_MINOR;
+}
+
 export function awardBlocker(
   rfqStatus: RfqStatus,
-  quote: { status: QuoteStatus; complete: boolean } | undefined,
+  quote: { status: QuoteStatus; complete: boolean; validUntil?: string | null } | undefined,
+  opts: { today?: string; confirmExpired?: boolean } = {},
 ): string | null {
   if (rfqStatus !== "SENT" && rfqStatus !== "CLOSED") return `Cannot award an RFQ in status ${rfqStatus}`;
   if (!quote) return "Quote not found on this RFQ";
   if (quote.status === "WITHDRAWN") return "Quote was withdrawn";
   if (!quote.complete) return "Quote must price every line";
+  if (opts.today && !opts.confirmExpired && isExpired(quote.validUntil ?? null, opts.today)) {
+    return `Quote expired on ${quote.validUntil}; confirm to award it anyway`;
+  }
   return null;
 }

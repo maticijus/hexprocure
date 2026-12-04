@@ -98,6 +98,7 @@ export async function listSupplierRfqs(supplierId: string) {
     .innerJoin(rfqs, eq(rfqs.id, rfqSuppliers.rfqId))
     .leftJoin(quotes, sql`${quotes.rfqId} = ${rfqSuppliers.rfqId} AND ${quotes.supplierId} = ${rfqSuppliers.supplierId}`)
     .where(eq(rfqSuppliers.supplierId, supplierId))
-    .orderBy(desc(rfqs.createdAt));
+    .orderBy(desc(rfqs.createdAt))
+    .limit(50);
   return rows.map((r) => ({ ...r, totalMinor: r.totalMinor === null ? null : Number(r.totalMinor) }));
 }

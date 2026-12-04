@@ -15,7 +15,8 @@ CREATE TABLE "rfqs" (
 	"requisition_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "rfqs_number_unique" UNIQUE("number")
+	CONSTRAINT "rfqs_number_unique" UNIQUE("number"),
+	CONSTRAINT "rfqs_awarded_complete" CHECK ("status" <> 'AWARDED' OR ("awarded_quote_id" IS NOT NULL AND "requisition_id" IS NOT NULL))
 );
 --> statement-breakpoint
 CREATE TABLE "rfq_lines" (
@@ -72,3 +73,5 @@ CREATE UNIQUE INDEX "rfqs_requisition_uq" ON "rfqs" USING btree ("requisition_id
 CREATE UNIQUE INDEX "rfq_lines_position_uq" ON "rfq_lines" USING btree ("rfq_id","position");--> statement-breakpoint
 CREATE UNIQUE INDEX "quotes_rfq_supplier_uq" ON "quotes" USING btree ("rfq_id","supplier_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "quote_lines_quote_line_uq" ON "quote_lines" USING btree ("quote_id","rfq_line_id");
+--> statement-breakpoint
+CREATE INDEX "rfq_suppliers_supplier_idx" ON "rfq_suppliers" USING btree ("supplier_id");

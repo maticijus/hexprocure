@@ -1,22 +1,25 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { rfqLines, rfqSuppliers, suppliers } from "@/lib/db/schema";
 import { audit, DomainError } from "@/lib/services/p2p/shared";
 import { defaultMailTransport, type MailTransportLike } from "@/lib/services/po-document";
 import { assertBuyer, lockRfq, moveRfq, type Rfq } from "./shared";
 
-export type NotEmailedReason = "NOT_CONFIGURED" | "NO_EMAIL" | "SEND_FAILED";
+export type NotEmailedReason = "NOT_CONFIGURED" | "NO_EMAIL" | "SEND_FAILED" | "ARCHIVED";
 
 export interface SendResult {
   status: "SENT";
   emailed: string[];
   notEmailed: { supplierId: string; supplier: string; reason: NotEmailedReason }[];
+  /** True when the send went out but its audit row could not be written. */
+  auditWarning?: true;
 }
 
 interface Recipient {
   supplierId: string;
   name: string;
   email: string | null;
+  archived: boolean;
 }
 
 async function moveToSent(rfqId: string, actorUserId: string) {
@@ -25,7 +28,7 @@ async function moveToSent(rfqId: string, actorUserId: string) {
     const rfq = await lockRfq(tx, rfqId);
     await moveRfq(tx, rfq, "SENT", "send");
     const recipients: Recipient[] = await tx
-      .select({ supplierId: suppliers.id, name: suppliers.name, email: suppliers.email })
+      .select({ supplierId: suppliers.id, name: suppliers.name, email: suppliers.email, archived: sql<boolean>`${suppliers.archivedAt} IS NOT NULL` })
       .from(rfqSuppliers)
       .innerJoin(suppliers, eq(suppliers.id, rfqSuppliers.supplierId))
       .where(eq(rfqSuppliers.rfqId, rfqId))
@@ -64,7 +67,8 @@ export async function sendRfq(
   const text = mailBody(rfq, lines);
   for (const r of recipients) {
     const miss = (reason: NotEmailedReason) => result.notEmailed.push({ supplierId: r.supplierId, supplier: r.name, reason });
-    if (!r.email) miss("NO_EMAIL");
+    if (r.archived) miss("ARCHIVED");
+    else if (!r.email) miss("NO_EMAIL");
     else if (!transport) miss("NOT_CONFIGURED");
     else {
       try {
@@ -75,8 +79,13 @@ export async function sendRfq(
       }
     }
   }
-  await db.transaction((tx) =>
-    audit(tx, "rfq", rfqId, "EMAILED", actorUserId, { emailed: result.emailed.length, notEmailed: result.notEmailed.length }),
-  );
+  try {
+    await db.transaction((tx) =>
+      audit(tx, "rfq", rfqId, "EMAILED", actorUserId, { emailed: result.emailed.length, notEmailed: result.notEmailed.length }),
+    );
+  } catch (error) {
+    console.error(`RFQ ${rfqId} was sent and mailed but the EMAILED audit row failed`, error);
+    result.auditWarning = true;
+  }
   return result;
 }

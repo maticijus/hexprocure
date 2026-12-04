@@ -62,7 +62,7 @@ export function QuoteForm({ rfqId, currency, suppliers, lines }: Props) {
           {lines.map((l) => (
             <label key={l.id} className={LABEL}>
               {t("sourcing.quote_price_for", { item: l.description, symbol: currencySymbol(currency) })}
-              <input type="number" step="0.01" min="0" value={prices[l.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [l.id]: e.target.value }))} className={INPUT} placeholder="0.00" />
+              <input type="number" step="0.01" min="0" value={prices[l.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [l.id]: e.target.value }))} className={INPUT} placeholder={t("sourcing.price_placeholder")} />
             </label>
           ))}
         </div>

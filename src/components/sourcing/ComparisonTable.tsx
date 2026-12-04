@@ -89,6 +89,7 @@ export function ComparisonTable({ rfq, canAward, canWithdraw, costCenters }: Pro
                       canAward={canAward && !!cmp?.complete}
                       canWithdraw={canWithdraw}
                       costCenters={costCenters}
+                      expiredOn={cmp?.expired ? quote.validUntil : null}
                     />
                   )}
                 </td>

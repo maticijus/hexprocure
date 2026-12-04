@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  check,
+  index,
   date,
   foreignKey,
   integer,
@@ -35,7 +37,13 @@ export const rfqs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("rfqs_requisition_uq").on(t.requisitionId).where(sql`${t.requisitionId} IS NOT NULL`)],
+  (t) => [
+    uniqueIndex("rfqs_requisition_uq").on(t.requisitionId).where(sql`${t.requisitionId} IS NOT NULL`),
+    check(
+      "rfqs_awarded_complete",
+      sql`${t.status} <> 'AWARDED' OR (${t.awardedQuoteId} IS NOT NULL AND ${t.requisitionId} IS NOT NULL)`,
+    ),
+  ],
 );
 
 export const rfqLines = pgTable(
@@ -64,7 +72,7 @@ export const rfqSuppliers = pgTable(
       .references(() => suppliers.id),
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("rfq_suppliers_uq").on(t.rfqId, t.supplierId)],
+  (t) => [uniqueIndex("rfq_suppliers_uq").on(t.rfqId, t.supplierId), index("rfq_suppliers_supplier_idx").on(t.supplierId)],
 );
 
 export const quotes = pgTable(

@@ -42,6 +42,14 @@ function isIsoDate(value: unknown): value is string {
   return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 }
 
+const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
+
+/** Single-line text: tabs become spaces, any other control character (CR and LF included) is refused. */
+function oneLine(value: string): string | null {
+  const text = value.replace(/\t/g, " ").trim();
+  return CONTROL.test(text) ? null : text;
+}
+
 function optionalText(body: Raw, field: string, max: number, errors: string[]): string | null | undefined {
   if (!(field in body)) return undefined;
   const value = body[field];
@@ -76,13 +84,14 @@ function readLines(raw: unknown, errors: string[]): RfqLineDraft[] | undefined {
       errors.push(`${at} must be an object`);
       return;
     }
-    const description = typeof entry.description === "string" ? entry.description.trim() : "";
+    const description = typeof entry.description === "string" ? oneLine(entry.description) ?? "" : "";
     if (!description || description.length > 500) errors.push(`${at}.description is required (at most 500 characters)`);
     const quantity = entry.quantity;
     if (!Number.isSafeInteger(quantity) || (quantity as number) < 1 || (quantity as number) > MAX_QUANTITY) {
       errors.push(`${at}.quantity must be a whole number from 1 to ${MAX_QUANTITY}`);
     }
     const unit = optionalText(entry, "unit", 30, errors);
+    if (unit && oneLine(unit) !== unit) errors.push(`${at}.unit must not contain control characters`);
     lines.push({ description, quantity: quantity as number, unit: unit ?? null });
   });
   return lines;
@@ -109,13 +118,21 @@ function readCostCenterId(body: Raw, errors: string[]): string | null | undefine
   return body.costCenterId;
 }
 
+function singleLine(reader: BodyReader, raw: Raw, field: string): string | undefined {
+  const value = reader.string(field);
+  if (value === undefined) return undefined;
+  const clean = oneLine(value);
+  if (clean === null) reader.errors.push(`${field} must not contain control characters`);
+  return clean ?? undefined;
+}
+
 export function parseRfqInput(body: unknown, partial = false): Partial<RfqInput> {
   const reader = new BodyReader(body, partial);
   const raw = body as Raw;
   const errors = reader.errors;
   const skip = (field: string) => partial && !(field in raw);
   const input: Partial<RfqInput> = {
-    title: reader.string("title"),
+    title: singleLine(reader, raw, "title"),
     currency: partial || "currency" in raw ? reader.currency("currency") : "EUR",
     description: optionalText(raw, "description", 2000, errors),
     dueDate: optionalDate(raw, "dueDate", errors),
@@ -166,11 +183,12 @@ export function parseQuoteInput(body: unknown): QuoteInput & { supplierId: strin
   return input;
 }
 
-export function parseAwardInput(body: unknown): { quoteId: string; costCenterId?: string } {
+export function parseAwardInput(body: unknown): { quoteId: string; costCenterId?: string; confirmExpired: boolean } {
   const reader = new BodyReader(body);
   const raw = body as Raw;
   const quoteId = reader.uuid("quoteId") as string;
   const costCenterId = raw.costCenterId === undefined || raw.costCenterId === null ? undefined : reader.uuid("costCenterId");
+  if (raw.confirmExpired !== undefined && typeof raw.confirmExpired !== "boolean") reader.errors.push("confirmExpired must be true or false");
   reader.done();
-  return { quoteId, costCenterId };
+  return { quoteId, costCenterId, confirmExpired: raw.confirmExpired === true };
 }

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { quoteLines, quotes, rfqLines, rfqSuppliers } from "@/lib/db/schema";
 import { canReceiveQuotes, missingLineIds, quoteTotalMinor } from "@/domain/sourcing";
-import { audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
+import { assertTotalWithinLimit, audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import type { QuoteInput } from "./input";
 import { assertBuyer, lockRfq, type Rfq } from "./shared";
 
@@ -59,6 +59,8 @@ export async function recordQuote(rfqId: string, supplierId: string, input: Quot
     await assertInvited(tx, rfqId, supplierId);
     const lines = await loadRfqLines(tx, rfqId);
     assertPricesBelongToRfq(new Set(lines.map((l) => l.id)), input.prices);
+    const quantity = new Map(lines.map((l) => [l.id, l.quantity]));
+    assertTotalWithinLimit(input.prices.map((p) => ({ quantity: quantity.get(p.rfqLineId)!, unitPriceMinor: p.unitPriceMinor })));
     const quoteId = await upsertQuote(tx, rfq, supplierId, input, actorUserId);
     await tx.insert(quoteLines).values(input.prices.map((p) => ({ quoteId, ...p })));
     const priceMap = Object.fromEntries(input.prices.map((p) => [p.rfqLineId, p.unitPriceMinor]));

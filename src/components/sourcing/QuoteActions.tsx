@@ -14,21 +14,23 @@ interface Props {
   canAward: boolean;
   canWithdraw: boolean;
   costCenters: { id: string; name: string }[] | null;
+  expiredOn: string | null;
 }
 
 const PRIMARY = "rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50";
 const SECONDARY = "rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
 
-export function QuoteActions({ rfqId, quoteId, supplier, canAward, canWithdraw, costCenters }: Props) {
+export function QuoteActions({ rfqId, quoteId, supplier, canAward, canWithdraw, costCenters, expiredOn }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [costCenterId, setCostCenterId] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   async function award() {
     setBusy(true);
     setError(null);
-    const result = await postJson<{ requisitionId: string }>(`/api/v1/rfqs/${rfqId}/award`, { quoteId, costCenterId: costCenterId || undefined });
+    const result = await postJson<{ requisitionId: string }>(`/api/v1/rfqs/${rfqId}/award`, { quoteId, costCenterId: costCenterId || undefined, confirmExpired: confirming || undefined });
     if (!result.ok) {
       setBusy(false);
       return setError(result.message);
@@ -59,12 +61,18 @@ export function QuoteActions({ rfqId, quoteId, supplier, canAward, canWithdraw, 
       )}
       <div className="flex flex-wrap gap-2">
         {canAward && (
-          <button onClick={award} disabled={busy || (costCenters !== null && !costCenterId)} className={PRIMARY}>
-            {t("sourcing.award", { supplier })}
+          <button onClick={expiredOn && !confirming ? () => setConfirming(true) : award} disabled={busy || (costCenters !== null && !costCenterId)} className={PRIMARY}>
+            {confirming ? t("sourcing.confirm_award", { supplier }) : t("sourcing.award", { supplier })}
           </button>
         )}
         {canWithdraw && <button onClick={withdraw} disabled={busy} className={SECONDARY}>{t("sourcing.withdraw", { supplier })}</button>}
       </div>
+      {confirming && expiredOn && (
+        <p role="alert" className="text-xs font-semibold text-amber-800">
+          {t("sourcing.expired_confirm", { date: expiredOn })}{" "}
+          <button type="button" onClick={() => setConfirming(false)} className="underline">{t("sourcing.keep_open")}</button>
+        </p>
+      )}
       <ErrorNote message={error} />
     </div>
   );
