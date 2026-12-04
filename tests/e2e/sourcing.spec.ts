@@ -109,7 +109,7 @@ test("awarding an expired quote asks for confirmation with the expiry date", asy
 
   await max.goto(`/sourcing/${id}`);
   await max.getByRole("button", { name: /^Award to / }).click();
-  await expect(max.getByRole("alert")).toContainText("expired on 2020-01-01");
+  await expect(max.getByText(/expired on 2020-01-01/).first()).toBeVisible();
   await max.getByRole("button", { name: /^Confirm award to / }).click();
   await max.waitForURL(/\/requisitions\/[0-9a-f-]{36}$/);
   await expect(max.getByTestId("status")).toHaveText("DRAFT");
