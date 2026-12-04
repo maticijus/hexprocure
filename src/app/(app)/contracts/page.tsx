@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
+import { TABLE_HEAD } from "@/components/ui";
+import { formatDate } from "@/lib/format";
+import { listSuppliers } from "@/lib/services/master-data/suppliers";
+import { listContracts, type ContractFilters } from "@/lib/services/contracts";
+import { parseContractFilters } from "@/lib/services/contracts-input";
+import { DEFAULT_LIMIT } from "@/lib/services/reads";
+import { getCurrentUser } from "@/lib/session";
+import { enumLabel, t } from "@/lib/i18n";
+
+export const dynamic = "force-dynamic";
+
+const STATUSES = ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"];
+const FIELD = "rounded-lg border border-gray-300 px-3 py-2 text-sm";
+
+const raw = (query: Record<string, string | undefined>) => Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : []));
+
+function filtersFrom(query: Record<string, string | undefined>): ContractFilters {
+  try {
+    return parseContractFilters(new URLSearchParams(raw(query)));
+  } catch {
+    return {};
+  }
+}
+
+export default async function ContractsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await getCurrentUser();
+  const query = await searchParams;
+  const filters = filtersFrom(query);
+  const [rows, suppliers] = await Promise.all([listContracts(filters), listSuppliers()]);
+  const limit = filters.limit ?? DEFAULT_LIMIT;
+  const offset = filters.offset ?? 0;
+  const pageHref = (to: number) => {
+    const next = new URLSearchParams(raw(query));
+    next.set("offset", String(to));
+    return `/contracts?${next.toString()}`;
+  };
+  const canWrite = user?.role === "ADMIN" || user?.role === "FINANCE";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-xl font-bold">{t("contracts.contracts")}</h1>
+        {canWrite && (
+          <Link href="/contracts/new" className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]">
+            {t("contracts.new_contract")}
+          </Link>
+        )}
+      </div>
+      <form method="get" className="flex flex-wrap items-center gap-3 mb-4">
+        <select name="status" defaultValue={filters.status ?? ""} aria-label={t("common.status")} className={FIELD}>
+          <option value="">{t("contracts.all_statuses")}</option>
+          {STATUSES.map((s) => <option key={s} value={s}>{enumLabel("contractStatus", s)}</option>)}
+        </select>
+        <select name="supplierId" defaultValue={filters.supplierId ?? ""} aria-label={t("common.supplier")} className={FIELD}>
+          <option value="">{t("contracts.all_suppliers")}</option>
+          {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <button type="submit" className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50">{t("contracts.filter")}</button>
+      </form>
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className={TABLE_HEAD}>
+              <th className="px-5 py-3">{t("contracts.number")}</th>
+              <th className="px-5 py-3">{t("contracts.contract_title")}</th>
+              <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("contracts.type")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
+              <th className="px-5 py-3">{t("contracts.notice_by")}</th>
+              <th className="px-5 py-3">{t("contracts.ends")}</th>
+              <th className="px-5 py-3">{t("contracts.owner")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c.id} className="border-t border-gray-50 hover:bg-gray-50/60">
+                <td className="px-5 py-3 font-mono text-xs"><ContractLink id={c.id}>{c.number}</ContractLink></td>
+                <td className="px-5 py-3 font-medium">{c.title}</td>
+                <td className="px-5 py-3">{c.supplierName}</td>
+                <td className="px-5 py-3 text-gray-600">{enumLabel("contractType", c.type)}</td>
+                <td className="px-5 py-3"><ContractStatusPill status={c.effectiveStatus} /></td>
+                <td className="px-5 py-3"><NoticeBy timeline={c} /></td>
+                <td className="px-5 py-3">{c.currentEnd ? formatDate(c.currentEnd) : t("contracts.open_ended")}</td>
+                <td className="px-5 py-3 text-gray-600">{c.ownerName}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && <tr><td colSpan={8} className="px-5 py-8 text-center text-gray-400">{t("contracts.no_contracts_yet")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex gap-4 mt-4 text-sm">
+        {offset > 0 && <Link href={pageHref(Math.max(0, offset - limit))} className="text-[var(--brand)] hover:underline">{t("contracts.previous_page")}</Link>}
+        {rows.length === limit && <Link href={pageHref(offset + limit)} className="text-[var(--brand)] hover:underline">{t("contracts.next_page")}</Link>}
+      </div>
+    </div>
+  );
+}

@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
+import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
 import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { listSupplierRfqs } from "@/lib/services/sourcing";
+import { listContracts } from "@/lib/services/contracts";
+import { MAX_LIMIT } from "@/lib/services/reads";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +34,8 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     SELECT id, number, status FROM invoices WHERE supplier_id = ${id} ORDER BY created_at DESC`)).rows as unknown as InvoiceRow[];
   const rfqs = await listSupplierRfqs(id);
 
+  const supplierContracts = await listContracts({ supplierId: id, limit: MAX_LIMIT });
+
   return (
     <div>
       <Link href="/suppliers" className="text-sm text-gray-500 hover:underline">{t("common.suppliers")}</Link>
@@ -52,6 +57,22 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
               </tr>
             ))}
             {pos.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">{t("suppliers.no_open_purchase_orders")}</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+      <Card title={t("contracts.supplier_contracts")}>
+        <table className="w-full text-sm">
+          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">{t("contracts.number")}</th><th className="px-5 py-3">{t("contracts.contract_title")}</th><th className="px-5 py-3">{t("contracts.notice_by")}</th><th className="px-5 py-3">{t("common.status")}</th></tr></thead>
+          <tbody>
+            {supplierContracts.map((c) => (
+              <tr key={c.id} className="border-t border-gray-50">
+                <td className="px-5 py-3"><ContractLink id={c.id}>{c.number}</ContractLink></td>
+                <td className="px-5 py-3">{c.title}</td>
+                <td className="px-5 py-3"><NoticeBy timeline={c} /></td>
+                <td className="px-5 py-3"><ContractStatusPill status={c.effectiveStatus} /></td>
+              </tr>
+            ))}
+            {supplierContracts.length === 0 && <tr><td colSpan={4} className="px-5 py-6 text-center text-gray-400">{t("contracts.supplier_no_contracts")}</td></tr>}
           </tbody>
         </table>
       </Card>

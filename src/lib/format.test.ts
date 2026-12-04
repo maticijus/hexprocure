@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { currencySymbol, formatMoney, toMinorUnits, toMajorUnitsInput } from "./format";
+import { currencySymbol, formatDate, formatMoney, toMinorUnits, toMajorUnitsInput } from "./format";
 
 const plain = (s: string) => s.replace(/ /g, " ");
 
@@ -51,5 +51,13 @@ describe("toMajorUnitsInput", () => {
   it("renders minor units with the currency's decimals", () => {
     expect(toMajorUnitsInput(12345, "EUR")).toBe("123.45");
     expect(toMajorUnitsInput(500, "JPY")).toBe("500");
+  });
+});
+
+describe("formatDate", () => {
+  it("formats a calendar date without shifting it across time zones", () => {
+    expect(formatDate("2026-12-31")).toBe("31 Dec 2026");
+    expect(formatDate("2028-02-29")).toBe("29 Feb 2028");
+    expect(formatDate("2026-01-01")).toBe("1 Jan 2026");
   });
 });

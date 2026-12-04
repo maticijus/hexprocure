@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { monthlyBudgetOverview } from "@/lib/services/analytics";
 import { getCurrentUser } from "@/lib/session";
 import { QboStatusCard } from "@/components/QboStatusCard";
+import { ContractsAttentionCard } from "@/components/ContractsAttentionCard";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +89,8 @@ export default async function DashboardPage() {
       </div>
 
       {(user.role === "FINANCE" || user.role === "ADMIN") && <QboStatusCard isAdmin={user.role === "ADMIN"} />}
+
+      <ContractsAttentionCard />
 
       {budget && (
         <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 mb-8">

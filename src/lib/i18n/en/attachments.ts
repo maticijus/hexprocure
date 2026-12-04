@@ -9,6 +9,8 @@ export const attachments = {
   "attachments.type_requisition": "Requisition",
   "attachments.type_purchase_order": "Purchase order",
   "attachments.type_invoice": "Invoice",
+  "attachments.type_contract": "Contract",
+  "attachments.entity_contract": "Contract {number}: {title}",
   "attachments.uploaded": "Uploaded ✓",
   "attachments.upload_failed": "Upload failed",
   "attachments.confirm_delete": "Delete this attachment?",

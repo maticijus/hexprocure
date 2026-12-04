@@ -16,6 +16,7 @@ interface EntityRow {
   id: string;
   status?: string;
   number?: string;
+  title?: string;
 }
 
 function entityLabel(type: string, e: EntityRow): string {
@@ -23,6 +24,7 @@ function entityLabel(type: string, e: EntityRow): string {
   const status = enumLabel("status", e.status ?? "");
   if (type === "requisition") return t("attachments.entity_requisition", { id, status });
   if (type === "purchase_order") return t("attachments.entity_po", { id, status });
+  if (type === "contract") return t("attachments.entity_contract", { number: e.number ?? "", title: e.title ?? "" });
   return t("attachments.entity_invoice", { number: e.number ?? "" });
 }
 
@@ -30,6 +32,7 @@ const ENTITY_TYPES: { value: string; label: PlainKey }[] = [
   { value: "requisition", label: "attachments.type_requisition" },
   { value: "purchase_order", label: "attachments.type_purchase_order" },
   { value: "invoice", label: "attachments.type_invoice" },
+  { value: "contract", label: "attachments.type_contract" },
 ];
 
 export default function AttachmentsPage() {

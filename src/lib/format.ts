@@ -32,3 +32,13 @@ export function currencySymbol(currency: string, locale = "en-US"): string {
   const parts = new Intl.NumberFormat(locale, { style: "currency", currency }).formatToParts(0);
   return parts.find((p) => p.type === "currency")?.value ?? currency;
 }
+
+/** A calendar date (YYYY-MM-DD) as "31 Dec 2026" without any time zone shift. */
+export function formatDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}

@@ -10,6 +10,7 @@ export const nav = {
   "nav.recurring": "Recurring",
   "nav.attachments": "Attachments",
   "nav.suppliers": "Suppliers",
+  "nav.contracts": "Contracts",
   "nav.manage_suppliers": "Manage suppliers",
   "nav.cost_centers": "Cost centers",
   "nav.budgets": "Budgets",
