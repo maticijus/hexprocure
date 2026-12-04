@@ -6,11 +6,14 @@ Since 2026-12-04 the repository has two licences.
 |---|---|---|
 | Everything outside `ee/` | Apache License, Version 2.0 (open source) | [`LICENSE`](../LICENSE), [`NOTICE`](../NOTICE) |
 | `ee/` | HexProcure Commercial Licence (source-available, not open source) | [`ee/LICENSE`](../ee/LICENSE) |
+| `services/ocr/` | Our code: Apache-2.0. Depends on PyMuPDF: GNU AGPL 3.0 | see below |
 
 Third-party dependencies keep their own licences. One to know about: the OCR
-sidecar (`services/ocr`) installs PyMuPDF, which its publisher licenses under
-the GNU AGPL 3.0 or a commercial licence. Whoever distributes a container
-image that includes it must meet those terms for PyMuPDF.
+service (`services/ocr`) installs PyMuPDF, which is licensed under the GNU
+AGPL 3.0. Whoever distributes a container image that includes it must meet
+the AGPL 3.0 for that image. Because `services/ocr/main.py` imports PyMuPDF,
+those terms may extend to it. The main app only calls the OCR service over
+HTTP.
 
 ## The open-source core: Apache-2.0
 
@@ -67,6 +70,10 @@ A contribution to the core is licensed under Apache-2.0 on the same terms,
 with no additional terms (section 5). We ask for no CLA. Every commit carries
 a Developer Certificate of Origin sign-off (`git commit -s`), which records
 that you have the right to submit it; see [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+Without a CLA, contributors keep their copyright and license contributions to
+us under Apache-2.0 like everyone else. We may ship them in commercial
+products on those terms, but changing the core's licence again needs each
+contributor's consent.
 Contributions to `ee/` follow `ee/LICENSE`.
 
 ## Package metadata

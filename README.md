@@ -350,7 +350,11 @@ as Community. Tiers and prices:
 ## License
 
 Everything outside [`ee/`](ee/) is licensed under the Apache License,
-Version 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Version 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party
+dependencies keep their own licences. The OCR service in
+[`services/ocr/`](services/ocr/) is our code under Apache-2.0, but it depends
+on PyMuPDF, which is licensed under the GNU AGPL 3.0; see
+[docs/licensing.md](docs/licensing.md) before you distribute an image of it.
 
 - **You may** use, copy, modify and redistribute the code, in source or
   compiled form, and build your own products on it, commercial ones included.
@@ -358,8 +362,9 @@ Version 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
   the files you changed, keep the copyright and attribution notices in the
   source, and carry the attribution notices from [NOTICE](NOTICE) in one of
   the places section 4(d) of the licence lists.
-- The licence also grants each contributor's patent licence for their
-  contributions (section 3). It grants no right to use the HexProcure name
+- Each contributor grants a patent licence for the patent claims their
+  contribution necessarily infringes. It ends for anyone who sues claiming
+  the work infringes a patent (section 3). The licence grants no right to use the HexProcure name
   or logo beyond describing where the code comes from and reproducing the
   NOTICE file (section 6). Saying your product is built on HexProcure is fine.
 
@@ -370,6 +375,6 @@ appreciate a credit in your README or about page, for example:
 
 The [`ee/`](ee/) directory is not open source and is excluded from the Apache
 licence. It carries the HexProcure Commercial Licence, see
-[ee/LICENSE](ee/LICENSE). Versions published before
-the switch from MIT stay available under MIT. Details:
+[ee/LICENSE](ee/LICENSE). Copies of the code outside `ee/` published before
+the switch remain licensed to their recipients under MIT. Details:
 [docs/licensing.md](docs/licensing.md).
