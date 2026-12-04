@@ -84,7 +84,9 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
       const rfq = (await client.get(`/rfqs/${a.rfq_id}`)) as Rfq;
       const invited: Named[] = rfq.suppliers.map((s) => ({ id: s.supplierId, name: s.name }));
       const supplier = resolveField("supplier", "invited supplier", a.supplier, invited);
-      const byPosition = new Map(rfq.lines.map((l) => [l.position, l.id]));
+      // The API numbers lines from 0; the tool numbers them from 1, in the order the RFQ lists them.
+      const ordered = [...rfq.lines].sort((x, y) => x.position - y.position);
+      const byPosition = new Map(ordered.map((l, i) => [i + 1, l.id]));
       const missing: MissingField[] = supplier.missing ? [supplier.missing] : [];
       a.prices.forEach((p, i) => {
         if (!byPosition.has(p.line)) missing.push({ field: `prices[${i}].line`, reason: `This RFQ has no line ${p.line}; valid positions: ${[...byPosition.keys()].join(", ")}.` });
