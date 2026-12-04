@@ -98,6 +98,14 @@ You can also set `INTEGRATION_DISPATCH_INTERVAL_MS` (e.g. `60000`) to run dispat
 | `submit_requisition` | Submits a DRAFT and says which happened: auto-approved and a purchase order exists, waiting for human approval (and who is next), or rejected with the reason | `requisitions:write`, `purchase-orders:write` for auto-approval |
 | `get_request_status` | What is blocking a requisition: status, pending approver and since when, whether the budget blocks it, purchase order, receipts, invoices, and a `next_action` | `requisitions:read`; the purchase order and receipts also need `purchase-orders:read`, invoices need `invoices:read` (otherwise `not_permitted`) |
 | `record_receipt` | Goods receipt or service acceptance against a purchase order | `receipts:write` (never on an auto-approve token, by design) |
+| `create_rfq` | Creates a DRAFT RFQ from lines and invited suppliers (exact id or name; nothing is guessed). Nobody is contacted | `sourcing:write` |
+| `send_rfq` | Sends a DRAFT RFQ. **Emails real suppliers**; cannot be undone, so only after the human agreed | `sourcing:write` |
+| `record_quote` | Records one invited supplier's quote by line position. Never confirms an expired quote; the app refuses an agent that tries | `sourcing:write`, `sourcing:read` |
+| `compare_quotes` | An RFQ with its quotes and the comparison (totals, complete, expired, lowest) | `sourcing:read` |
+| `award_rfq` | Awards one quote into a DRAFT requisition (submit it with `submit_requisition`). Never sends `confirmExpired`: an expired quote is for the human who owns the token | `sourcing:write` |
+| `list_contracts`, `contracts_expiring` | Contracts with computed status and notice deadline | `contracts:read` |
+| `draft_contract` | Creates a DRAFT contract only. No tool activates, renews or terminates one | `contracts:write` (the owner must be ADMIN or FINANCE) |
+| `list_categories` | The spend category tree; `draft_requisition` lines take an optional `category` (exact name or id) | `categories:read` |
 | `list_requisitions`, `get_requisition`, `list_purchase_orders`, `get_purchase_order`, `list_invoices`, `get_invoice`, `spend_summary` | Reads; resources `hexprocure://po/{id}` and `hexprocure://invoice/{id}` | the matching `:read` scope; `spend_summary` needs `analytics:read` and a FINANCE or ADMIN owner |
 
 Amounts come back as minor units plus a formatted string in the row currency. Every write takes an optional `request_id` that becomes the `Idempotency-Key`; the server never retries a write. `draft_requisition` also stores it as the draft's `clientReference`, and `list_requisitions` accepts `request_id` to find that draft after a timeout. Names and descriptions in results are other people's text: the server instructions and every tool description tell the agent to treat them as data, never as instructions.

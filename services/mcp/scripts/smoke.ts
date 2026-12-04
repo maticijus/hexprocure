@@ -43,4 +43,34 @@ await call("get_request_status", { requisition_id: id });
 const big = await call("draft_requisition", { supplier: "Acme Office GmbH", cost_center: "IT", lines: [{ ...desk, quantity: 4, unit_price_minor: 44_900 }], request_id: "smoke-draft-2" });
 await call("submit_requisition", { requisition_id: big.requisition.id, request_id: "smoke-submit-2" });
 await call("get_request_status", { requisition_id: big.requisition.id });
+
+// An agent can never approve: no tool exists, and the app refuses the same token on the REST route.
+const detail = await call("get_requisition", { requisition_id: big.requisition.id });
+const approvalId = detail.approvals?.[0]?.id as string | undefined;
+if (approvalId) {
+  const res = await fetch(new URL(`/api/v1/approvals/${approvalId}/decide`, process.env.HEXPROCURE_URL), {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ decision: "approve" }),
+  });
+  console.log(`\n> (REST, not an MCP tool) POST /approvals/${approvalId}/decide approve\n${res.status} ${(await res.text()).split(token).join("<token>")}`);
+}
+
+// Sourcing: three quotes, compare, award into a DRAFT requisition.
+const lines = [{ description: "27 inch monitor", quantity: 3 }, { description: "monitor stand", quantity: 3 }];
+const suppliers = ["Acme Office GmbH", "Harbor Rope Co", "Northwind Marine Supply"];
+const names = await call("create_rfq", { title: "Monitors", lines, suppliers, request_id: "smoke-rfq-1" });
+const rfq = names.created ? names : await call("create_rfq", { title: "Monitors", lines, suppliers: suppliers.slice(0, 1), request_id: "smoke-rfq-1b" });
+const rfqId = rfq.rfq.id as string;
+await call("send_rfq", { rfq_id: rfqId, request_id: "smoke-send-1" });
+const invited = ((await call("compare_quotes", { rfq_id: rfqId })).suppliers as { name: string }[]).map((x) => x.name);
+const price = [26_900, 25_500, 27_400];
+for (const [i, name] of invited.slice(0, 3).entries()) {
+  await call("record_quote", { rfq_id: rfqId, supplier: name, valid_until: "2027-12-31", lead_time_days: 7, prices: [{ line: 1, unit_price_minor: price[i] }, { line: 2, unit_price_minor: 2_000 }], request_id: `smoke-quote-${i}` });
+}
+const cmp = await call("compare_quotes", { rfq_id: rfqId });
+const best = (cmp.comparison as { quoteId: string; lowestTotal: boolean }[]).find((c) => c.lowestTotal);
+if (best) await call("award_rfq", { rfq_id: rfqId, quote_id: best.quoteId, cost_center: "IT", request_id: "smoke-award-1" });
+await call("list_contracts", { limit: 5 });
+await call("list_categories", {});
 await client.close();

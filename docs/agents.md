@@ -33,7 +33,7 @@ Every write made with a token adds `token: { id, kind, label }` to its `audit_ev
 
 ## MCP tools
 
-The `services/mcp` server exposes `whoami`, `draft_requisition`, `submit_requisition`, `get_request_status`, `record_receipt` and the read tools. Setup, the scope set for an ordering agent and example configs are in the [README](../README.md#mcp-server). A typical conversation:
+The `services/mcp` server exposes `whoami`, `draft_requisition`, `submit_requisition`, `get_request_status`, `record_receipt`, the sourcing tools (`create_rfq`, `send_rfq`, `record_quote`, `compare_quotes`, `award_rfq`), `draft_contract`, `list_contracts`, `contracts_expiring`, `list_categories` and the read tools. The tool table with the scope each needs is in the README. Sourcing: an agent can create and send an RFQ (sending emails real suppliers), record quotes and award one into a DRAFT requisition, but never confirm an expired quote. Contracts: drafts only; a human activates, renews or terminates. Setup, the scope set for an ordering agent and example configs are in the [README](../README.md#mcp-server). A typical conversation:
 
 1. The agent calls `whoami` to learn its limits.
 2. "Three monitors for IT": `draft_requisition`. A missing price or an ambiguous supplier comes back as `missing_fields` with candidates (and the last PO price as a suggestion); the agent asks the human and calls again.
