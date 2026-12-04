@@ -118,7 +118,8 @@ describe("spendByGroup category", () => {
     await approvedInvoice(s, [{ categoryId: hw.id, amountMinor: 700 }, { categoryId: null, amountMinor: 5 }]);
     await approvedInvoice(s, [{ categoryId: fac.id, amountMinor: 50 }]);
     const sum = (rows: { currency: string; totalMinor: number }[]) => rows.reduce((n, r) => n + r.totalMinor, 0);
-    expect(sum(await spendByGroup({ groupBy: "category" }))).toBe(sum(await spendByGroup({ groupBy: "supplier" })));
+    expect(sum(await spendByGroup({ groupBy: "category" }))).toBe(755);
+    expect(sum(await spendByGroup({ groupBy: "supplier" }))).toBe(755);
     expect(sum(await spendByGroup({ groupBy: "category", level: "leaf" }))).toBe(755);
   });
 });

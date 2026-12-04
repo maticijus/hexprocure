@@ -1,9 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { categories } from "@/lib/db/schema";
 import { DomainError } from "@/lib/services/p2p";
-
-import { rollupSpend } from "@/domain/categories";
+import { UNCATEGORISED_KEY } from "@/domain/categories";
 
 export type AnalyticsGroupBy = "supplier" | "costCenter" | "month" | "category";
 export type CategoryLevel = "top" | "leaf";
@@ -55,7 +53,7 @@ function buildQuery(groupBy: Exclude<AnalyticsGroupBy, "category">, from?: strin
   return sql`
     SELECT ${expr} AS key,
            po.currency AS currency,
-           COALESCE(SUM(il.quantity * il.unit_price_minor), 0)::int AS total_minor,
+           ${AMOUNT} AS total_minor,
            COUNT(DISTINCT i.id)::int AS document_count
     FROM invoices i
     LEFT JOIN suppliers s ON s.id = i.supplier_id
@@ -68,39 +66,48 @@ function buildQuery(groupBy: Exclude<AnalyticsGroupBy, "category">, from?: strin
   `;
 }
 
-/** Per PO line category, with the invoice ids kept so the rollup counts documents once. */
+const AMOUNT = sql`COALESCE(SUM(COALESCE(il.amount_minor, il.quantity::bigint * il.unit_price_minor)), 0)::bigint`;
+
+/** bigint sums arrive as strings; never round a total that Number cannot hold. */
+export function toSafeMinor(value: string | number): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) throw new Error(`Spend total too large to report: ${value}`);
+  return n;
+}
+
+/** Spend per category, rolled up in SQL so a shared invoice counts once per row. */
 async function spendByCategory(level: CategoryLevel, from?: string, to?: string): Promise<SpendRow[]> {
   const { fromCond, toCond } = dateConditions(from, to);
-  const leaves = (
+  const top = level === "top";
+  const id = top ? sql`COALESCE(p.id, c.id)` : sql`c.id`;
+  const key = top ? sql`COALESCE(p.name, c.name)` : sql`CASE WHEN p.name IS NULL THEN c.name ELSE p.name || ' / ' || c.name END`;
+  const parent = top ? sql`NULL::uuid` : sql`p.id`;
+  const rows = (
     await db.execute(sql`
-      SELECT pl.category_id AS category_id,
+      SELECT ${id} AS category_id, ${key} AS key, ${parent} AS parent_id,
              po.currency AS currency,
-             COALESCE(SUM(il.quantity * il.unit_price_minor), 0)::int AS total_minor,
-             array_agg(DISTINCT i.id::text) AS invoice_ids
+             ${AMOUNT} AS total_minor,
+             COUNT(DISTINCT i.id)::int AS document_count
       FROM invoices i
       JOIN purchase_orders po ON po.id = i.purchase_order_id
       LEFT JOIN invoice_lines il ON il.invoice_id = i.id
       LEFT JOIN po_lines pl ON pl.id = il.po_line_id
+      LEFT JOIN categories c ON c.id = pl.category_id
+      LEFT JOIN categories p ON p.id = c.parent_id
       WHERE i.status = 'APPROVED' ${fromCond} ${toCond}
-      GROUP BY pl.category_id, po.currency
+      GROUP BY ${id}, ${key}, ${parent}, po.currency
     `)
-  ).rows as { category_id: string | null; currency: string; total_minor: number; invoice_ids: string[] }[];
-  const tree = (await db.select().from(categories)).map((c) => ({
-    id: c.id,
-    name: c.name,
-    parentId: c.parentId,
-    archived: c.archivedAt !== null,
-  }));
-  return rollupSpend(
-    leaves.map((r) => ({
+  ).rows as { category_id: string | null; key: string | null; parent_id: string | null; currency: string; total_minor: string; document_count: number }[];
+  return rows
+    .map((r) => ({
+      key: r.key ?? UNCATEGORISED_KEY,
       categoryId: r.category_id,
+      parentId: r.parent_id,
       currency: r.currency,
-      totalMinor: Number(r.total_minor),
-      invoiceIds: r.invoice_ids,
-    })),
-    tree,
-    level,
-  );
+      totalMinor: toSafeMinor(r.total_minor),
+      documentCount: Number(r.document_count),
+    }))
+    .sort((x, y) => y.totalMinor - x.totalMinor || x.key.localeCompare(y.key));
 }
 
 export async function spendByGroup(opts: {
@@ -113,12 +120,12 @@ export async function spendByGroup(opts: {
   assertDate("to", opts.to);
   if (opts.groupBy === "category") return spendByCategory(opts.level ?? "top", opts.from, opts.to);
   const result = await db.execute(buildQuery(opts.groupBy, opts.from, opts.to));
-  return (result.rows as { key: string | null; currency: string; total_minor: number; document_count: number }[])
+  return (result.rows as { key: string | null; currency: string; total_minor: string; document_count: number }[])
     .filter((r) => r.key !== null)
     .map((r) => ({
       key: r.key as string,
       currency: r.currency,
-      totalMinor: Number(r.total_minor),
+      totalMinor: toSafeMinor(r.total_minor),
       documentCount: Number(r.document_count),
     }));
 }
@@ -138,7 +145,7 @@ export async function analyticsSummary(): Promise<AnalyticsSummary> {
   const totals = (
     await db.execute(sql`
       SELECT po.currency AS currency,
-             COALESCE(SUM(il.quantity * il.unit_price_minor), 0)::int AS total_minor,
+             ${AMOUNT} AS total_minor,
              COUNT(DISTINCT i.id)::int AS invoice_count
       FROM invoices i
       JOIN purchase_orders po ON po.id = i.purchase_order_id
@@ -147,7 +154,7 @@ export async function analyticsSummary(): Promise<AnalyticsSummary> {
       GROUP BY po.currency
       ORDER BY po.currency
     `)
-  ).rows as { currency: string; total_minor: number; invoice_count: number }[];
+  ).rows as { currency: string; total_minor: string; invoice_count: number }[];
 
   const bySupplier = await spendByGroup({ groupBy: "supplier" });
   const topSuppliers = totals.flatMap((t) => {
@@ -158,7 +165,7 @@ export async function analyticsSummary(): Promise<AnalyticsSummary> {
   return {
     totals: totals.map((t) => ({
       currency: t.currency,
-      totalMinor: Number(t.total_minor),
+      totalMinor: toSafeMinor(t.total_minor),
       invoiceCount: Number(t.invoice_count),
     })),
     topSuppliers,
