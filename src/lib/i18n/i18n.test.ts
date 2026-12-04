@@ -83,6 +83,21 @@ describe("registered locales", () => {
   });
 });
 
+describe("pirate locale", () => {
+  it("translates every English key", () => {
+    const pack = locales.pirate;
+    expect(pack, "pirate is registered").toBeDefined();
+    expect(pack.lang).toBe("en-x-pirate");
+    const missing = Object.keys(en).filter((key) => !(key in pack.messages));
+    expect(missing).toEqual([]);
+  });
+
+  it("uses no em dash and no curly apostrophe", () => {
+    const bad = Object.entries(locales.pirate?.messages ?? {}).filter(([, v]) => /[\u2014\u2019]/.test(v ?? ""));
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("enumLabel", () => {
   it("has a catalog entry for every database enum value", () => {
     const groups = [
