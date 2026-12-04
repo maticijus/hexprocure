@@ -29,7 +29,7 @@ export function NoticeBy({ timeline }: { timeline: Pick<ContractTimeline, "notic
   if (!timeline.noticeDeadline || timeline.daysToDeadline === null) return <span className="text-gray-400">-</span>;
   return (
     <div>
-      <div>{formatDate(timeline.noticeDeadline)}</div>
+      <div className="whitespace-nowrap">{formatDate(timeline.noticeDeadline)}</div>
       <div className="text-xs text-gray-500">{daysText(timeline.daysToDeadline)}</div>
     </div>
   );

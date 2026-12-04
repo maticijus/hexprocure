@@ -1,8 +1,7 @@
 import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, users } from "@/lib/db/schema";
+import { auditEvents, quotes, suppliers, users } from "@/lib/db/schema";
 import { isUuid } from "@/lib/ids";
-import { t } from "@/lib/i18n";
 import { DomainError } from "./p2p/shared";
 
 export const AUDIT_DEFAULT_LIMIT = 50;
@@ -77,25 +76,51 @@ function decodeCursor(cursor: string | undefined): [string, string] | null {
 const SECRET_KEY = /secret|token|password|hash|key/i;
 const MAX_DETAIL_KEYS = 8;
 
-/** Drops the token attribution and anything secret-looking; keeps the rest as plain values. */
-const USER_KEYS = ["ownerUserId", "userId"];
-const userRef = (key: string, value: unknown): value is string => USER_KEYS.includes(key) && typeof value === "string" && isUuid(value);
+const MAX_DETAIL_CHARS = 120;
+const idKey = (key: string, value: unknown): value is string => key.endsWith("Id") && typeof value === "string" && isUuid(value);
 
-export function publicDetail(payload: Record<string, unknown> | null, userNames: Map<string, string> = new Map()): Record<string, string> {
+/** Plain text for a payload value. Objects and lists read as "key: value" pairs, and ids inside them are left out. */
+function plain(value: unknown): string {
+  if (Array.isArray(value)) return value.map(plain).filter(Boolean).join(", ");
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value)
+      .filter(([k, v]) => !idKey(k, v))
+      .map(([k, v]) => `${k}: ${plain(v)}`)
+      .join(", ");
+  }
+  return String(value);
+}
+
+/** Cut at a separator so no word is split. */
+function shorten(text: string): string {
+  if (text.length <= MAX_DETAIL_CHARS) return text;
+  const head = text.slice(0, MAX_DETAIL_CHARS);
+  const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf(" "));
+  return `${(cut > MAX_DETAIL_CHARS / 3 ? head.slice(0, cut) : head).replace(/[,\s]+$/, "")}…`;
+}
+
+/** Drops anything secret-looking, shows an id key as the name it points to (or leaves it out), and writes the rest as short plain text. */
+export function publicDetail(payload: Record<string, unknown> | null, names: Map<string, string> = new Map()): Record<string, string> {
   if (!payload) return {};
   return Object.fromEntries(
     Object.entries(payload)
       .filter(([key]) => !SECRET_KEY.test(key))
-      .slice(0, MAX_DETAIL_KEYS)
-      .map(([key, value]) => {
-        if (userRef(key, value)) return [key, userNames.get(value) ?? t("audit_log.unknown_user")];
-        const text =
-          typeof value === "string" ? value
-          : Array.isArray(value) && value.every((v) => typeof v === "string" || typeof v === "number") ? value.join(", ")
-          : JSON.stringify(value);
-        return [key, text.length > 120 ? `${text.slice(0, 117)}...` : text];
-      }),
+      .flatMap(([key, value]): [string, string][] => {
+        if (idKey(key, value)) return names.has(value) ? [[key, names.get(value)!]] : [];
+        return [[key, shorten(plain(value))]];
+      })
+      .slice(0, MAX_DETAIL_KEYS),
   );
+}
+
+async function nameIds(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const [people, vendors, offers] = await Promise.all([
+    db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids)),
+    db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers).where(inArray(suppliers.id, ids)),
+    db.select({ id: quotes.id, name: suppliers.name }).from(quotes).innerJoin(suppliers, eq(suppliers.id, quotes.supplierId)).where(inArray(quotes.id, ids)),
+  ]);
+  return new Map([...people, ...vendors, ...offers].map((r) => [r.id, r.name]));
 }
 
 function filters(q: AuditLogQuery): SQL[] {
@@ -132,10 +157,7 @@ export async function listAuditLog(q: AuditLogQuery) {
     .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
     .limit(q.limit + 1);
   const page = rows.slice(0, q.limit);
-  const refs = [...new Set(page.flatMap((r) => Object.entries(r.payload ?? {}).flatMap(([k, v]) => (userRef(k, v) ? [v] : []))))];
-  const userNames = new Map(
-    refs.length ? (await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, refs))).map((u) => [u.id, u.name]) : [],
-  );
+  const userNames = await nameIds([...new Set(page.flatMap((r) => Object.entries(r.payload ?? {}).flatMap(([k, v]) => (idKey(k, v) ? [v] : []))))]);
   const last = page[page.length - 1];
   const items = page.map((r) => {
     const token = r.payload?.token as { kind?: string; label?: string | null } | undefined;

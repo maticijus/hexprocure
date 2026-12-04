@@ -135,6 +135,8 @@ describe("enumLabel", () => {
   it("labels the audit actions and shows an unknown action as it is", () => {
     expect(enumLabel("auditAction", "API_TOKEN_CREATED")).toBe("Agent token created");
     expect(enumLabel("auditAction", "SOMETHING_NEW")).toBe("SOMETHING_NEW");
+    expect(enumLabel("auditEntity", "purchase_order")).toBe("Purchase order");
+    expect(enumLabel("auditEntity", "something_new")).toBe("something_new");
   });
 
   it("shows an unknown value as it is", () => {

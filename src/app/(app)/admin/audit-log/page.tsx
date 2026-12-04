@@ -69,14 +69,14 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
           {t("audit_log.filter_action")}
           <select name="action" defaultValue={raw.get("action") ?? ""} className={INPUT}>
             <option value="">{t("audit_log.any")}</option>
-            {actions.map((a) => <option key={a.value} value={a.value}>{a.value}</option>)}
+            {actions.map((a) => <option key={a.value} value={a.value}>{enumLabel("auditAction", a.value)}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium text-gray-700">
           {t("audit_log.filter_entity")}
           <select name="entityType" defaultValue={raw.get("entityType") ?? ""} className={INPUT}>
             <option value="">{t("audit_log.any")}</option>
-            {entityTypes.map((e) => <option key={e.value} value={e.value}>{e.value}</option>)}
+            {entityTypes.map((e) => <option key={e.value} value={e.value}>{enumLabel("auditEntity", e.value)}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium text-gray-700">
@@ -121,9 +121,9 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
                   <td className="px-5 py-3 text-xs" title={row.action}>{enumLabel("auditAction", row.action)}</td>
                   <td className="px-5 py-3">
                     {path ? (
-                      <Link href={`${path}/${row.entityId}`} className="underline">{row.entityType}</Link>
+                      <Link href={`${path}/${row.entityId}`} className="underline">{enumLabel("auditEntity", row.entityType)}</Link>
                     ) : (
-                      row.entityType
+                      enumLabel("auditEntity", row.entityType)
                     )}
                   </td>
                   <td className="px-5 py-3 text-xs text-gray-600">
