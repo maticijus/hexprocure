@@ -5,6 +5,7 @@ import { app } from "./en/app";
 import { approvals } from "./en/approvals";
 import { attachments } from "./en/attachments";
 import { common } from "./en/common";
+import { contracts } from "./en/contracts";
 import { dashboard } from "./en/dashboard";
 import { enums } from "./en/enums";
 import { invoices } from "./en/invoices";
@@ -27,6 +28,7 @@ export const en = {
   ...approvals,
   ...attachments,
   ...common,
+  ...contracts,
   ...dashboard,
   ...enums,
   ...invoices,

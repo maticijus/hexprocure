@@ -15,6 +15,7 @@ const NAV: { href: string; label: PlainKey; icon: string }[] = [
   { href: "/recurring", label: "nav.recurring", icon: "↻" },
   { href: "/attachments", label: "nav.attachments", icon: "🖇" },
   { href: "/suppliers", label: "nav.suppliers", icon: "☰" },
+  { href: "/contracts", label: "nav.contracts", icon: "§" },
 ];
 
 const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
