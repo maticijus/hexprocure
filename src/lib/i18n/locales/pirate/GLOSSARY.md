@@ -101,3 +101,5 @@ The chrome (nav, headers, labels, buttons, cards) is fully pirate. Document noun
 | via API token | via parrot token | |
 | Restricted (contract value hidden) | Cap'n's eyes only | |
 | Open RFQs (category page) | Open calls fer quotes | |
+| Prices entered by agent | Prices entered by parrot | |
+| Automated assistant (mail line) | clever parrot | |

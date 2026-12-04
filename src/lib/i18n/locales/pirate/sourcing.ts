@@ -72,4 +72,7 @@ export const sourcing: Messages = {
   "sourcing.price_placeholder": "0.00",
   "sourcing.expired_confirm": "This bid went stale on {date}. Give it the plunder anyway?",
   "sourcing.confirm_award": "Aye, plunder t' {supplier}",
+  "sourcing.prices_by_agent": "Prices entered by parrot {label}",
+  "sourcing.mail_agent_line": "Prepared by a clever parrot on behalf of {owner}.",
+  "sourcing.send_limit": "This token has already sent {limit} calls fer quotes in the last 24 hours; a crewmate can send more from the app",
 };
