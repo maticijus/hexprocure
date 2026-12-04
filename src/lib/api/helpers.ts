@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { getAuthSecret } from "@/lib/auth-secret";
 import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
-import { verifyApiToken } from "@/lib/services/api-tokens";
+import { verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
+import { requiredScope, tokenAllows } from "@/domain/scopes";
 import { isSessionLive } from "@/lib/services/sessions";
 import { DomainError } from "@/lib/services/p2p";
 
@@ -42,17 +43,41 @@ export function readSessionCookie(request: Request): string | null {
   return null;
 }
 
-export async function getActor(request: Request) {
+const API_PREFIX = "/api/v1";
+
+function apiPath(request: Request): string {
+  const { pathname } = new URL(request.url);
+  return pathname.startsWith(`${API_PREFIX}/`) ? pathname.slice(API_PREFIX.length) : "";
+}
+
+/** The one place a token's scopes are enforced: every route resolves its caller
+ *  here, and a token request needs the scope for its resource and method. The
+ *  owner's role checks in the routes and services still apply on top, so the
+ *  effective permission is role AND scope. A request that presents a token never
+ *  falls back to a session cookie. */
+async function actorFromToken(request: Request, plaintext: string) {
+  const resolved = await verifyApiToken(plaintext);
+  if (!resolved) {
+    throw new DomainError("FORBIDDEN", "Invalid or revoked API token");
+  }
+  const path = apiPath(request);
+  if (!tokenAllows(resolved.token.scopes, request.method, path)) {
+    const needed = requiredScope(request.method, path);
+    throw new DomainError("FORBIDDEN", needed ? `Token lacks scope ${needed}` : "Token cannot call this endpoint");
+  }
+  const [user] = await db.select().from(users).where(eq(users.id, resolved.id));
+  if (!user) throw new DomainError("NOT_FOUND", "Unknown user");
+  return { user, token: resolved.token };
+}
+
+export type Actor = typeof users.$inferSelect & { token: TokenContext | null };
+
+export async function getActor(request: Request): Promise<Actor> {
   // machine path first: Authorization: Bearer hxp_...
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer hxp_")) {
-    const actor = await verifyApiToken(authHeader.slice("Bearer ".length));
-    if (!actor) {
-      throw new DomainError("FORBIDDEN", "Invalid or revoked API token");
-    }
-    const [user] = await db.select().from(users).where(eq(users.id, actor.id));
-    if (!user) throw new DomainError("NOT_FOUND", "Unknown user");
-    return user;
+    const { user, token } = await actorFromToken(request, authHeader.slice("Bearer ".length));
+    return { ...user, token };
   }
 
   const token = readSessionCookie(request);
@@ -67,7 +92,7 @@ export async function getActor(request: Request) {
   if (!user) {
     throw new DomainError("NOT_FOUND", "Unknown user");
   }
-  return user;
+  return { ...user, token: null };
 }
 
 export async function readJson<T>(request: Request): Promise<T> {
