@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { listAttachments, uploadAttachment, type AttachmentEntityType } from "@/lib/services/attachments";
 import { errorToResponse, getActor } from "@/lib/api/helpers";
 
-const ENTITY_TYPES = new Set(["requisition", "purchase_order", "invoice"]);
+const ENTITY_TYPES = new Set(["requisition", "purchase_order", "invoice", "contract"]);
 
 export async function GET(request: Request) {
   try {
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     }
     if (!ENTITY_TYPES.has(entityType)) {
       return NextResponse.json(
-        { error: { code: "VALIDATION", message: "entityType must be requisition, purchase_order, or invoice" } },
+        { error: { code: "VALIDATION", message: "entityType must be requisition, purchase_order, invoice, or contract" } },
         { status: 400 },
       );
     }

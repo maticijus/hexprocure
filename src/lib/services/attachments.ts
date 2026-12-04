@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { attachments, invoices, purchaseOrders, requisitions, users } from "@/lib/db/schema";
+import { attachments, contracts, invoices, purchaseOrders, requisitions, users } from "@/lib/db/schema";
 import { DomainError } from "./p2p";
 import { LocalFileStore, type FileStore } from "@/lib/storage/file-store";
 
@@ -14,7 +14,7 @@ const ALLOWED_MIME = new Set([
   "application/zip",
 ]);
 
-export type AttachmentEntityType = "requisition" | "purchase_order" | "invoice";
+export type AttachmentEntityType = "requisition" | "purchase_order" | "invoice" | "contract";
 
 let defaultStore: FileStore | null = null;
 
@@ -48,6 +48,11 @@ async function assertEntityExists(
     }
     case "invoice": {
       const [row] = await tx.select().from(invoices).where(eq(invoices.id, entityId));
+      if (!row) break;
+      return;
+    }
+    case "contract": {
+      const [row] = await tx.select().from(contracts).where(eq(contracts.id, entityId));
       if (!row) break;
       return;
     }

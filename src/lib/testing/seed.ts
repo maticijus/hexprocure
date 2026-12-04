@@ -20,6 +20,7 @@ export const TRUNCATE_TABLES = [
   "audit_events",
   "attachments",
   "idempotency_keys",
+  "contracts",
   "api_tokens",
   "sessions",
   "invoice_lines",

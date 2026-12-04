@@ -346,6 +346,7 @@ export const attachmentEntityType = pgEnum("attachment_entity_type", [
   "requisition",
   "purchase_order",
   "invoice",
+  "contract",
 ]);
 
 export const attachments = pgTable("attachments", {
@@ -407,3 +408,4 @@ export const llmUsage = pgTable("llm_usage", {
 });
 
 export * from "./schema/sourcing";
+export * from "./schema/contracts";

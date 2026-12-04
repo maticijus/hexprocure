@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { attachmentEntityType, integrationConnectionStatus, invoiceStatus, orderCadence, poLineKind, poStatus, quoteStatus, requisitionStatus, rfqStatus, userRole } from "@/lib/db/schema";
+import { attachmentEntityType, contractStatus, contractType, integrationConnectionStatus, invoiceStatus, orderCadence, poLineKind, poStatus, quoteStatus, requisitionStatus, rfqStatus, userRole } from "@/lib/db/schema";
 import { currentLang, definePack, enumLabel, hasEnumLabel, locales, t } from "./index";
 import { en } from "./en";
 import { tRich } from "./rich";
@@ -93,6 +93,8 @@ describe("enumLabel", () => {
       ["entity", attachmentEntityType.enumValues],
       ["qboStatus", integrationConnectionStatus.enumValues],
       ["decision", ["APPROVE", "REJECT"]],
+      ["contractStatus", [...contractStatus.enumValues, "EXPIRING", "EXPIRED"]],
+      ["contractType", contractType.enumValues],
     ] as const;
     for (const [group, values] of groups) {
       for (const value of values) expect(hasEnumLabel(group, value), `${group}.${value}`).toBe(true);
