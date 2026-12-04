@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { errorToResponse, getActor, readJson } from "@/lib/api/helpers";
+import { withIdempotency } from "@/lib/api/idempotency";
 import { parseListQuery } from "@/lib/services/reads";
 import { createRfq, listRfqs, parseRfqInput, type RfqInput, type RfqListQuery } from "@/lib/services/sourcing";
 
 export async function POST(request: Request) {
   try {
     const actor = await getActor(request);
-    const input = parseRfqInput(await readJson(request)) as RfqInput;
-    return NextResponse.json(await createRfq(input, actor.id), { status: 201 });
+    return await withIdempotency(request, actor, async () => {
+      const input = parseRfqInput(await readJson(request)) as RfqInput;
+      return NextResponse.json(await createRfq(input, actor.id), { status: 201 });
+    });
   } catch (error) {
     return errorToResponse(error);
   }
