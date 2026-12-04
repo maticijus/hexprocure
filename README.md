@@ -89,15 +89,41 @@ You can also set `INTEGRATION_DISPATCH_INTERVAL_MS` (e.g. `60000`) to run dispat
 
 #### MCP server
 
-`services/mcp` is a standalone, read-only [MCP](https://modelcontextprotocol.io) server (stdio) that lets an agent such as Claude Desktop, Claude Code or Cursor read procurement state through the REST API. It never touches the database. Tools: `list_requisitions`, `get_requisition`, `list_purchase_orders`, `get_purchase_order`, `list_invoices`, `get_invoice` (with match exceptions) and `spend_summary`; resources `hexprocure://po/{id}` and `hexprocure://invoice/{id}`. Amounts come back as minor units plus a formatted string in the row currency. The server acts with the role of the token's user, so `spend_summary` needs a FINANCE or ADMIN token.
+`services/mcp` is a standalone [MCP](https://modelcontextprotocol.io) server (stdio) that lets an agent such as Claude Desktop, Claude Code or Cursor read procurement state and place orders through the REST API. It never touches the database and holds no permission or limit logic: every write goes to the API with a scoped agent token, so scopes, budgets, approval rules, auto-approve limits and the audit trail are enforced by the app. See [docs/agents.md](docs/agents.md) for the full picture.
+
+| Tool | Does | Scope the token needs |
+|---|---|---|
+| `whoami` | The token's kind, label, scopes, owner role, expiry, auto-approve limits and what is left of the 24 h allowance | any valid token |
+| `draft_requisition` | Creates a DRAFT from free-form lines. Supplier and cost center resolve by exact id or exact name only; anything missing or ambiguous creates nothing and returns `missing_fields` with candidates. A missing price may come back as a labelled suggestion (last PO price for the same supplier and description). Never submits | `requisitions:read`, `requisitions:write`; suggestions also `purchase-orders:read` |
+| `submit_requisition` | Submits a DRAFT and says which happened: auto-approved and a purchase order exists, waiting for human approval (and who is next), or rejected with the reason | `requisitions:write`, `purchase-orders:write` for auto-approval |
+| `get_request_status` | What is blocking a requisition: status, pending approver and since when, budget, purchase order, receipts, invoices, and a `next_action` | `requisitions:read` |
+| `record_receipt` | Goods receipt or service acceptance against a purchase order | `receipts:write` (never on an auto-approve token, by design) |
+| `list_requisitions`, `get_requisition`, `list_purchase_orders`, `get_purchase_order`, `list_invoices`, `get_invoice`, `spend_summary` | Reads; resources `hexprocure://po/{id}` and `hexprocure://invoice/{id}` | the matching `:read` scope; `spend_summary` needs `analytics:read` and a FINANCE or ADMIN owner |
+
+Amounts come back as minor units plus a formatted string in the row currency. Every write takes an optional `request_id` that becomes the `Idempotency-Key`; the server never retries a write.
+
+**The server will never**: approve or reject a requisition, cancel a purchase order, approve or match an invoice, create or change budgets, approval rules, tokens or users, change a limit, or retry a failed write under a new idempotency key. It offers no tool for any of those, and the API refuses them to scoped tokens anyway.
 
 | Variable | Meaning |
 |---|---|
 | `HEXPROCURE_URL` | Base URL of the app (required) |
-| `HEXPROCURE_TOKEN` | API token `hxp_...` from `POST /api/v1/auth/tokens` (required) |
+| `HEXPROCURE_TOKEN` | API token `hxp_...` (required). Mint an agent token, see below |
 | `HEXPROCURE_TIMEOUT_MS` | Per-request timeout, default `10000` |
 
-Build with `cd services/mcp && npm install --ignore-scripts && npm run build`, then register it, for example in the Claude Desktop config:
+**Mint a token for an ordering agent** (ADMIN session, `POST /api/v1/auth/tokens`):
+
+```json
+{
+  "name": "Claude ordering agent",
+  "kind": "agent",
+  "agentLabel": "Claude ordering agent",
+  "ownerUserId": "<a MANAGER, FINANCE or ADMIN user id>",
+  "scopes": ["requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write"],
+  "autoApprove": { "limitMinor": 50000, "dailyLimitMinor": 150000, "currency": "EUR" }
+}
+```
+
+Leave `autoApprove` out and every submit goes to a human. The token is shown once. Build with `cd services/mcp && npm install --ignore-scripts && npm run build`, then register it, for example in the Claude Desktop config (Claude Code: `claude mcp add hexprocure --env HEXPROCURE_URL=... --env HEXPROCURE_TOKEN=... -- node /path/to/hexprocure/services/mcp/dist/index.js`):
 
 ```json
 {
@@ -114,7 +140,7 @@ Build with `cd services/mcp && npm install --ignore-scripts && npm run build`, t
 }
 ```
 
-Read-only today: writes and approvals are not exposed.
+`services/mcp/scripts/smoke.ts` drives the built server end to end against a running app and prints a transcript.
 
 ## AI functionality
 
@@ -152,7 +178,7 @@ With `ANTHROPIC_API_KEY` set, the OCR text of each uploaded invoice and the line
 
 ## Auth
 
-Email and password login at `/login`. Registration is API-only (`POST /api/v1/auth/register`): the login page has no registration form. Passwords are hashed with scrypt (unique per-user salt). Sessions are HMAC-SHA256–signed tokens stored in `HttpOnly` / `SameSite=Lax` cookies with 7-day expiry; signature and expiry checks use timing-safe comparison. Each login also stores a `sessions` row (SHA-256 of the token, never the token) and a request is accepted only while that row exists, is not revoked and has not expired. `POST /api/v1/auth/logout` revokes the current session; an ADMIN can revoke all sessions of a user with `POST /api/v1/users/:id/sessions/revoke` (audited as `SESSIONS_REVOKED`). Rows expired more than 30 days are purged on login. Role-based authorization (REQUESTER / MANAGER / FINANCE / ADMIN) is enforced per endpoint and in the UI. API tokens carry scopes; an ADMIN can mint agent tokens (Admin, Agent tokens) limited to listed scopes, bounded by the owner's role, with an optional per-order and daily auto-approve limit in one currency. Orders above a limit follow the normal approval rules; every token write is audited with token id and agent label; token requests may send `Idempotency-Key`. Details in `docs/api-contract.md`.
+Email and password login at `/login`. Registration is API-only (`POST /api/v1/auth/register`): the login page has no registration form. Passwords are hashed with scrypt (unique per-user salt). Sessions are HMAC-SHA256–signed tokens stored in `HttpOnly` / `SameSite=Lax` cookies with 7-day expiry; signature and expiry checks use timing-safe comparison. Each login also stores a `sessions` row (SHA-256 of the token, never the token) and a request is accepted only while that row exists, is not revoked and has not expired. `POST /api/v1/auth/logout` revokes the current session; an ADMIN can revoke all sessions of a user with `POST /api/v1/users/:id/sessions/revoke` (audited as `SESSIONS_REVOKED`). Rows expired more than 30 days are purged on login. Role-based authorization (REQUESTER / MANAGER / FINANCE / ADMIN) is enforced per endpoint and in the UI. API tokens carry scopes; an ADMIN can mint agent tokens (Admin, Agent tokens) limited to listed scopes, bounded by the owner's role, with an optional per-order and daily auto-approve limit in one currency. Orders above a limit follow the normal approval rules; every token write is audited with token id and agent label; token requests may send `Idempotency-Key`. Details in `docs/api-contract.md`; the agent model is explained in [docs/agents.md](docs/agents.md).
 
 - **Upgrading from stateless sessions:** tokens issued before migration `0009_sessions` have no session row and are rejected, so every user is logged out once on deploy.
 - **Self-registration** always creates a `REQUESTER`; a client-supplied role is ignored. Set `ALLOW_SELF_REGISTRATION=true` to enable it in production (it is open by default in development, `false` disables it anywhere). Other roles are assigned in the database.
