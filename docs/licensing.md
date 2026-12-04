@@ -45,7 +45,7 @@ or suggesting we endorse it, is not covered by the licence.
 Beyond the licence, we ask (we do not require) that a product built on
 HexProcure says so in its README or about page, for example:
 
-> Built on [HexProcure](https://github.com/maticijus/hexprocure) by Matic Jezeršek.
+> Built on [HexProcure](https://github.com/maticijus/hexprocure).
 
 ## `ee/`: commercial
 
@@ -68,3 +68,9 @@ with no additional terms (section 5). We ask for no CLA. Every commit carries
 a Developer Certificate of Origin sign-off (`git commit -s`), which records
 that you have the right to submit it; see [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 Contributions to `ee/` follow `ee/LICENSE`.
+
+## Package metadata
+
+The root `package.json` declares `(Apache-2.0 AND LicenseRef-HexProcure-Commercial)`
+because the package contains `ee/`. `services/mcp/package.json` declares
+`Apache-2.0`.

@@ -366,9 +366,10 @@ Version 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 **A request, not a licence condition:** if you build on HexProcure, we would
 appreciate a credit in your README or about page, for example:
 
-> Built on [HexProcure](https://github.com/maticijus/hexprocure) by Matic Jezeršek.
+> Built on [HexProcure](https://github.com/maticijus/hexprocure).
 
-The [`ee/`](ee/) directory is not open source. It carries the HexProcure
-Commercial Licence, see [ee/LICENSE](ee/LICENSE). Versions published before
+The [`ee/`](ee/) directory is not open source and is excluded from the Apache
+licence. It carries the HexProcure Commercial Licence, see
+[ee/LICENSE](ee/LICENSE). Versions published before
 the switch from MIT stay available under MIT. Details:
 [docs/licensing.md](docs/licensing.md).
