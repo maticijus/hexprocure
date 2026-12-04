@@ -27,7 +27,8 @@ async function call(name: string, args: Record<string, unknown>) {
   const text = ((res.content as { text: string }[])[0]?.text ?? "").split(token).join("<token>");
   console.log(`\n> ${name} ${JSON.stringify(args)}${res.isError ? "   [isError]" : ""}`);
   console.log(text.length > 1400 ? `${text.slice(0, 1400)}\n... (trimmed)` : text);
-  return JSON.parse(text) as Record<string, any>;
+  const value = JSON.parse(text) as Record<string, any>;
+  return "data_notice" in value ? value.data : value; // reads come wrapped as { data_notice, data }
 }
 
 await client.connect(transport);

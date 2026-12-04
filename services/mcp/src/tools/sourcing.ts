@@ -128,7 +128,7 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
         else resolved.push({ id, unitPriceMinor: p.unit_price_minor });
         if (id) seen.add(id);
       });
-      if (missing.length > 0 || !supplier.item) return ok({ ...notCreated(missing, [], "record_quote"), recorded: false });
+      if (missing.length > 0 || !supplier.item) return ok(notCreated(missing, [], "record_quote", { recorded: false }));
       const res = await client.post(
         `/rfqs/${a.rfq_id}/quotes`,
         {
@@ -160,7 +160,7 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
     { rfq_id: uuid, quote_id: uuid, cost_center: text(200).optional(), request_id: requestId },
     async (a) => {
       const cc = a.cost_center === undefined ? undefined : resolveField("cost_center", "cost center", a.cost_center, (await loadOptions(client)).costCenters);
-      if (cc?.missing) return ok({ ...notCreated([cc.missing], [], "award_rfq"), awarded: false });
+      if (cc?.missing) return ok(notCreated([cc.missing], [], "award_rfq", { awarded: false }));
       try {
         const res = await client.post(`/rfqs/${a.rfq_id}/award`, { quoteId: a.quote_id, costCenterId: cc?.item?.id }, { idempotencyKey: idempotencyKey(a.request_id) });
         const body = res.body as { requisitionId?: string; totalMinor?: number };

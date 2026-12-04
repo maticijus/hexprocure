@@ -64,4 +64,8 @@ export async function connectTo(routes: Record<string, Reply>, { strict = false 
 }
 
 export const text = (r: unknown) => (r as { content: { text: string }[] }).content[0].text;
-export const parsed = (r: unknown) => JSON.parse(text(r)) as Record<string, any>;
+/** Parses a tool result, looking inside the `{ data_notice, data }` wrapper when there is one. */
+export const parsed = (r: unknown) => {
+  const value = JSON.parse(text(r)) as Record<string, any>;
+  return "data_notice" in value ? (value.data as Record<string, any>) : value;
+};

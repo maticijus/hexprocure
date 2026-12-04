@@ -50,8 +50,15 @@ function register<S extends z.ZodRawShape>(
   );
 }
 
+/** Text written by other people travels inside `data`, next to the notice, so it is never mistaken for the tool's own words. */
+export const withNotice = (value: unknown) => ({ data_notice: DATA_NOTICE, data: value });
+
+/** Every read result is wrapped: names, notes and labels in it were written by other people. */
 export const registerRead = <S extends z.ZodRawShape>(server: McpServer, name: string, description: string, inputSchema: S, handler: Handler<S>) =>
-  register(server, name, description, inputSchema, { readOnlyHint: true, openWorldHint: false }, false, handler);
+  register(server, name, description, inputSchema, { readOnlyHint: true, openWorldHint: false }, false, async (args) => {
+    const res = await handler(args);
+    return { content: [{ type: "text" as const, text: JSON.stringify(withNotice(JSON.parse(res.content[0].text)), null, 2) }] };
+  });
 
 /** Writes are idempotent only through the request_id the caller keeps across retries. */
 export const registerWrite = <S extends z.ZodRawShape>(server: McpServer, name: string, description: string, inputSchema: S, handler: Handler<S>) =>

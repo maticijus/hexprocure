@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createApiClient } from "./api.js";
 import { createServer } from "./server.js";
+import { parsed } from "./fake-api.test-support.js";
 
 const TOKEN = "hxp_secret_token_value";
 const BASE = "https://hex.example.com";
@@ -83,7 +84,7 @@ describe("responses", () => {
         offset: 0,
       }),
     );
-    const out = JSON.parse(text(await client.callTool({ name: "list_invoices", arguments: {} })));
+    const out = parsed(await client.callTool({ name: "list_invoices", arguments: {} }));
     expect(out.invoices[0]).toMatchObject({ totalMinor: 123456, totalFormatted: expect.stringContaining("1,234.56") });
     expect(out.invoices[0].totalFormatted).toContain("CZK");
     expect(out.invoices[1].totalFormatted).toBe("€19.99");
@@ -94,7 +95,7 @@ describe("responses", () => {
     const { client } = await connect(() =>
       jsonResponse({ id: ID, currency: "EUR", totalMinor: 3000, exceptions: [], lines: [{ unitPriceMinor: 1000 }] }),
     );
-    const out = JSON.parse(text(await client.callTool({ name: "get_invoice", arguments: { id: ID } })));
+    const out = parsed(await client.callTool({ name: "get_invoice", arguments: { id: ID } }));
     expect(out.lines[0].unitPriceFormatted).toBe("€10.00");
   });
 });

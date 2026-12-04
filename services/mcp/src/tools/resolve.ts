@@ -1,5 +1,6 @@
 import type { ApiClient } from "../api.js";
 import { cleanText } from "../api.js";
+import { withNotice } from "./shared.js";
 import { firstOptions, type Named, resolveNamed } from "../lookup.js";
 
 export interface MissingField {
@@ -28,7 +29,8 @@ export function resolveField(field: string, label: string, input: string | undef
   return { missing: { field, reason: `No exact match for "${cleanText(input ?? "", 80)}"${why}. Use one of the candidates (by id) and confirm it with the human.`, candidates: found.candidates } };
 }
 
-export function notCreated(missing: MissingField[], notes: string[], what: string) {
+export function notCreated(missing: MissingField[], notes: string[], what: string, extra: Record<string, unknown> = {}) {
   const flagged = missing.some((m) => m.candidates) ? [...notes, ARCHIVED_NOTE] : notes;
-  return { created: false, missing_fields: missing, notes: flagged, message: `Nothing was created. Ask the human for the missing values, then call ${what} again with the same arguments.` };
+  const data = { created: false, ...extra, missing_fields: missing, notes: flagged, message: `Nothing was created. Ask the human for the missing values, then call ${what} again with the same arguments.` };
+  return withNotice(data);
 }
