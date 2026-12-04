@@ -9,7 +9,7 @@ export async function POST(
   try {
     const actor = await getActor(request);
     const { id } = await params;
-    return NextResponse.json(await submitRequisition(id, actor.id));
+    return NextResponse.json(await submitRequisition(id, actor.id, actor.token));
   } catch (error) {
     return errorToResponse(error);
   }

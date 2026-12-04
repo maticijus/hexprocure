@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiTokens, users } from "@/lib/db/schema";
-import { DomainError } from "./p2p";
+import { DomainError } from "./p2p/shared";
 import { isKnownScope, LEGACY_FULL_SCOPE } from "@/domain/scopes";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { MAX_PG_INT } from "@/lib/api/validate";

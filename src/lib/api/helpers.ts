@@ -5,6 +5,7 @@ import { users } from "@/lib/db/schema";
 import { getAuthSecret } from "@/lib/auth-secret";
 import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
+import { beginActorContext } from "@/lib/services/actor-context";
 import { requiredScope, tokenAllows } from "@/domain/scopes";
 import { isSessionLive } from "@/lib/services/sessions";
 import { DomainError } from "@/lib/services/p2p";
@@ -72,7 +73,17 @@ async function actorFromToken(request: Request, plaintext: string) {
 
 export type Actor = typeof users.$inferSelect & { token: TokenContext | null };
 
-export async function getActor(request: Request): Promise<Actor> {
+export function getActor(request: Request): Promise<Actor> {
+  const holder = beginActorContext();
+  return resolveActor(request).then((actor) => {
+    if (actor.token) {
+      holder.token = { id: actor.token.id, kind: actor.token.kind, label: actor.token.agentLabel };
+    }
+    return actor;
+  });
+}
+
+async function resolveActor(request: Request): Promise<Actor> {
   // machine path first: Authorization: Bearer hxp_...
   const authHeader = request.headers.get("authorization");
   if (authHeader?.startsWith("Bearer hxp_")) {

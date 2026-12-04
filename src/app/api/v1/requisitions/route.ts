@@ -1,28 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { auditEvents, requisitionLines, requisitions } from "@/lib/db/schema";
+import { requisitionLines, requisitions } from "@/lib/db/schema";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { errorToResponse, getActor, readJson } from "@/lib/api/helpers";
 import { listRequisitions, parseListQuery } from "@/lib/services/reads";
+import { audit } from "@/lib/services/p2p/shared";
 import { isUuid } from "@/lib/ids";
 import { assertPickable } from "@/lib/services/master-data/pickable";
-
-async function audit(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
-  entityType: string,
-  entityId: string,
-  action: string,
-  actorUserId?: string | null,
-  payload?: Record<string, unknown>,
-) {
-  await tx.insert(auditEvents).values({
-    entityType,
-    entityId,
-    action,
-    actorUserId: actorUserId ?? null,
-    payload,
-  });
-}
 
 interface CreateRequisitionBody {
   supplierId?: string;

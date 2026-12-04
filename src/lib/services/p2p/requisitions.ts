@@ -1,7 +1,8 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   approvalRules,
+  apiTokens,
   approvals,
   integrationEvents,
   requisitionLines,
@@ -11,6 +12,9 @@ import {
 } from "@/lib/db/schema";
 import { Money } from "@/domain/money";
 import { resolveApprovalChain } from "@/domain/approval";
+import { decideAgentAutoApproval } from "@/domain/agent-approval";
+import { toTokenContext, type TokenContext } from "@/lib/services/api-tokens";
+import { budgetAllows, createPurchaseOrderInTx } from "./purchase-orders";
 import { audit, DomainError, type Tx } from "./shared";
 
 type Requisition = typeof requisitions.$inferSelect;
@@ -98,11 +102,93 @@ async function assertCanSubmit(tx: Tx, requesterId: string, actorUserId: string)
   }
 }
 
-export async function submitRequisition(requisitionId: string, actorUserId: string) {
+/** Serializes every submit of one agent token: the 24h spend read and the decision
+ *  that follows happen under this row lock, so two submits cannot both pass the
+ *  daily cap. Limits and scopes are re-read under the lock, not trusted from the
+ *  request. */
+async function lockAgentToken(tx: Tx, tokenId: string): Promise<TokenContext> {
+  const [row] = await tx.select().from(apiTokens).where(eq(apiTokens.id, tokenId)).for("update");
+  if (!row || row.revokedAt) throw new DomainError("FORBIDDEN", "Invalid or revoked API token");
+  return toTokenContext(row);
+}
+
+async function autoApprovedSpendLast24h(tx: Tx, tokenId: string): Promise<number> {
+  const [row] = await tx
+    .select({ spent: sql<string>`coalesce(sum(${requisitions.autoApprovedTotalMinor}), 0)::text` })
+    .from(requisitions)
+    .where(sql`${requisitions.autoApprovedTokenId} = ${tokenId} AND ${requisitions.autoApprovedAt} > now() - interval '24 hours'`);
+  return Number(row.spent);
+}
+
+async function autoApproveAndOrder(
+  tx: Tx,
+  req: Requisition,
+  chain: ApprovalStep[],
+  total: number,
+  actorUserId: string,
+  token: TokenContext,
+  spentTodayMinor: number,
+) {
+  const limits = token.limits!;
+  await tx.insert(approvals).values(
+    chain.map((step, i) => ({
+      requisitionId: req.id,
+      ruleId: step.ruleId,
+      approverRole: step.approverRole,
+      sequence: i,
+      decision: "APPROVE",
+      comment: `Auto-approved within limits of agent token ${token.agentLabel}`,
+      decidedAt: new Date(),
+    })),
+  );
+  await tx
+    .update(requisitions)
+    .set({ status: "APPROVED", autoApprovedTokenId: token.id, autoApprovedTotalMinor: total, autoApprovedAt: new Date() })
+    .where(eq(requisitions.id, req.id));
+  await audit(tx, "requisition", req.id, "SUBMITTED", actorUserId, { total });
+  await audit(tx, "requisition", req.id, "REQUISITION_AUTO_APPROVED", actorUserId, {
+    totalMinor: total,
+    currency: req.currency,
+    limitMinor: limits.limitMinor,
+    dailyLimitMinor: limits.dailyLimitMinor,
+    spentTodayMinor,
+    token: { id: token.id, kind: token.kind, label: token.agentLabel },
+  });
+  const po = await createPurchaseOrderInTx(tx, req.id, actorUserId);
+  return { status: "ORDERED" as const, totalMinor: total, steps: chain.length, autoApproved: true as const, purchaseOrderId: po.purchaseOrderId };
+}
+
+/** Returns null whenever the requisition must follow the normal approval rules. */
+async function tryAutoApprove(
+  tx: Tx,
+  req: Requisition,
+  chain: ApprovalStep[],
+  total: number,
+  actorUserId: string,
+  token: TokenContext,
+) {
+  if (!token.limits || !token.scopes.includes("purchase-orders:write")) return null;
+  const spentTodayMinor = await autoApprovedSpendLast24h(tx, token.id);
+  const decision = decideAgentAutoApproval({
+    totalMinor: total,
+    currency: req.currency,
+    limitMinor: token.limits.limitMinor,
+    dailyLimitMinor: token.limits.dailyLimitMinor,
+    limitCurrency: token.limits.currency,
+    spentTodayMinor,
+  });
+  if (!decision.autoApprove || !(await budgetAllows(tx, req, total))) return null;
+  return autoApproveAndOrder(tx, req, chain, total, actorUserId, token, spentTodayMinor);
+}
+
+export async function submitRequisition(requisitionId: string, actorUserId: string, requestToken: TokenContext | null = null) {
   return db.transaction(async (tx) => {
+    const token = requestToken?.kind === "agent" ? await lockAgentToken(tx, requestToken.id) : null;
     const { req, total } = await loadSubmittable(tx, requisitionId);
     await assertCanSubmit(tx, req.requesterId, actorUserId);
     const chain = await buildApprovalChain(tx, req, total);
+    const auto = token && (await tryAutoApprove(tx, req, chain, total, actorUserId, token));
+    if (auto) return auto;
     await persistSubmission(tx, requisitionId, chain, total, actorUserId);
     await emitApprovalRequests(tx, req, chain, total);
     return { status: "SUBMITTED" as const, totalMinor: total, steps: chain.length };

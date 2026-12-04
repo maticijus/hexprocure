@@ -1,5 +1,6 @@
 import type { db } from "@/lib/db";
 import { auditEvents } from "@/lib/db/schema";
+import { currentTokenAttribution } from "@/lib/services/actor-context";
 
 export class DomainError extends Error {
   constructor(
@@ -20,6 +21,12 @@ export class DomainError extends Error {
 
 export type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+function withToken(payload: Record<string, unknown> | undefined) {
+  const token = currentTokenAttribution();
+  if (!token || (payload && "token" in payload)) return payload;
+  return { ...payload, token };
+}
+
 export async function audit(
   tx: DbOrTx,
   entityType: string,
@@ -33,7 +40,7 @@ export async function audit(
     entityId,
     action,
     actorUserId: actorUserId ?? null,
-    payload,
+    payload: withToken(payload),
   });
 }
 
