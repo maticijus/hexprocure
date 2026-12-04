@@ -25,7 +25,7 @@ describe("Idempotency-Key on sourcing writes", () => {
     const org = await seedOrg();
     const { plaintext } = await createApiToken({
       name: "agent", userId: org.manager.id, kind: "agent", agentLabel: "Bot",
-      scopes: ["sourcing:write", "sourcing:read"],
+      scopes: ["sourcing:write", "sourcing:send", "sourcing:read"],
       autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
     });
     const body = { title: "Chairs", costCenterId: org.cc.id, lines: [{ description: "Chair", quantity: 2 }], supplierIds: [org.supplier.id] };
@@ -64,7 +64,7 @@ describe("Idempotency-Key on sourcing writes", () => {
     const org = await seedOrg();
     const { plaintext } = await createApiToken({
       name: "agent", userId: org.manager.id, kind: "agent", agentLabel: "Bot",
-      scopes: ["sourcing:write", "sourcing:read"],
+      scopes: ["sourcing:write", "sourcing:send", "sourcing:read"],
       autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
     });
     const made = await (await post(create as Handler, plaintext, "", { title: "T", costCenterId: org.cc.id, lines: [{ description: "Chair", quantity: 1 }], supplierIds: [org.supplier.id] }, null)).json();
@@ -84,7 +84,7 @@ describe("Idempotency-Key on sourcing writes", () => {
     const org = await seedOrg();
     const { plaintext } = await createApiToken({
       name: "agent", userId: org.manager.id, kind: "agent", agentLabel: "Bot",
-      scopes: ["sourcing:write", "sourcing:read"],
+      scopes: ["sourcing:write", "sourcing:send", "sourcing:read"],
       autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
     });
     const made = await (await post(create as Handler, plaintext, "", { title: "T", costCenterId: org.cc.id, lines: [{ description: "Chair", quantity: 1 }], supplierIds: [org.supplier.id] }, null)).json();

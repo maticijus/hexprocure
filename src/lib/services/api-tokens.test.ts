@@ -79,6 +79,14 @@ describe("listing + revocation", () => {
     }
   });
 
+  it("lists only the caller's own tokens unless agents are asked for", async () => {
+    const s = await seedOrg();
+    await createApiToken({ name: "mine", userId: s.requester.id, scopes: ["analytics:read"] });
+    await createApiToken({ name: "bot", userId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] });
+    expect((await listApiTokens(s.requester.id)).map((t) => t.name)).toEqual(["mine"]);
+    expect((await listApiTokens(s.requester.id, { includeAgents: true })).map((t) => t.name).sort()).toEqual(["bot", "mine"]);
+  });
+
   it("revokes by id", async () => {
     const s = await seedOrg();
     const created = await createApiToken({ name: "n", userId: s.requester.id, scopes: ["analytics:read"] });

@@ -15,7 +15,7 @@ import { resolveApprovalChain } from "@/domain/approval";
 import { decideAgentAutoApproval } from "@/domain/agent-approval";
 import { toTokenContext, type TokenContext } from "@/lib/services/api-tokens";
 import { actorMayOrder, budgetAllows, createPurchaseOrderInTx } from "./purchase-orders";
-import { audit, DomainError, type Tx } from "./shared";
+import { audit, DomainError, type DbOrTx, type Tx } from "./shared";
 
 type Requisition = typeof requisitions.$inferSelect;
 type ApprovalRule = typeof approvalRules.$inferSelect;
@@ -113,7 +113,7 @@ async function lockAgentToken(tx: Tx, tokenId: string): Promise<TokenContext> {
   return toTokenContext(row);
 }
 
-async function autoApprovedSpendLast24h(tx: Tx, tokenId: string): Promise<number> {
+export async function autoApprovedSpendLast24h(tx: DbOrTx, tokenId: string): Promise<number> {
   const [row] = await tx
     .select({ spent: sql<string>`coalesce(sum(${requisitions.autoApprovedTotalMinor}), 0)::text` })
     .from(requisitions)

@@ -57,7 +57,14 @@ export const collection = {
   POST: guarded(async (request: Request) => {
     const actor = await requireRole(request, WRITE_ROLES);
     return withIdempotency(request, actor, async () => {
-      const input = parseContractInput(await readJson(request)) as ContractInput;
+      const raw = await readJson<Record<string, unknown>>(request);
+      if (actor.token) {
+        if (raw.ownerUserId !== undefined && raw.ownerUserId !== actor.id) {
+          throw new DomainError("VALIDATION", "A token's contracts are owned by the token's owner; ownerUserId cannot be another user");
+        }
+        raw.ownerUserId = actor.id;
+      }
+      const input = parseContractInput(raw) as ContractInput;
       return NextResponse.json(await createContract(input, actor.id), { status: 201 });
     });
   }),
@@ -80,7 +87,9 @@ export const item = {
   PATCH: guarded(async (request: Request, ctx: Params) => {
     const actor = await requireRole(request, WRITE_ROLES);
     const id = await contractId(ctx);
-    const patch = parseContractInput(await readJson(request), true);
+    const raw = await readJson<Record<string, unknown>>(request);
+    if (actor.token && raw.ownerUserId !== undefined) throw new DomainError("FORBIDDEN", "A token cannot change a contract's owner; a person must do it");
+    const patch = parseContractInput(raw, true);
     return NextResponse.json(await updateContract(id, patch, actor.id));
   }),
   DELETE: guarded(async (request: Request, ctx: Params) => {

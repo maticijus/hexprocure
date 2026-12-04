@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { categories, costCenters, requisitions, suppliers, users } from "../schema";
+import { apiTokens, categories, costCenters, requisitions, suppliers, users } from "../schema";
 
 export const rfqStatus = pgEnum("rfq_status", ["DRAFT", "SENT", "CLOSED", "AWARDED", "CANCELLED"]);
 export const quoteStatus = pgEnum("quote_status", ["RECEIVED", "WITHDRAWN"]);
@@ -95,6 +95,8 @@ export const quotes = pgTable(
     enteredBy: uuid("entered_by")
       .notNull()
       .references(() => users.id),
+    /** Set in the same statement as the write when a token entered the quote; null means a person did (or unknown). */
+    enteredByTokenId: uuid("entered_by_token_id").references(() => apiTokens.id, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("quotes_rfq_supplier_uq").on(t.rfqId, t.supplierId),

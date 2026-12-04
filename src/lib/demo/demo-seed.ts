@@ -300,7 +300,10 @@ export async function runDemoSeed(opts: { password: string }): Promise<DemoSeedR
   await seedContracts(who, ids, cat, ctx);
   const token = await createApiToken({
     name: "Procurement agent", userId: who.ada, createdBy: who.ada, kind: "agent", agentLabel: "Procurement agent",
-    scopes: ["requisitions:read", "requisitions:write"],
+    scopes: [
+      "requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write",
+      "sourcing:read", "sourcing:write", "sourcing:send", "contracts:read", "categories:read",
+    ],
     autoApprove: { limitMinor: eur(500), dailyLimitMinor: eur(1_000), currency: "EUR" },
   });
   return { agentToken: token.plaintext };

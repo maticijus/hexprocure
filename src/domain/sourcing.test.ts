@@ -179,26 +179,34 @@ describe("totalWithinLimit", () => {
 describe("replaceBlocker", () => {
   const today = "2026-12-04";
   const agent = { today, byToken: true };
+  const own = { status: "RECEIVED" as const, enteredByAgent: true };
 
   it("lets a person replace any quote", () => {
-    expect(replaceBlocker({ validUntil: "2026-01-01" }, { validUntil: null }, { today, byToken: false })).toBeNull();
-    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2027-01-01" }, { today, byToken: false })).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-01-01", ...own }, { validUntil: null }, { today, byToken: false })).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10", ...own }, { validUntil: "2027-01-01" }, { today, byToken: false })).toBeNull();
   });
 
   it("lets an agent create a quote and re-record one without widening it", () => {
     expect(replaceBlocker(undefined, { validUntil: null }, agent)).toBeNull();
-    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-10" }, agent)).toBeNull();
-    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-05" }, agent)).toBeNull();
-    expect(replaceBlocker({ validUntil: null }, { validUntil: "2026-12-05" }, agent)).toBeNull();
-    expect(replaceBlocker({ validUntil: null }, { validUntil: null }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10", ...own }, { validUntil: "2026-12-10", ...own }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: "2026-12-10", ...own }, { validUntil: "2026-12-05" }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: null, ...own }, { validUntil: "2026-12-05" }, agent)).toBeNull();
+    expect(replaceBlocker({ validUntil: null, ...own }, { validUntil: null }, agent)).toBeNull();
   });
 
   it("stops an agent replacing an expired quote", () => {
-    expect(replaceBlocker({ validUntil: "2026-12-03" }, { validUntil: "2026-12-03" }, agent)).toMatch(/expired/i);
+    expect(replaceBlocker({ validUntil: "2026-12-03", ...own }, { validUntil: "2026-12-03" }, agent)).toMatch(/expired/i);
   });
 
   it("stops an agent moving validity later or clearing it", () => {
-    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: "2026-12-11" }, agent)).toMatch(/person/i);
-    expect(replaceBlocker({ validUntil: "2026-12-10" }, { validUntil: null }, agent)).toMatch(/person/i);
+    expect(replaceBlocker({ validUntil: "2026-12-10", ...own }, { validUntil: "2026-12-11" }, agent)).toMatch(/person/i);
+    expect(replaceBlocker({ validUntil: "2026-12-10", ...own }, { validUntil: null }, agent)).toMatch(/person/i);
+  });
+
+  it("stops an agent replacing a withdrawn quote or one a person entered", () => {
+    const base = { validUntil: null, status: "RECEIVED" as const, enteredByAgent: false };
+    expect(replaceBlocker({ ...base, enteredByAgent: true, status: "WITHDRAWN" }, { validUntil: null }, agent)).toMatch(/withdrawn/i);
+    expect(replaceBlocker(base, { validUntil: null }, agent)).toMatch(/person/i);
+    expect(replaceBlocker(base, { validUntil: null }, { today, byToken: false })).toBeNull();
   });
 });

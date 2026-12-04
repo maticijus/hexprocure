@@ -10,6 +10,7 @@ export const SCOPES = [
   "analytics:read",
   "sourcing:read",
   "sourcing:write",
+  "sourcing:send",
   "contracts:read",
   "contracts:write",
   "master-data:write",
@@ -37,9 +38,12 @@ export const ENTITY_READ_SCOPE = {
   contract: "contracts:read",
 } as const satisfies Record<string, Scope>;
 
-type RouteEntry = readonly [method: string, path: string, scope: Scope | null];
+/** Marks a route any valid token may call whatever its scopes: it returns only the caller's own metadata. */
+const OWN_TOKEN = "own-token";
 
-const R = (method: string, path: string, scope: Scope | null): RouteEntry => [method, path, scope];
+type RouteEntry = readonly [method: string, path: string, scope: Scope | typeof OWN_TOKEN | null];
+
+const R = (method: string, path: string, scope: Scope | typeof OWN_TOKEN | null): RouteEntry => [method, path, scope];
 
 /** HOW TO ADD A MODULE'S ROUTES. For each exported method of each new route.ts add one
  *  line R("METHOD", "/path/:id/action", scope) below, path relative to /api/v1 with
@@ -73,6 +77,7 @@ export const ROUTE_SCOPES: readonly RouteEntry[] = [
   R("POST", "/auth/register", null),
   R("GET", "/audit-log", null),
   R("GET", "/auth/tokens", null),
+  R("GET", "/auth/tokens/me", OWN_TOKEN),
   R("POST", "/auth/tokens", null),
   R("DELETE", "/auth/tokens/:id", null),
   R("GET", "/budgets", null),
@@ -131,6 +136,7 @@ export const ROUTE_SCOPES: readonly RouteEntry[] = [
   R("GET", "/requisitions", "requisitions:read"),
   R("POST", "/requisitions", "requisitions:write"),
   R("GET", "/requisitions/:id", "requisitions:read"),
+  R("GET", "/requisitions/:id/status", "requisitions:read"),
   R("POST", "/requisitions/:id/order", "purchase-orders:write"),
   R("POST", "/requisitions/:id/submit", "requisitions:write"),
   R("GET", "/rfqs", "sourcing:read"),
@@ -142,7 +148,7 @@ export const ROUTE_SCOPES: readonly RouteEntry[] = [
   R("POST", "/rfqs/:id/close", "sourcing:write"),
   R("POST", "/rfqs/:id/quotes", "sourcing:write"),
   R("POST", "/rfqs/:id/quotes/:id/withdraw", "sourcing:write"),
-  R("POST", "/rfqs/:id/send", "sourcing:write"),
+  R("POST", "/rfqs/:id/send", "sourcing:send"),
   R("GET", "/suppliers", "suppliers:read"),
   R("POST", "/suppliers", "master-data:write"),
   R("GET", "/suppliers/:id", "suppliers:read"),
@@ -188,11 +194,13 @@ export function hasRouteEntry(method: string, path: string): boolean {
 /** Scope a token needs for a request; `path` is relative to /api/v1. Null means
  *  no scope covers it and scoped tokens are refused. */
 export function requiredScope(method: string, path: string): Scope | null {
-  return findEntry(method, path)?.[2] ?? null;
+  const scope = findEntry(method, path)?.[2] ?? null;
+  return scope === OWN_TOKEN ? null : scope;
 }
 
 export function tokenAllows(scopes: readonly string[], method: string, path: string): boolean {
   if (scopes.includes(LEGACY_FULL_SCOPE)) return true;
+  if (findEntry(method, path)?.[2] === OWN_TOKEN) return true;
   const needed = requiredScope(method, path);
   return needed !== null && scopes.includes(needed);
 }

@@ -90,6 +90,9 @@ export function compareQuotes(
   return columns;
 }
 
+/** RFQs one token may send (real e-mail to suppliers) in any rolling 24 hours. */
+export const RFQ_SENDS_PER_DAY = 10;
+
 /** Largest value of a Postgres integer column; totals are stored in one. */
 export const MAX_TOTAL_MINOR = 2_147_483_647;
 
@@ -97,14 +100,17 @@ export function totalWithinLimit(lines: readonly { quantity: number; unitPriceMi
   return lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0) <= MAX_TOTAL_MINOR;
 }
 
-/** An agent may re-record a quote but never to make it look newer: not when the stored
- *  quote has expired, and not by moving its validity later or clearing it. A person may. */
+/** An agent may re-record only a quote that same token entered (`enteredByAgent`), never to make it look newer: not
+ *  when the stored quote has expired or was withdrawn, and not by moving its validity later
+ *  or clearing it. A person may replace anything. */
 export function replaceBlocker(
-  existing: { validUntil: string | null } | undefined,
+  existing: { validUntil: string | null; status: QuoteStatus; enteredByAgent: boolean } | undefined,
   next: { validUntil: string | null },
   opts: { today: string; byToken: boolean },
 ): string | null {
   if (!existing || !opts.byToken) return null;
+  if (existing.status === "WITHDRAWN") return "This quote was withdrawn; a person must re-enter it";
+  if (!existing.enteredByAgent) return "A person entered this quote; a person must change it";
   if (isExpired(existing.validUntil, opts.today)) {
     return `The stored quote expired on ${existing.validUntil}; a person must re-enter it`;
   }

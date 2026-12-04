@@ -32,4 +32,14 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, HEXPROCURE_URL: "https://erp.example", HEXPROCURE_TIMEOUT_MS: "3000000000" })).toThrow(/1 to 60000/);
     expect(loadConfig({ ...base, HEXPROCURE_URL: "https://erp.example/app/" }).baseUrl).toBe("https://erp.example/app");
   });
+
+  it("requires https except for localhost and 127.0.0.1, unless explicitly overridden", () => {
+    const base = { HEXPROCURE_TOKEN: "hxp_x" };
+    expect(() => loadConfig({ ...base, HEXPROCURE_URL: "http://erp.example.com" })).toThrow(/https.*HEXPROCURE_ALLOW_INSECURE/s);
+    expect(() => loadConfig({ ...base, HEXPROCURE_URL: "http://10.0.0.5:3000" })).toThrow(/https/);
+    expect(loadConfig({ ...base, HEXPROCURE_URL: "http://localhost:3000" }).baseUrl).toBe("http://localhost:3000");
+    expect(loadConfig({ ...base, HEXPROCURE_URL: "http://127.0.0.1:3000" }).baseUrl).toBe("http://127.0.0.1:3000");
+    expect(loadConfig({ ...base, HEXPROCURE_URL: "http://erp.example.com", HEXPROCURE_ALLOW_INSECURE: "1" }).baseUrl).toBe("http://erp.example.com");
+    expect(() => loadConfig({ ...base, HEXPROCURE_URL: "http://erp.example.com", HEXPROCURE_ALLOW_INSECURE: "yes" })).toThrow(/https/);
+  });
 });

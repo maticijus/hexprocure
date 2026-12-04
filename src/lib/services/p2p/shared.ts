@@ -13,7 +13,8 @@ export class DomainError extends Error {
       | "LLM_UNAVAILABLE"
       | "LICENSE_REQUIRED"
       | "VALIDATION"
-      | "UNAUTHENTICATED",
+      | "UNAUTHENTICATED"
+      | "RATE_LIMITED",
     message: string,
     readonly details?: unknown,
   ) {

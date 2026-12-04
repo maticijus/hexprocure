@@ -5,12 +5,14 @@ import { isUuid } from "@/lib/ids";
 import { DomainError } from "./p2p/shared";
 
 export const DEFAULT_LIMIT = 50;
+export const MAX_REFERENCE = 100;
 export const MAX_LIMIT = 100;
 
 export interface ListQuery {
   status?: string;
   costCenterId?: string;
   supplierId?: string;
+  reference?: string;
   limit: number;
   offset: number;
 }
@@ -41,6 +43,13 @@ function readUuid(params: URLSearchParams, name: string): string | undefined {
   return raw;
 }
 
+function readReference(params: URLSearchParams): string | undefined {
+  const raw = params.get("reference");
+  if (raw === null) return undefined;
+  if (!raw.trim() || raw.length > MAX_REFERENCE) bad(`reference must be 1 to ${MAX_REFERENCE} characters`);
+  return raw;
+}
+
 export function parseListQuery(
   url: string,
   kind: "requisition" | "purchase_order" | "invoice" | "rfq",
@@ -56,6 +65,7 @@ export function parseListQuery(
     status: readEnum(params, "status", statuses),
     costCenterId: kind === "requisition" ? readUuid(params, "costCenterId") : undefined,
     supplierId: kind === "purchase_order" ? readUuid(params, "supplierId") : undefined,
+    reference: kind === "requisition" ? readReference(params) : undefined,
     limit: readInt(params, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT),
     offset: readInt(params, "offset", 0, 0, 1_000_000),
   };
@@ -74,14 +84,14 @@ const num = (v: unknown) => Number(v);
 export async function listRequisitions(q: ListQuery) {
   const rows = (
     await db.execute(sql`
-      SELECT r.id, r.status, r.currency, r.created_at, r.supplier_id, r.cost_center_id, r.requester_id,
+      SELECT r.id, r.status, r.currency, r.created_at, r.supplier_id, r.cost_center_id, r.requester_id, r.client_reference,
              s.name AS supplier, cc.name AS cost_center,
              COALESCE(SUM(rl.quantity * rl.unit_price_minor), 0) AS total_minor
       FROM requisitions r
       LEFT JOIN suppliers s ON s.id = r.supplier_id
       LEFT JOIN cost_centers cc ON cc.id = r.cost_center_id
       LEFT JOIN requisition_lines rl ON rl.requisition_id = r.id
-      WHERE TRUE${eq("r.status::text", q.status)}${eq("r.cost_center_id::text", q.costCenterId)}
+      WHERE TRUE${eq("r.status::text", q.status)}${eq("r.cost_center_id::text", q.costCenterId)}${eq("r.client_reference", q.reference)}
       GROUP BY r.id, s.name, cc.name
       ORDER BY r.created_at DESC, r.id
       LIMIT ${q.limit} OFFSET ${q.offset}
@@ -97,6 +107,7 @@ export async function listRequisitions(q: ListQuery) {
     costCenterId: r.cost_center_id,
     costCenter: r.cost_center,
     requesterId: r.requester_id,
+    clientReference: r.client_reference,
     totalMinor: num(r.total_minor),
   }));
 }

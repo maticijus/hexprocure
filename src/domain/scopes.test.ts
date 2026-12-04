@@ -8,7 +8,7 @@ describe("scope list", () => {
     expect(SCOPES).toEqual([
       "requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write",
       "receipts:write", "invoices:read", "invoices:write", "suppliers:read", "analytics:read",
-      "sourcing:read", "sourcing:write", "contracts:read", "contracts:write", "master-data:write",
+      "sourcing:read", "sourcing:write", "sourcing:send", "contracts:read", "contracts:write", "master-data:write",
       "categories:read", "categories:write", "jobs:run",
     ]);
   });
@@ -26,6 +26,8 @@ describe("requiredScope", () => {
     ["HEAD", "/requisitions", "requisitions:read"],
     ["POST", "/requisitions", "requisitions:write"],
     ["POST", "/requisitions/abc/submit", "requisitions:write"],
+    ["POST", "/rfqs/abc/send", "sourcing:send"],
+    ["POST", "/rfqs/abc/close", "sourcing:write"],
     ["POST", "/requisitions/abc/order", "purchase-orders:write"],
     ["GET", "/purchase-orders/abc/pdf", "purchase-orders:read"],
     ["POST", "/purchase-orders/abc/send", "purchase-orders:write"],
@@ -138,6 +140,17 @@ describe("tokenAllows", () => {
     expect(tokenAllows(["requisitions:read"], "GET", "/requisitions")).toBe(true);
     expect(tokenAllows(["requisitions:read"], "POST", "/requisitions")).toBe(false);
     expect(tokenAllows([], "GET", "/requisitions")).toBe(false);
+  });
+  it("any valid token may read its own metadata, and nothing else under /auth", () => {
+    expect(tokenAllows(["invoices:read"], "GET", "/auth/tokens/me")).toBe(true);
+    expect(tokenAllows(["invoices:read"], "GET", "/auth/tokens")).toBe(false);
+    expect(tokenAllows(["invoices:read"], "DELETE", "/auth/tokens/me")).toBe(false);
+    expect(tokenAllows(["invoices:read"], "GET", "/auth/tokens/me/extra")).toBe(false);
+    expect(requiredScope("GET", "/auth/tokens/me")).toBeNull();
+  });
+  it("requisition status needs requisitions:read", () => {
+    expect(requiredScope("GET", "/requisitions/abc/status")).toBe("requisitions:read");
+    expect(tokenAllows(["requisitions:write"], "GET", "/requisitions/abc/status")).toBe(false);
   });
   it("write does not imply read", () => {
     expect(tokenAllows(["invoices:write"], "GET", "/invoices")).toBe(false);

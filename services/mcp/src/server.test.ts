@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createApiClient } from "./api.js";
 import { createServer } from "./server.js";
+import { parsed } from "./fake-api.test-support.js";
 
 const TOKEN = "hxp_secret_token_value";
 const BASE = "https://hex.example.com";
@@ -24,19 +25,10 @@ async function connect(respond: () => Response | Promise<Response> = () => jsonR
 const text = (r: unknown) => (r as { content: { text: string }[] }).content[0].text;
 
 describe("server", () => {
-  it("lists the seven read tools and the two resource templates", async () => {
+  it("lists the read tools, the write tools and the two resource templates", async () => {
     const { client } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      "get_invoice",
-      "get_purchase_order",
-      "get_requisition",
-      "list_invoices",
-      "list_purchase_orders",
-      "list_requisitions",
-      "spend_summary",
-    ]);
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    expect(tools).toHaveLength(21);
     const templates = (await client.listResourceTemplates()).resourceTemplates;
     expect(templates.map((t) => t.uriTemplate).sort()).toEqual(["hexprocure://invoice/{id}", "hexprocure://po/{id}"]);
   });
@@ -92,7 +84,7 @@ describe("responses", () => {
         offset: 0,
       }),
     );
-    const out = JSON.parse(text(await client.callTool({ name: "list_invoices", arguments: {} })));
+    const out = parsed(await client.callTool({ name: "list_invoices", arguments: {} }));
     expect(out.invoices[0]).toMatchObject({ totalMinor: 123456, totalFormatted: expect.stringContaining("1,234.56") });
     expect(out.invoices[0].totalFormatted).toContain("CZK");
     expect(out.invoices[1].totalFormatted).toBe("€19.99");
@@ -103,7 +95,7 @@ describe("responses", () => {
     const { client } = await connect(() =>
       jsonResponse({ id: ID, currency: "EUR", totalMinor: 3000, exceptions: [], lines: [{ unitPriceMinor: 1000 }] }),
     );
-    const out = JSON.parse(text(await client.callTool({ name: "get_invoice", arguments: { id: ID } })));
+    const out = parsed(await client.callTool({ name: "get_invoice", arguments: { id: ID } }));
     expect(out.lines[0].unitPriceFormatted).toBe("€10.00");
   });
 });

@@ -7,7 +7,7 @@ import { createServer } from "./server.js";
 async function main() {
   const config = loadConfig(process.env);
   await createServer(createApiClient(config)).connect(new StdioServerTransport());
-  console.error("hexprocure-mcp ready (read-only, stdio)");
+  console.error("hexprocure-mcp ready (stdio)");
 }
 
 main().catch((error: unknown) => {

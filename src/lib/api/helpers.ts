@@ -20,6 +20,7 @@ const STATUS_BY_CODE: Record<DomainError["code"], number> = {
   LLM_UNAVAILABLE: 503,
   LICENSE_REQUIRED: 402,
   UNAUTHENTICATED: 401,
+  RATE_LIMITED: 429,
 };
 
 export function errorToResponse(error: unknown) {

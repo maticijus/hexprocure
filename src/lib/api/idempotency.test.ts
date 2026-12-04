@@ -8,6 +8,9 @@ import { createApiToken } from "@/lib/services/api-tokens";
 import { GET as listReqsGet, POST as createReq } from "@/app/api/v1/requisitions/route";
 import { POST as sendPo } from "@/app/api/v1/purchase-orders/[id]/send/route";
 import { POST as submit } from "@/app/api/v1/requisitions/[id]/submit/route";
+import { POST as createRfq } from "@/app/api/v1/rfqs/route";
+import { POST as sendRfq } from "@/app/api/v1/rfqs/[id]/send/route";
+import { supportsIdempotency } from "./idempotency";
 
 beforeEach(async () => {
   await truncateAll();
@@ -96,22 +99,25 @@ describe("Idempotency-Key", () => {
     expect(await db.select().from(requisitions)).toHaveLength(1);
   });
 
-  it("re-claims a key whose first attempt has been in flight for over 10 minutes", async () => {
+  it("never re-claims an unfinished key, however old: a slow handler must not run twice", async () => {
     const { plaintext, body } = await setup();
-    const [tok] = await db.select().from(apiTokens);
-    const hash = "stale";
-    await db.insert(idempotencyKeys).values({ tokenId: tok.id, key: "old", requestHash: hash, createdAt: new Date(Date.now() - 11 * 60_000) });
+    expect((await post(plaintext, body, "old")).status).toBe(201);
+    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 11 * 60_000) });
     const res = await post(plaintext, body, "old");
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDEMPOTENCY_UNCERTAIN");
+    expect(await db.select().from(requisitions)).toHaveLength(1);
   });
 
   it("answers 409 for a fresh in-flight key", async () => {
     const { plaintext, body } = await setup();
     const first = await post(plaintext, body, "fresh");
     const [row] = await db.select().from(idempotencyKeys);
-    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 60_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
+    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 5_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
     expect(first.status).toBe(201);
-    expect((await post(plaintext, body, "fresh")).status).toBe(409);
+    const res = await post(plaintext, body, "fresh");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDEMPOTENCY_IN_PROGRESS");
   });
 
   it("expires completed keys after 24 hours and purges old rows when claiming", async () => {
@@ -127,7 +133,7 @@ describe("Idempotency-Key", () => {
     ]);
     await post(plaintext, body, "trigger");
     const keys = (await db.select().from(idempotencyKeys)).map((r) => r.key).sort();
-    expect(keys).toEqual(["day", "trigger"]);
+    expect(keys).toEqual(["day", "stuck", "trigger"]);
   });
 
   it("releases the key when the handler fails, so a corrected retry can run", async () => {
@@ -166,4 +172,26 @@ describe("Idempotency-Key", () => {
 
 afterAll(async () => {
   await pool.end();
+});
+
+describe("sending an RFQ", () => {
+  it("is a supported idempotent route", () => {
+    expect(supportsIdempotency("POST", "/rfqs/abc/send")).toBe(true);
+    expect(supportsIdempotency("POST", "/rfqs/abc/close")).toBe(false);
+  });
+
+  it("replays a retry with the same key instead of acting twice", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "b", userId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["sourcing:write", "sourcing:send", "sourcing:read"] });
+    const created = await createRfq(
+      bearerRequest(plaintext, "POST", { title: "Monitors", lines: [{ description: "27 inch", quantity: 3 }], supplierIds: [s.supplier.id] }, "http://x/api/v1/rfqs"),
+    );
+    const { id } = await created.json();
+    const send = () => sendRfq(bearerRequest(plaintext, "POST", undefined, `http://x/api/v1/rfqs/${id}/send`, { "idempotency-key": "send-1" }), idParams(id));
+    const first = await send();
+    expect(first.status).toBe(200);
+    const again = await send();
+    expect(again.status).toBe(200);
+    expect(again.headers.get("idempotent-replay")).toBe("true");
+  });
 });

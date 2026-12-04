@@ -6,6 +6,7 @@ import { withIdempotency } from "@/lib/api/idempotency";
 import { errorToResponse, getActor, readJson } from "@/lib/api/helpers";
 import { listRequisitions, parseListQuery } from "@/lib/services/reads";
 import { audit } from "@/lib/services/p2p/shared";
+import { MAX_REFERENCE } from "@/lib/services/reads";
 import { isUuid } from "@/lib/ids";
 import { assertTotalWithinLimit } from "@/lib/services/p2p/shared";
 import { assertPickable } from "@/lib/services/master-data/pickable";
@@ -15,6 +16,7 @@ interface CreateRequisitionBody {
   supplierId?: string;
   costCenterId?: string;
   currency?: unknown;
+  clientReference?: unknown;
   lines?: { description?: string; quantity?: number; unitPriceMinor?: number; kind?: string; categoryId?: unknown }[];
 }
 
@@ -30,6 +32,10 @@ export async function POST(request: Request) {
       const currency = body.currency ?? "EUR";
       if (!(SUPPORTED_CURRENCIES as readonly unknown[]).includes(currency))
         errors.push(`currency must be one of ${SUPPORTED_CURRENCIES.join(", ")}`);
+      const reference = body.clientReference;
+      if (reference !== undefined && (typeof reference !== "string" || !reference.trim() || reference.length > MAX_REFERENCE)) {
+        errors.push(`clientReference must be 1 to ${MAX_REFERENCE} characters`);
+      }
       const lines = body.lines ?? [];
       if (lines.length === 0) errors.push("at least one line is required");
       for (const [i, line] of lines.entries()) {
@@ -60,6 +66,7 @@ export async function POST(request: Request) {
             supplierId: body.supplierId!,
             costCenterId: body.costCenterId!,
             currency: currency as string,
+            clientReference: reference === undefined ? null : (reference as string).trim(),
           })
           .returning();
         await tx.insert(requisitionLines).values(

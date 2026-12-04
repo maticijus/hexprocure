@@ -109,6 +109,8 @@ export const requisitions = pgTable("requisitions", {
   autoApprovedTokenId: uuid("auto_approved_token_id").references(() => apiTokens.id),
   autoApprovedTotalMinor: integer("auto_approved_total_minor"),
   autoApprovedAt: timestamp("auto_approved_at", { withTimezone: true }),
+  /** Caller-supplied reference (an agent's request_id), so a draft can be found after a lost response. */
+  clientReference: text("client_reference"),
 });
 
 export const requisitionLines = pgTable("requisition_lines", {

@@ -14,7 +14,7 @@ export async function GET(request: Request) {
         { status: 403 },
       );
     }
-    return NextResponse.json({ tokens: await listApiTokens(actor.id) });
+    return NextResponse.json({ tokens: await listApiTokens(actor.id, { includeAgents: true }) });
   } catch (error) {
     return errorToResponse(error);
   }
