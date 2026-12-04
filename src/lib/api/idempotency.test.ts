@@ -96,13 +96,14 @@ describe("Idempotency-Key", () => {
     expect(await db.select().from(requisitions)).toHaveLength(1);
   });
 
-  it("re-claims a key whose first attempt has been in flight for over 10 minutes", async () => {
+  it("never re-claims an unfinished key, however old: a slow handler must not run twice", async () => {
     const { plaintext, body } = await setup();
     const [tok] = await db.select().from(apiTokens);
     const hash = "stale";
     await db.insert(idempotencyKeys).values({ tokenId: tok.id, key: "old", requestHash: hash, createdAt: new Date(Date.now() - 11 * 60_000) });
     const res = await post(plaintext, body, "old");
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(409);
+    expect(await db.select().from(requisitions)).toHaveLength(0);
   });
 
   it("answers 409 for a fresh in-flight key", async () => {
@@ -127,7 +128,7 @@ describe("Idempotency-Key", () => {
     ]);
     await post(plaintext, body, "trigger");
     const keys = (await db.select().from(idempotencyKeys)).map((r) => r.key).sort();
-    expect(keys).toEqual(["day", "trigger"]);
+    expect(keys).toEqual(["day", "stuck", "trigger"]);
   });
 
   it("releases the key when the handler fails, so a corrected retry can run", async () => {
