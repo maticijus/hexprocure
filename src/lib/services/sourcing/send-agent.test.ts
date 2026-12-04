@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { pool } from "@/lib/db";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { createApiToken } from "@/lib/services/api-tokens";
-import { beginActorContext } from "@/lib/services/actor-context";
+import { runWithToken } from "@/lib/services/actor-context";
 import { RFQ_SENDS_PER_DAY } from "@/domain/sourcing";
 import { createRfq, sendRfq } from "./index";
 
@@ -21,18 +21,16 @@ async function agent() {
       { title: "T", description: null, currency: "EUR", dueDate: null, costCenterId: null, lines: [{ description: "x", quantity: 1, unit: null }], supplierIds: [org.supplier.id] },
       org.manager.id,
     );
-  const asToken = () => {
-    beginActorContext().token = { id: token.id, kind: "agent", label: "Bot" };
-  };
+  const asToken = <T>(fn: () => Promise<T>) => runWithToken({ id: token.id, kind: "agent", label: "Bot" }, fn);
   return { org, token, draft, asToken };
 }
 
 describe("an RFQ sent by a token", () => {
   it("carries one fixed line naming the automated assistant and the owner", async () => {
     const a = await agent();
-    a.asToken();
     const sent: string[] = [];
-    await sendRfq((await a.draft()).id, a.org.manager.id, async (m) => void sent.push(m.text));
+    const rfq = await a.draft();
+    await a.asToken(() => sendRfq(rfq.id, a.org.manager.id, async (m) => void sent.push(m.text)));
     expect(sent[0]).toContain(`Prepared by an automated assistant on behalf of ${a.org.manager.name}.`);
   });
 
@@ -43,7 +41,7 @@ describe("an RFQ sent by a token", () => {
       org.manager.id,
     );
     const sent: string[] = [];
-    await sendRfq(rfq.id, org.manager.id, async (m) => void sent.push(m.text));
+    await runWithToken(null, () => sendRfq(rfq.id, org.manager.id, async (m) => void sent.push(m.text)));
     expect(sent[0]).not.toMatch(/automated assistant/i);
   });
 
@@ -51,14 +49,12 @@ describe("an RFQ sent by a token", () => {
     const a = await agent();
     expect(RFQ_SENDS_PER_DAY).toBe(10);
     for (let i = 0; i < RFQ_SENDS_PER_DAY; i++) {
-      a.asToken();
-      await sendRfq((await a.draft()).id, a.org.manager.id, null);
+      const rfq = await a.draft();
+      await a.asToken(() => sendRfq(rfq.id, a.org.manager.id, null));
     }
     const extra = await a.draft();
-    a.asToken();
-    await expect(sendRfq(extra.id, a.org.manager.id, null)).rejects.toMatchObject({ code: "RATE_LIMITED", message: expect.stringMatching(/10/) });
+    await expect(a.asToken(() => sendRfq(extra.id, a.org.manager.id, null))).rejects.toMatchObject({ code: "RATE_LIMITED", message: expect.stringMatching(/10/) });
     // a person is not limited, and the refused RFQ is still a draft
-    beginActorContext();
-    await expect(sendRfq(extra.id, a.org.manager.id, null)).resolves.toMatchObject({ status: "SENT" });
+    await expect(runWithToken(null, () => sendRfq(extra.id, a.org.manager.id, null))).resolves.toMatchObject({ status: "SENT" });
   });
 });

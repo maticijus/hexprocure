@@ -25,3 +25,10 @@ export function beginActorContext(): Holder {
 export function currentTokenAttribution(): TokenAttribution | null {
   return storage.getStore()?.token ?? null;
 }
+
+/** Runs `fn` with the given token (or none) as the caller, and restores the previous caller afterwards.
+ *  Unlike beginActorContext this never leaks past `fn`: on Node 22 a store set with enterWith stays
+ *  visible to every later step of the same async chain, including later tests in one file. */
+export function runWithToken<T>(token: TokenAttribution | null, fn: () => T): T {
+  return storage.run({ token }, fn);
+}
