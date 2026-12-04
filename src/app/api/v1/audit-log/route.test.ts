@@ -40,7 +40,7 @@ describe("GET /api/v1/audit-log access", () => {
 
   it("is closed to every API token, even an admin's", async () => {
     const org = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "plain", userId: org.manager.id, kind: "user" });
+    const { plaintext } = await createApiToken({ name: "plain", userId: org.manager.id, kind: "user", scopes: ["requisitions:read"] });
     expect((await GET(bearerRequest(plaintext, "GET", undefined, "http://x/api/v1/audit-log"))).status).toBe(403);
   });
 });

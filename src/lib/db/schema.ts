@@ -380,7 +380,7 @@ export const auditEvents = pgTable("audit_events", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (t) => [index("audit_events_created_idx").on(t.createdAt.desc(), t.id.desc())]);
 
 export const integrationEventStatus = pgEnum("integration_event_status", [
   "PENDING",
