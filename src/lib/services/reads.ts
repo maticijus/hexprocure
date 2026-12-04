@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { invoiceStatus, poStatus, requisitionStatus } from "@/lib/db/schema";
+import { invoiceStatus, poStatus, requisitionStatus, rfqStatus } from "@/lib/db/schema";
 import { isUuid } from "@/lib/ids";
 import { DomainError } from "./p2p/shared";
 
@@ -43,13 +43,14 @@ function readUuid(params: URLSearchParams, name: string): string | undefined {
 
 export function parseListQuery(
   url: string,
-  kind: "requisition" | "purchase_order" | "invoice",
+  kind: "requisition" | "purchase_order" | "invoice" | "rfq",
 ): ListQuery {
   const params = new URL(url).searchParams;
   const statuses = {
     requisition: requisitionStatus.enumValues,
     purchase_order: poStatus.enumValues,
     invoice: invoiceStatus.enumValues,
+    rfq: rfqStatus.enumValues,
   }[kind];
   return {
     status: readEnum(params, "status", statuses),

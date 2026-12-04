@@ -165,3 +165,12 @@ export function parseQuoteInput(body: unknown): QuoteInput & { supplierId: strin
   reader.done();
   return input;
 }
+
+export function parseAwardInput(body: unknown): { quoteId: string; costCenterId?: string } {
+  const reader = new BodyReader(body);
+  const raw = body as Raw;
+  const quoteId = reader.uuid("quoteId") as string;
+  const costCenterId = raw.costCenterId === undefined || raw.costCenterId === null ? undefined : reader.uuid("costCenterId");
+  reader.done();
+  return { quoteId, costCenterId };
+}
