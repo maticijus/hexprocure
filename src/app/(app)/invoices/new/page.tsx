@@ -3,6 +3,7 @@ import { InvoiceForm, type PoOption } from "@/components/InvoiceForm";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import type { PoLineOption } from "@/lib/invoice-draft";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function NewInvoicePage() {
   }));
   return (
     <div className="max-w-3xl">
-      <h1 className="text-xl font-bold mb-6">New invoice</h1>
+      <h1 className="text-xl font-bold mb-6">{t("invoices.new_invoice")}</h1>
       <InvoiceForm pos={pos} />
     </div>
   );

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -30,17 +31,17 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link href="/suppliers" className="text-sm text-gray-500 hover:underline">Suppliers</Link>
+      <Link href="/suppliers" className="text-sm text-gray-500 hover:underline">{t("common.suppliers")}</Link>
       <h1 className="text-xl font-bold my-4">{supplier.name}</h1>
       <Card>
         <div className="grid grid-cols-2 gap-4 p-5">
-          <Fact label="Email">{supplier.email ?? "-"}</Fact>
-          <Fact label="Status">Active</Fact>
+          <Fact label={t("common.email")}>{supplier.email ?? "-"}</Fact>
+          <Fact label={t("common.status")}>{t("suppliers.active")}</Fact>
         </div>
       </Card>
-      <Card title="Open purchase orders">
+      <Card title={t("suppliers.open_purchase_orders")}>
         <table className="w-full text-sm">
-          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">PO</th><th className="px-5 py-3">Total</th></tr></thead>
+          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">PO</th><th className="px-5 py-3">{t("common.total")}</th></tr></thead>
           <tbody>
             {pos.map((p) => (
               <tr key={p.id} className="border-t border-gray-50">
@@ -48,13 +49,13 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
                 <td className="px-5 py-3">{formatMoney(Number(p.total_minor), p.currency)}</td>
               </tr>
             ))}
-            {pos.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">No open purchase orders</td></tr>}
+            {pos.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">{t("suppliers.no_open_purchase_orders")}</td></tr>}
           </tbody>
         </table>
       </Card>
-      <Card title="Invoices">
+      <Card title={t("common.invoices")}>
         <table className="w-full text-sm">
-          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">Number</th><th className="px-5 py-3">Status</th></tr></thead>
+          <thead><tr className={TABLE_HEAD}><th className="px-5 py-3">{t("common.number")}</th><th className="px-5 py-3">{t("common.status")}</th></tr></thead>
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id} className="border-t border-gray-50">
@@ -62,7 +63,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
                 <td className="px-5 py-3"><StatusPill status={i.status} /></td>
               </tr>
             ))}
-            {invoices.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">No invoices</td></tr>}
+            {invoices.length === 0 && <tr><td colSpan={2} className="px-5 py-6 text-center text-gray-400">{t("suppliers.no_invoices")}</td></tr>}
           </tbody>
         </table>
       </Card>

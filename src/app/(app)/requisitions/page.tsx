@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { RequisitionRowActions } from "@/components/RequisitionRowActions";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -27,23 +28,23 @@ export default async function RequisitionsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">Requisitions</h1>
+        <h1 className="text-xl font-bold">{t("requisitions.requisitions")}</h1>
         <Link
           href="/requisitions/new"
           className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
         >
-          + New Requisition
+          {t("common.new_requisition")}
         </Link>
       </div>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">Supplier</th>
-              <th className="px-5 py-3">Total</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Created</th>
-              <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
+              <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("common.total")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
+              <th className="px-5 py-3">{t("common.created")}</th>
+              <th className="px-5 py-3"><span className="sr-only">{t("requisitions.actions")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -65,7 +66,7 @@ export default async function RequisitionsPage() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">No requisitions yet</td></tr>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">{t("common.no_requisitions_yet")}</td></tr>
             )}
           </tbody>
         </table>

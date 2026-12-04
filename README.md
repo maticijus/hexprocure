@@ -174,6 +174,15 @@ An Admin group in the sidebar holds the master data pages: Manage suppliers, Cos
   </tr>
 </table>
 
+## Locales
+
+Every UI string lives in a catalog under `src/lib/i18n/`. English is the source of truth (`en.ts`, assembled from one file per area in `en/`) and defines the `MessageKey` type. Code calls `t(key, vars?)` from `@/lib/i18n`, with `{name}` placeholders filled from `vars`. A new UI string means a new key in an area file; a test fails on hardcoded text in JSX under `src/app` and `src/components`.
+
+- Select the locale for the whole instance with the env var `HEXPROCURE_LOCALE` (default `en`). It is read at runtime, not build time. An unknown value renders English.
+- Add a locale: create `src/lib/i18n/<name>.ts` exporting a `Partial<Record<MessageKey, string>>`, then add one import and one entry to the `locales` map in `src/lib/i18n/index.ts`. A key the locale leaves out falls back to English.
+- Add a message area (for example `sourcing`): create `src/lib/i18n/en/sourcing.ts` exporting `as const` keys prefixed `sourcing.`, then add one import and one spread to `en.ts`.
+- Database enum values (statuses, roles, line kinds) go through `enumLabel(group, value)`; keys are `status.DRAFT`, `role.ADMIN` and so on. API error messages and audit codes are not translated.
+
 ## Roadmap
 
 Delivered in v0.1.0: machine API tokens, CSRF + rate limiting, spend analytics,

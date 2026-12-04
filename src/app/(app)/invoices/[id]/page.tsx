@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { sumLinesMinor } from "@/lib/ui-text";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -50,23 +51,23 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div>
-      <Link href="/invoices" className="text-sm text-gray-500 hover:underline">Invoices</Link>
+      <Link href="/invoices" className="text-sm text-gray-500 hover:underline">{t("common.invoices")}</Link>
       <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">Invoice {header.number}</h1>
+        <h1 className="text-xl font-bold">{t("invoices.invoice_n", { number: header.number })}</h1>
         <span data-testid="status"><StatusPill status={header.status} /></span>
       </div>
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
-          <Fact label="Supplier"><Link href={`/suppliers/${header.supplier_id}`} className="text-[var(--brand)] hover:underline">{header.supplier}</Link></Fact>
-          <Fact label="Purchase order"><Link href={`/purchase-orders/${header.purchase_order_id}`} className="text-[var(--brand)] hover:underline">{header.purchase_order_id.slice(0, 8)}</Link></Fact>
-          <Fact label="Total">{money(total)}</Fact>
+          <Fact label={t("common.supplier")}><Link href={`/suppliers/${header.supplier_id}`} className="text-[var(--brand)] hover:underline">{header.supplier}</Link></Fact>
+          <Fact label={t("invoices.purchase_order")}><Link href={`/purchase-orders/${header.purchase_order_id}`} className="text-[var(--brand)] hover:underline">{header.purchase_order_id.slice(0, 8)}</Link></Fact>
+          <Fact label={t("common.total")}>{money(total)}</Fact>
         </div>
       </Card>
-      <Card title="Lines">
+      <Card title={t("common.lines")}>
         <table className="w-full text-sm">
           <thead><tr className={TABLE_HEAD}>
-            <th className="px-5 py-3">Description</th><th className="px-5 py-3">Qty</th>
-            <th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Line total</th>
+            <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("common.qty")}</th>
+            <th className="px-5 py-3">{t("common.unit_price")}</th><th className="px-5 py-3">{t("common.line_total")}</th>
           </tr></thead>
           <tbody>
             {lines.map((l, i) => (
@@ -81,11 +82,11 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         </table>
       </Card>
       {header.exceptions.length > 0 && (
-        <Card title="Match exceptions">
+        <Card title={t("invoices.match_exceptions")}>
           <table className="w-full text-sm">
             <thead><tr className={TABLE_HEAD}>
-              <th className="px-5 py-3">Type</th><th className="px-5 py-3">Invoice line</th>
-              <th className="px-5 py-3">PO line</th><th className="px-5 py-3">Expected vs actual</th>
+              <th className="px-5 py-3">{t("invoices.type")}</th><th className="px-5 py-3">{t("invoices.invoice_line")}</th>
+              <th className="px-5 py-3">{t("invoices.po_line")}</th><th className="px-5 py-3">{t("invoices.expected_vs_actual")}</th>
             </tr></thead>
             <tbody>
               {header.exceptions.map((x, i) => (

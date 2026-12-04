@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 interface ImportResult {
   created: number;
@@ -28,7 +29,7 @@ export function CsvUpload({ path, header }: { path: string; header: string }) {
     setBusy(false);
     e.target.value = "";
     if (!res.ok) {
-      setError(body?.error?.message ?? `Upload failed (${res.status})`);
+      setError(body?.error?.message ?? t("admin.upload_failed", { status: res.status }));
       return;
     }
     setResult(body);
@@ -37,22 +38,22 @@ export function CsvUpload({ path, header }: { path: string; header: string }) {
 
   return (
     <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 mb-6 space-y-3">
-      <h2 className="text-sm font-semibold">Import from a CSV file</h2>
+      <h2 className="text-sm font-semibold">{t("admin.import_from_a_csv_file")}</h2>
       <p className="text-sm text-gray-500">
-        First line must be <code>{header}</code>. Rows are matched by name: new names are added, known names are
-        updated. Up to 2,000 rows and 1 MB.
+        {t("admin.csv_first_line")} <code>{header}</code>
+        {t("admin.csv_rules")}
       </p>
       <input type="file" accept=".csv,text/csv" onChange={upload} disabled={busy} className="text-sm" />
       <ErrorNote message={error} />
       {result && (
         <div className="text-sm">
           <p>
-            Added {result.created}, updated {result.updated}, unchanged {result.skipped}.
+            {t("admin.csv_result", { created: result.created, updated: result.updated, skipped: result.skipped })}
           </p>
           {result.errors.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-red-700">
               {result.errors.map((err) => (
-                <li key={err.row}>Line {err.row}: {err.message}</li>
+                <li key={err.row}>{t("admin.csv_error_line", { row: err.row, message: err.message })}</li>
               ))}
             </ul>
           )}

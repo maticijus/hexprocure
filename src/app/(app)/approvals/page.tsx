@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { ApprovalActions } from "@/components/ApprovalActions";
 import { formatMoney } from "@/lib/format";
+import { enumLabel, t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -25,16 +26,16 @@ export default async function ApprovalsPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-1">Approval Inbox</h1>
-      <p className="text-sm text-gray-500 mb-6">Items waiting on your {user.role} action</p>
+      <h1 className="text-xl font-bold mb-1">{t("approvals.approval_inbox")}</h1>
+      <p className="text-sm text-gray-500 mb-6">{t("approvals.waiting", { role: enumLabel("role", user.role) })}</p>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">Requisition</th>
-              <th className="px-5 py-3">Supplier</th>
-              <th className="px-5 py-3">Total</th>
-              <th className="px-5 py-3">Action</th>
+              <th className="px-5 py-3">{t("common.requisition")}</th>
+              <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("common.total")}</th>
+              <th className="px-5 py-3">{t("approvals.action")}</th>
             </tr>
           </thead>
           <tbody>
@@ -47,7 +48,7 @@ export default async function ApprovalsPage() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400">Nothing pending, inbox zero</td></tr>
+              <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400">{t("approvals.nothing_pending_inbox_zero")}</td></tr>
             )}
           </tbody>
         </table>

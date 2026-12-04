@@ -4,42 +4,43 @@ import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataFor
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
 import { listCostCenters } from "@/lib/services/master-data/cost-centers";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-const FIELDS: FieldSpec[] = [{ name: "name", label: "Name", kind: "text", required: true }];
+const FIELDS: FieldSpec[] = [{ name: "name", label: t("common.name"), kind: "text", required: true }];
 
 export default async function AdminCostCentersPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const user = await userWithRole(["ADMIN"]);
-  if (!user) return <NoAccess title="Manage cost centers" who="Admin users" />;
+  if (!user) return <NoAccess title={t("admin.manage_cost_centers")} who={t("admin.who_admin")} />;
   const { edit } = await searchParams;
   const rows = await listCostCenters({ includeArchived: true });
   const editing = rows.find((c) => c.id === edit && !c.archivedAt);
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">Manage cost centers</h1>
+      <h1 className="text-xl font-bold mb-6">{t("admin.manage_cost_centers")}</h1>
       {editing ? (
         <MasterDataForm
           key={editing.id}
-          title={`Rename ${editing.name}`}
+          title={t("admin.rename_name", { name: editing.name })}
           path={`/api/v1/cost-centers/${editing.id}`}
           method="PATCH"
           fields={FIELDS}
           initial={{ name: editing.name }}
-          submitLabel="Save changes"
+          submitLabel={t("admin.save_changes")}
           doneHref="/admin/cost-centers"
         />
       ) : (
-        <MasterDataForm title="Add a cost center" path="/api/v1/cost-centers" method="POST" fields={FIELDS} submitLabel="Add cost center" doneHref="/admin/cost-centers" />
+        <MasterDataForm title={t("admin.add_a_cost_center")} path="/api/v1/cost-centers" method="POST" fields={FIELDS} submitLabel={t("admin.add_cost_center")} doneHref="/admin/cost-centers" />
       )}
       <CsvUpload path="/api/v1/cost-centers/import" header="name" />
-      <Card title="Cost centers">
+      <Card title={t("admin.cost_centers")}>
         <table className="w-full text-sm">
           <thead>
             <tr className={TABLE_HEAD}>
-              <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">{t("common.name")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
@@ -49,13 +50,13 @@ export default async function AdminCostCentersPage({ searchParams }: { searchPar
                 <td className="px-5 py-3 font-medium">{c.name}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!c.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!c.archivedAt && <a href={`/admin/cost-centers?edit=${c.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">Rename</a>}
+                  {!c.archivedAt && <a href={`/admin/cost-centers?edit=${c.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.rename")}</a>}
                   {!c.archivedAt && <ArchiveButton path={`/api/v1/cost-centers/${c.id}/archive`} />}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">No cost centers yet</td></tr>
+              <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">{t("admin.no_cost_centers_yet")}</td></tr>
             )}
           </tbody>
         </table>

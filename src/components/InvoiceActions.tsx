@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
+import { t } from "@/lib/i18n";
 
 const BUTTON = "rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50";
 
@@ -23,8 +24,8 @@ export function InvoiceActions({ invoiceId, canMatch, canApprove }: { invoiceId:
 
   return (
     <div className="flex items-center gap-3">
-      {canMatch && <button onClick={() => run("match")} disabled={busy} className={BUTTON}>Match</button>}
-      {canApprove && <button onClick={() => run("approve")} disabled={busy} className={BUTTON}>Approve invoice</button>}
+      {canMatch && <button onClick={() => run("match")} disabled={busy} className={BUTTON}>{t("invoices.match")}</button>}
+      {canApprove && <button onClick={() => run("approve")} disabled={busy} className={BUTTON}>{t("invoices.approve_invoice")}</button>}
       <ErrorNote message={error} />
     </div>
   );

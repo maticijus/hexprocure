@@ -1,3 +1,5 @@
+import { enumLabel, t } from "@/lib/i18n";
+
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: "bg-gray-100 text-gray-700",
   SUBMITTED: "bg-blue-50 text-blue-700",
@@ -17,7 +19,7 @@ export function StatusPill({ status }: { status: string }) {
     <span
       className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[status] ?? "bg-gray-100"}`}
     >
-      {status}
+      {enumLabel("status", status)}
     </span>
   );
 }
@@ -51,7 +53,7 @@ export function ActivePill({ archived }: { archived: boolean }) {
     <span
       className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${archived ? "bg-gray-100 text-gray-500" : "bg-green-50 text-green-700"}`}
     >
-      {archived ? "Archived" : "Active"}
+      {archived ? t("common.archived") : t("common.active")}
     </span>
   );
 }

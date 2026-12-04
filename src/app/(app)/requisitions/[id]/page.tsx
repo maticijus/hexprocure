@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { sumLinesMinor } from "@/lib/ui-text";
+import { enumLabel, t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -55,29 +56,29 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
 
   return (
     <div>
-      <Link href="/requisitions" className="text-sm text-gray-500 hover:underline">Requisitions</Link>
+      <Link href="/requisitions" className="text-sm text-gray-500 hover:underline">{t("requisitions.requisitions")}</Link>
       <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">Requisition {id.slice(0, 8)}</h1>
+        <h1 className="text-xl font-bold">{t("requisitions.requisition_n", { id: id.slice(0, 8) })}</h1>
         <span data-testid="status"><StatusPill status={header.status} /></span>
       </div>
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
-          <Fact label="Supplier">{header.supplier}</Fact>
-          <Fact label="Cost center">{header.cost_center}</Fact>
-          <Fact label="Requester">{header.requester}</Fact>
-          <Fact label="Total">{formatMoney(total, header.currency)}</Fact>
+          <Fact label={t("common.supplier")}>{header.supplier}</Fact>
+          <Fact label={t("common.cost_center")}>{header.cost_center}</Fact>
+          <Fact label={t("requisitions.requester")}>{header.requester}</Fact>
+          <Fact label={t("common.total")}>{formatMoney(total, header.currency)}</Fact>
         </div>
       </Card>
-      <Card title="Lines">
+      <Card title={t("common.lines")}>
         <table className="w-full text-sm">
           <thead><tr className={TABLE_HEAD}>
-            <th className="px-5 py-3">Kind</th><th className="px-5 py-3">Description</th>
-            <th className="px-5 py-3">Qty</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Line total</th>
+            <th className="px-5 py-3">{t("common.kind")}</th><th className="px-5 py-3">{t("common.description")}</th>
+            <th className="px-5 py-3">{t("common.qty")}</th><th className="px-5 py-3">{t("common.unit_price")}</th><th className="px-5 py-3">{t("common.line_total")}</th>
           </tr></thead>
           <tbody>
             {lines.map((l, i) => (
               <tr key={i} className="border-t border-gray-50">
-                <td className="px-5 py-3">{l.kind}</td>
+                <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>
                 <td className="px-5 py-3">{l.description}</td>
                 <td className="px-5 py-3">{l.quantity}</td>
                 <td className="px-5 py-3">{formatMoney(l.unit_price_minor, header.currency)}</td>
@@ -87,18 +88,18 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
           </tbody>
         </table>
       </Card>
-      <Card title="Approval history">
+      <Card title={t("requisitions.approval_history")}>
         <ul className="divide-y divide-gray-50 text-sm">
           {approvals.map((a) => (
             <li key={a.id} className="px-5 py-3 flex justify-between">
-              <span>{a.approver_role}{a.decider ? `: ${a.decider}` : ""}{a.comment ? ` (${a.comment})` : ""}</span>
+              <span>{enumLabel("role", a.approver_role)}{a.decider ? `: ${a.decider}` : ""}{a.comment ? ` (${a.comment})` : ""}</span>
               <span className="text-gray-500">
-                {a.decision ?? "pending"}
+                {a.decision ? enumLabel("status", a.decision) : t("requisitions.pending")}
                 {a.decided_at ? `, ${new Date(a.decided_at).toLocaleDateString("en-GB")}` : ""}
               </span>
             </li>
           ))}
-          {approvals.length === 0 && <li className="px-5 py-3 text-gray-400">Not submitted yet</li>}
+          {approvals.length === 0 && <li className="px-5 py-3 text-gray-400">{t("requisitions.not_submitted_yet")}</li>}
         </ul>
       </Card>
       <RequisitionDetailActions

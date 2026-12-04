@@ -19,10 +19,12 @@ describe("t", () => {
   });
 
   it("interpolates {name} placeholders", () => {
+    process.env.HEXPROCURE_LOCALE = "test";
     expect(t(hello, { name: "Ada", n: 3 })).toBe("Hello Ada, 3 items");
   });
 
   it("leaves unknown placeholders untouched", () => {
+    process.env.HEXPROCURE_LOCALE = "test";
     expect(t(hello, { name: "Ada" })).toBe("Hello Ada, {n} items");
   });
 
