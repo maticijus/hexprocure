@@ -133,10 +133,12 @@ export async function updateCategory(
   actorUserId: string,
 ): Promise<Category> {
   assertNameAllowed(patch.name);
+  let currentName = "";
   try {
     return await db.transaction(async (tx) => {
       await lockTree(tx);
       const current = await getCategory(id, tx);
+      currentName = current.name;
       if (current.archivedAt) throw new DomainError("INVALID_STATE", "Archived categories cannot be edited");
       if (Object.keys(patch).length === 0) return current;
       if (patch.parentId !== undefined) {
@@ -149,7 +151,7 @@ export async function updateCategory(
       return row;
     });
   } catch (error) {
-    throw nameConflict(error, patch.name ?? "");
+    throw nameConflict(error, patch.name ?? currentName);
   }
 }
 

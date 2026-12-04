@@ -147,6 +147,20 @@ describe("tree races", () => {
   });
 });
 
+describe("move conflict message", () => {
+  it("names the category when a move collides with a sibling name", async () => {
+    const { finance } = await seedOrg();
+    const a = await createCategory(input("A"), finance.id);
+    const b = await createCategory(input("B"), finance.id);
+    await createCategory(input("Hardware", { parentId: a.id }), finance.id);
+    const other = await createCategory(input("Hardware", { parentId: b.id }), finance.id);
+    await expect(updateCategory(other.id, { parentId: a.id }, finance.id)).rejects.toMatchObject({
+      code: "INVALID_STATE",
+      message: 'A category named "Hardware" already exists here',
+    });
+  });
+});
+
 describe("parseCategoryInput", () => {
   it("accepts optional fields and reports every problem", () => {
     expect(parseCategoryInput({ name: " IT " })).toEqual({ name: "IT", code: null, parentId: null, ownerUserId: null });
