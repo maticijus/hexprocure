@@ -235,6 +235,7 @@ export const apiTokens = pgTable("api_tokens", {
   scopes: text("scopes").array().notNull().default(sql`'{}'`),
   kind: text("kind").$type<"user" | "agent">().notNull().default("user"),
   agentLabel: text("agent_label"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   autoApproveLimitMinor: integer("auto_approve_limit_minor"),
   autoApproveDailyLimitMinor: integer("auto_approve_daily_limit_minor"),
   autoApproveCurrency: text("auto_approve_currency"),

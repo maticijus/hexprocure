@@ -23,7 +23,8 @@ type Approval = typeof approvals.$inferSelect;
 type ApprovalStep = ReturnType<typeof resolveApprovalChain>[number];
 
 async function loadSubmittable(tx: Tx, requisitionId: string) {
-  const [req] = await tx.select().from(requisitions).where(eq(requisitions.id, requisitionId));
+  // The row lock makes a human and an agent submit of one requisition take turns.
+  const [req] = await tx.select().from(requisitions).where(eq(requisitions.id, requisitionId)).for("update");
   if (!req) throw new DomainError("NOT_FOUND", "Requisition not found");
   if (req.status !== "DRAFT") {
     throw new DomainError("INVALID_STATE", `Cannot submit from ${req.status}`);
@@ -143,7 +144,7 @@ async function autoApproveAndOrder(
   );
   await tx
     .update(requisitions)
-    .set({ status: "APPROVED", autoApprovedTokenId: token.id, autoApprovedTotalMinor: total, autoApprovedAt: new Date() })
+    .set({ status: "APPROVED", autoApprovedTokenId: token.id, autoApprovedTotalMinor: total, autoApprovedAt: sql`now()` })
     .where(eq(requisitions.id, req.id));
   await audit(tx, "requisition", req.id, "SUBMITTED", actorUserId, { total });
   await audit(tx, "requisition", req.id, "REQUISITION_AUTO_APPROVED", actorUserId, {
@@ -207,10 +208,15 @@ async function loadDecidableApproval(tx: Tx, approvalId: string, actorUserId: st
   if (actor.role !== approval.approverRole && actor.role !== "ADMIN") {
     throw new DomainError("FORBIDDEN", `Requires ${approval.approverRole} role`);
   }
-  if (approval.decision) {
+  const [req] = await tx.select().from(requisitions).where(eq(requisitions.id, approval.requisitionId)).for("update");
+  const [fresh] = await tx.select().from(approvals).where(eq(approvals.id, approvalId));
+  if (fresh.decision) {
     throw new DomainError("INVALID_STATE", "Approval already decided");
   }
-  return approval;
+  if (!req || req.status !== "SUBMITTED") {
+    throw new DomainError("INVALID_STATE", `Cannot decide an approval while the requisition is ${req?.status ?? "missing"}`);
+  }
+  return fresh;
 }
 
 async function notifyRequester(tx: Tx, requisitionId: string, outcome: "APPROVED" | "REJECTED") {

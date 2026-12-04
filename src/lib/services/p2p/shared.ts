@@ -11,7 +11,8 @@ export class DomainError extends Error {
       | "FORBIDDEN"
       | "LLM_UNAVAILABLE"
       | "LICENSE_REQUIRED"
-      | "VALIDATION",
+      | "VALIDATION"
+      | "UNAUTHENTICATED",
     message: string,
     readonly details?: unknown,
   ) {

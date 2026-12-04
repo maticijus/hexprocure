@@ -81,7 +81,13 @@ describe("Idempotency-Key", () => {
 
   it("keeps the key and returns the result when storing the response fails", async () => {
     const { plaintext, body } = await setup();
-    const spy = vi.spyOn(db, "update").mockImplementation(() => { throw new Error("db hiccup"); });
+    const original = db.update.bind(db);
+    let calls = 0;
+    // call 1 is the token's last_used_at stamp; call 2 is storing the response
+    const spy = vi.spyOn(db, "update").mockImplementation(((table: never) => {
+      if (++calls === 2) throw new Error("db hiccup");
+      return original(table);
+    }) as never);
     const first = await post(plaintext, body, "k");
     spy.mockRestore();
     expect(first.status).toBe(201);
@@ -133,7 +139,8 @@ describe("Idempotency-Key", () => {
 
   it("rejects Idempotency-Key with 400 on token routes that do not support it", async () => {
     const { plaintext } = await setup();
-    const res = await listReqsGet(bearerRequest(plaintext, "GET", undefined, "http://x/api/v1/requisitions", { "idempotency-key": "k" }));
+    const reader = await createApiToken({ name: "r", userId: (await db.select().from(apiTokens))[0].userId, scopes: ["requisitions:read"] });
+    const res = await listReqsGet(bearerRequest(reader.plaintext, "GET", undefined, "http://x/api/v1/requisitions", { "idempotency-key": "k" }));
     expect(res.status).toBe(200);
     const [t] = await db.select().from(apiTokens);
     const other = await createApiToken({ name: "o", userId: t.userId, scopes: ["purchase-orders:write"] });

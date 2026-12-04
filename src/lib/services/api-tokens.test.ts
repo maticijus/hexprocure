@@ -34,7 +34,7 @@ describe("createApiToken", () => {
       code: "VALIDATION",
     });
     await expect(
-      createApiToken({ name: "x", userId: "00000000-0000-0000-0000-000000000000" }),
+      createApiToken({ name: "x", userId: "00000000-0000-0000-0000-000000000000", scopes: ["analytics:read"] }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
@@ -94,13 +94,67 @@ describe("scopes and agent tokens", () => {
     scopes: ["requisitions:read", "requisitions:write"], ...extra,
   });
 
-  it("a plain token is a user token that keeps full access via legacy:full", async () => {
+  it("a token without explicit scopes is refused: legacy:full only comes from the backfill", async () => {
     const s = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id, scopes: ["analytics:read"] });
+    await expect(createApiToken({ name: "cron", userId: s.manager.id })).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("a backfilled legacy token resolves as a user token with legacy:full", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await legacyToken(s.manager.id);
     expect(await verifyApiToken(plaintext)).toMatchObject({
       token: { kind: "user", scopes: ["legacy:full"], agentLabel: null, limits: null },
     });
   });
+
+  it("limits the agent label to 80 characters, in the service and in the database", async () => {
+    const s = await seedOrg();
+    await expect(createApiToken(agent(s, { agentLabel: "x".repeat(81) }))).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(createApiToken(agent(s, { agentLabel: "x".repeat(80) }))).resolves.toBeTruthy();
+    await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, kind, scopes, agent_label)
+      VALUES ('x', 'hlong', ${s.manager.id}, 'agent', ARRAY['analytics:read'], ${"y".repeat(81)})`)).rejects.toThrow();
+  });
+
+  it("gives an agent token a 90 day expiry by default and honours an explicit one", async () => {
+    const s = await seedOrg();
+    const day = 86_400_000;
+    await createApiToken(agent(s));
+    const [dflt] = await db.select().from(apiTokens);
+    expect(dflt.expiresAt!.getTime() - Date.now()).toBeGreaterThan(89 * day);
+    expect(dflt.expiresAt!.getTime() - Date.now()).toBeLessThan(91 * day);
+    const soon = new Date(Date.now() + 5 * day).toISOString();
+    await createApiToken(agent(s, { name: "b", expiresAt: soon }));
+    const rows = await db.select().from(apiTokens).where(eq(apiTokens.name, "b"));
+    expect(rows[0].expiresAt!.toISOString()).toBe(soon);
+  });
+
+  it("rejects an expiry in the past or not a date", async () => {
+    const s = await seedOrg();
+    await expect(createApiToken(agent(s, { expiresAt: new Date(Date.now() - 1000).toISOString() }))).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(createApiToken(agent(s, { expiresAt: "tomorrow-ish" }))).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("an expired token no longer resolves", async () => {
+    const s = await seedOrg();
+    const { plaintext, id } = await createApiToken(agent(s));
+    expect(await verifyApiToken(plaintext)).not.toBeNull();
+    await db.update(apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(apiTokens.id, id));
+    expect(await verifyApiToken(plaintext)).toBeNull();
+  });
+
+  it.each(["receipts:write", "invoices:write", "master-data:write"])(
+    "a token with auto-approve limits may not also hold %s (segregation of duties)",
+    async (scope) => {
+      const s = await seedOrg();
+      const limits = { limitMinor: 100, dailyLimitMinor: 200, currency: "EUR" };
+      const err = await createApiToken(agent(s, { scopes: ["requisitions:write", scope], autoApprove: limits })).catch((e) => e);
+      expect(err).toMatchObject({ code: "VALIDATION" });
+      expect(err.message).toContain(scope);
+      await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, kind, scopes, agent_label, auto_approve_limit_minor, auto_approve_daily_limit_minor, auto_approve_currency)
+        VALUES ('x', 'hseg', ${s.manager.id}, 'agent', ARRAY['requisitions:write', ${scope}], 'a', 100, 200, 'EUR')`)).rejects.toThrow();
+      await expect(createApiToken(agent(s, { name: "nolimits", scopes: ["requisitions:write", scope] }))).resolves.toBeTruthy();
+    },
+  );
 
   it("a row with no scopes (column default) has none: fail closed", async () => {
     const s = await seedOrg();

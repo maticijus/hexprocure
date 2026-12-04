@@ -1,15 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiTokens, users } from "@/lib/db/schema";
 import { audit, DomainError, ORDER_ROLES } from "./p2p/shared";
-import { isKnownScope, LEGACY_FULL_SCOPE } from "@/domain/scopes";
+import { isKnownScope } from "@/domain/scopes";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { MAX_PG_INT } from "@/lib/api/validate";
 
 const TOKEN_PREFIX = "hxp_";
 
-function hashToken(plaintext: string): string {
+export function hashToken(plaintext: string): string {
   return createHash("sha256").update(plaintext).digest("hex");
 }
 
@@ -28,7 +28,15 @@ export interface CreateApiTokenInput {
   agentLabel?: string;
   scopes?: unknown;
   autoApprove?: AutoApproveInput;
+  /** ISO timestamp. Agent tokens default to 90 days. */
+  expiresAt?: unknown;
 }
+
+const MAX_LABEL_LENGTH = 80;
+const AGENT_TOKEN_TTL_MS = 90 * 86_400_000;
+/** Scopes that let a token act after the order: with auto-approve limits it could
+ *  order, receive, invoice and match its own purchase. */
+const SEGREGATED_SCOPES = ["receipts:write", "invoices:write", "master-data:write"];
 
 export interface TokenContext {
   id: string;
@@ -55,14 +63,31 @@ function parseAutoApprove(input: AutoApproveInput) {
 }
 
 function parseScopes(input: CreateApiTokenInput): string[] {
-  const agent = input.kind === "agent";
-  if (input.scopes === undefined && !agent) return [LEGACY_FULL_SCOPE];
-  if (!Array.isArray(input.scopes) || (agent && input.scopes.length === 0)) {
-    throw new DomainError("VALIDATION", "scopes must be a non-empty array");
+  if (!Array.isArray(input.scopes) || input.scopes.length === 0) {
+    throw new DomainError("VALIDATION", "scopes must be a non-empty array: new tokens never get full access by default");
   }
   const unknown = input.scopes.filter((x) => !isKnownScope(x));
   if (unknown.length > 0) throw new DomainError("VALIDATION", `Unknown scopes: ${unknown.map(String).join(", ")}`);
   return [...new Set(input.scopes as string[])];
+}
+
+function parseExpiry(input: CreateApiTokenInput): Date | null {
+  if (input.expiresAt === undefined) return input.kind === "agent" ? new Date(Date.now() + AGENT_TOKEN_TTL_MS) : null;
+  const at = typeof input.expiresAt === "string" ? new Date(input.expiresAt) : null;
+  if (!at || Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
+    throw new DomainError("VALIDATION", "expiresAt must be a future ISO timestamp");
+  }
+  return at;
+}
+
+function assertSegregated(scopes: string[]) {
+  const clash = scopes.filter((x) => SEGREGATED_SCOPES.includes(x));
+  if (clash.length > 0) {
+    throw new DomainError(
+      "VALIDATION",
+      `A token with auto-approve limits cannot also hold ${clash.join(", ")}: it could order, receive and invoice its own purchase`,
+    );
+  }
 }
 
 export async function createApiToken(input: CreateApiTokenInput) {
@@ -79,8 +104,13 @@ export async function createApiToken(input: CreateApiTokenInput) {
   if (agent && !input.agentLabel?.trim()) {
     throw new DomainError("VALIDATION", "agentLabel is required for agent tokens");
   }
+  if (agent && input.agentLabel!.trim().length > MAX_LABEL_LENGTH) {
+    throw new DomainError("VALIDATION", `agentLabel must be at most ${MAX_LABEL_LENGTH} characters`);
+  }
   const scopes = parseScopes(input);
   const limits = input.autoApprove === undefined ? null : parseAutoApprove(input.autoApprove);
+  if (limits) assertSegregated(scopes);
+  const expiresAt = parseExpiry(input);
   const [user] = await db.select().from(users).where(eq(users.id, input.userId));
   if (!user) throw new DomainError("NOT_FOUND", "User not found");
   if (limits && !ORDER_ROLES.has(user.role)) {
@@ -97,6 +127,7 @@ export async function createApiToken(input: CreateApiTokenInput) {
       tokenHash: hashToken(plaintext),
       userId: input.userId,
       createdBy,
+      expiresAt,
       kind: agent ? "agent" : "user",
       agentLabel: agent ? input.agentLabel!.trim() : null,
       scopes,
@@ -110,6 +141,7 @@ export async function createApiToken(input: CreateApiTokenInput) {
       kind: created.kind,
       agentLabel: created.agentLabel,
       scopes,
+      expiresAt,
       autoApprove: limits,
     });
     return created;
@@ -141,7 +173,13 @@ export async function verifyApiToken(
   const [row] = await db
     .select()
     .from(apiTokens)
-    .where(and(eq(apiTokens.tokenHash, hash), isNull(apiTokens.revokedAt)));
+    .where(
+      and(
+        eq(apiTokens.tokenHash, hash),
+        isNull(apiTokens.revokedAt),
+        or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, sql`now()`)),
+      ),
+    );
   if (!row) return null;
 
   const [user] = await db.select().from(users).where(eq(users.id, row.userId));
@@ -161,6 +199,7 @@ export async function listApiTokens(userId: string) {
       createdAt: apiTokens.createdAt,
       lastUsedAt: apiTokens.lastUsedAt,
       revokedAt: apiTokens.revokedAt,
+      expiresAt: apiTokens.expiresAt,
       kind: apiTokens.kind,
       agentLabel: apiTokens.agentLabel,
       scopes: apiTokens.scopes,

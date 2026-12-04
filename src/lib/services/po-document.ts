@@ -5,9 +5,8 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { DomainError } from "./p2p";
+import { audit, DomainError } from "./p2p/shared";
 import {
-  auditEvents,
   costCenters,
   poLines,
   purchaseOrders,
@@ -253,13 +252,7 @@ export async function sendPurchaseOrder(
       ],
     });
 
-    await tx.insert(auditEvents).values({
-      entityType: "purchase_order",
-      entityId: poId,
-      action: "PO_SENT",
-      actorUserId,
-      payload: { to: recipient },
-    });
+    await audit(tx, "purchase_order", poId, "PO_SENT", actorUserId, { to: recipient });
 
     return { sentTo: [recipient] };
   });

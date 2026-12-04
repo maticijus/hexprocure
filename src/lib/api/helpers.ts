@@ -5,6 +5,7 @@ import { users } from "@/lib/db/schema";
 import { getAuthSecret } from "@/lib/auth-secret";
 import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
+import { supportsIdempotency } from "@/lib/api/idempotency";
 import { beginActorContext } from "@/lib/services/actor-context";
 import { requiredScope, tokenAllows } from "@/domain/scopes";
 import { isSessionLive } from "@/lib/services/sessions";
@@ -18,6 +19,7 @@ const STATUS_BY_CODE: Record<DomainError["code"], number> = {
   FORBIDDEN: 403,
   LLM_UNAVAILABLE: 503,
   LICENSE_REQUIRED: 402,
+  UNAUTHENTICATED: 401,
 };
 
 export function errorToResponse(error: unknown) {
@@ -45,6 +47,8 @@ export function readSessionCookie(request: Request): string | null {
 }
 
 const API_PREFIX = "/api/v1";
+const BEARER = /^bearer[ \t]+(hxp_\S+)$/i;
+const isSafeMethod = (m: string) => ["GET", "HEAD", "OPTIONS"].includes(m.toUpperCase());
 
 function apiPath(request: Request): string {
   const { pathname } = new URL(request.url);
@@ -62,6 +66,9 @@ async function actorFromToken(request: Request, plaintext: string) {
     throw new DomainError("FORBIDDEN", "Invalid or revoked API token");
   }
   const path = apiPath(request);
+  if (request.headers.has("idempotency-key") && !isSafeMethod(request.method) && !supportsIdempotency(request.method, path)) {
+    throw new DomainError("VALIDATION", "Idempotency-Key is not supported on this endpoint; remove the header");
+  }
   if (!tokenAllows(resolved.token.scopes, request.method, path)) {
     const needed = requiredScope(request.method, path);
     throw new DomainError("FORBIDDEN", needed ? `Token lacks scope ${needed}` : "Token cannot call this endpoint");
@@ -84,10 +91,13 @@ export function getActor(request: Request): Promise<Actor> {
 }
 
 async function resolveActor(request: Request): Promise<Actor> {
-  // machine path first: Authorization: Bearer hxp_...
+  // Any Authorization header makes this a token request: it is never mixed with
+  // the cookie, so a bad header cannot quietly become a session request.
   const authHeader = request.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer hxp_")) {
-    const { user, token } = await actorFromToken(request, authHeader.slice("Bearer ".length));
+  if (authHeader !== null) {
+    const plaintext = BEARER.exec(authHeader)?.[1];
+    if (!plaintext) throw new DomainError("UNAUTHENTICATED", "Malformed Authorization header; expected Bearer hxp_...");
+    const { user, token } = await actorFromToken(request, plaintext);
     return { ...user, token };
   }
 

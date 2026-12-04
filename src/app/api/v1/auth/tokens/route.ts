@@ -52,6 +52,7 @@ export async function POST(request: Request) {
         agentLabel: body.agentLabel,
         scopes: body.scopes,
         autoApprove: body.autoApprove,
+        expiresAt: body.expiresAt,
       }),
       { status: 201 },
     );

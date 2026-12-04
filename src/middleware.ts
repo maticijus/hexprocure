@@ -13,7 +13,7 @@ export function middleware(request: NextRequest) {
 
   // security guards apply before anything else
   if (pathname.startsWith("/api/")) {
-    const hasBearer = (request.headers.get("authorization") ?? "").startsWith("Bearer hxp_");
+    const hasBearer = request.headers.has("authorization");
     const csrf = checkCsrfOrigin(request, { hasBearer });
     if (csrf) return csrf;
     const isAuth = PUBLIC_API_PATHS.some((p) => pathname.startsWith(p));
@@ -28,7 +28,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
   // a token request carries no cookie; getActor verifies it and enforces its scopes
-  const bearer = pathname.startsWith("/api/") && (request.headers.get("authorization") ?? "").startsWith("Bearer hxp_");
+  const bearer = pathname.startsWith("/api/") && request.headers.has("authorization");
   if (!bearer && !request.cookies.get("hexprocure_session")?.value) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(

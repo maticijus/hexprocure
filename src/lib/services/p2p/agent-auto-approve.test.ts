@@ -80,7 +80,7 @@ describe("agent auto-approval", () => {
   it("a human and a user token are unaffected", async () => {
     const s = await seedOrg();
     expect((await submit(s, (await reqOf(s, 100)).id, null)).status).toBe("SUBMITTED");
-    const { plaintext } = await createApiToken({ name: "u", userId: s.manager.id });
+    const { plaintext } = await createApiToken({ name: "u", userId: s.manager.id, scopes: ["requisitions:write"] });
     const t = (await verifyApiToken(plaintext))!.token;
     expect((await submit(s, (await reqOf(s, 100)).id, t)).status).toBe("SUBMITTED");
   });

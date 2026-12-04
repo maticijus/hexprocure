@@ -88,6 +88,8 @@ The script does not read `.env` itself, so pass it with `--env-file=.env` (or ex
 Do NOT run `scripts/seed.ts` in production. It creates demo accounts with a
 public password.
 
+Migration `0014_api_token_scopes` takes a short exclusive lock on `api_tokens` and `requisitions` (new columns, constraints and one index). Run it in a quiet window. It backfills every existing API token to the `legacy:full` scope, so existing tokens keep exactly the access they had.
+
 ### 3.3 First login & first admin
 
 1. In production, self-registration is off unless `ALLOW_SELF_REGISTRATION=true` is in `.env` (restart the app after setting it). The login page has no registration form, so register through the API; it always creates a `REQUESTER`:
@@ -216,6 +218,8 @@ Optionally, also set `INTEGRATION_DISPATCH_INTERVAL_MS` (for example `60000`) in
 The scheduler runs inside the app process, skips a tick while the previous one is still running, and logs counts only. It is off when the variable is unset. Run it on a single app instance: multiple instances would each drain the outbox and may deliver an event twice.
 
 Each event type can have several connectors, and every connector that handles that event type receives the event. The registry holds the CSV connector if `INTEGRATION_CSV_DIR` is set, the email connector, the QuickBooks connector if `QBO_CLIENT_ID` and `QBO_CLIENT_SECRET` are set, and the webhook connector if `INTEGRATION_WEBHOOK_URL` is set. Delivery is tracked per connector in `integration_events.delivered_connectors`, so a retry calls only the connectors that have not succeeded yet.
+
+New tokens need explicit scopes (`POST /api/v1/auth/tokens` with `scopes: [...]`, see `docs/api-contract.md`), and no scope covers `integrations/dispatch` or `order-templates/run`. Cron tokens created before migration 0014 keep working (they hold `legacy:full`); a new cron token for these two routes is not possible until a scope for them is added. Prefer the in-process scheduler (`INTEGRATION_DISPATCH_INTERVAL_MS`) for the outbox.
 
 The token carries the role of the admin who created it; revoke and rotate from
 `GET /api/v1/auth/tokens` and `DELETE /api/v1/auth/tokens/:id` (ADMIN only) without touching cron schedules.

@@ -65,9 +65,9 @@ describe("bearer tokens", () => {
   it("lets an API token request through without a cookie; the route verifies it", () => {
     expect(bare("/api/v1/requisitions", "Bearer hxp_abc").status).toBe(200);
   });
-  it("still refuses API calls with neither cookie nor token, and tokens on pages", () => {
+  it("still refuses API calls with neither cookie nor Authorization header, and tokens on pages", () => {
     expect(bare("/api/v1/requisitions").status).toBe(403);
-    expect(bare("/api/v1/requisitions", "Bearer other").status).toBe(403);
+    expect(bare("/api/v1/requisitions", "Bearer other").status).toBe(200); // getActor answers 401, never the cookie
     expect(bare("/dashboard", "Bearer hxp_abc").status).toBe(307);
   });
 });
