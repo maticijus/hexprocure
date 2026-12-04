@@ -25,3 +25,12 @@ export function apiRequest(cookie: string | null, method = "GET", body?: unknown
 }
 
 export const idParams = (id: string) => ({ params: Promise.resolve({ id }) });
+
+export function bearerRequest(plaintext: string, method = "GET", body?: unknown, url = "http://x/api/v1/x", extra: Record<string, string> = {}) {
+  const headers: Record<string, string> = { "content-type": "application/json", authorization: `Bearer ${plaintext}`, ...extra };
+  return new Request(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+  });
+}

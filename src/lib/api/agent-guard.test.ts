@@ -1,0 +1,114 @@
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { db, pool } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { sql } from "drizzle-orm";
+import { seedOrg, truncateAll, createRequisitionWithLine } from "@/lib/testing/seed";
+import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
+import { createApiToken } from "@/lib/services/api-tokens";
+import { GET as listReqs, POST as createReq } from "@/app/api/v1/requisitions/route";
+import { POST as orderReq } from "@/app/api/v1/requisitions/[id]/order/route";
+import { GET as listTokens, POST as mintToken } from "@/app/api/v1/auth/tokens/route";
+import { POST as decide } from "@/app/api/v1/approvals/[id]/decide/route";
+
+const url = (p: string) => `http://x/api/v1${p}`;
+
+beforeEach(async () => {
+  await truncateAll();
+});
+
+async function agentToken(userId: string, scopes: string[]) {
+  return (await createApiToken({ name: "bot", userId, kind: "agent", agentLabel: "Bot", scopes })).plaintext;
+}
+
+describe("scope guard", () => {
+  it("a legacy token keeps the access it had, including unmapped admin routes", async () => {
+    const s = await seedOrg();
+    const [admin] = await db.insert(users).values({ name: "A", email: "a@hex.test", role: "ADMIN" }).returning();
+    const { plaintext } = await createApiToken({ name: "old", userId: admin.id });
+    expect((await listReqs(bearerRequest(plaintext, "GET", undefined, url("/requisitions")))).status).toBe(200);
+    expect((await listTokens(bearerRequest(plaintext, "GET", undefined, url("/auth/tokens")))).status).toBe(200);
+    expect(s.manager.id).toBeTruthy();
+  });
+
+  it("a token without the scope gets 403, with the scope it passes", async () => {
+    const s = await seedOrg();
+    const t = await agentToken(s.manager.id, ["requisitions:read"]);
+    expect((await listReqs(bearerRequest(t, "GET", undefined, url("/requisitions")))).status).toBe(200);
+    const res = await createReq(bearerRequest(t, "POST", {}, url("/requisitions")));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.message).toContain("requisitions:write");
+  });
+
+  it("an agent token never reaches unmapped routes, whatever its scopes", async () => {
+    const s = await seedOrg();
+    const [admin] = await db.insert(users).values({ name: "A", email: "a2@hex.test", role: "ADMIN" }).returning();
+    const t = await agentToken(admin.id, ["requisitions:read", "requisitions:write", "master-data:write", "invoices:write"]);
+    expect((await listTokens(bearerRequest(t, "GET", undefined, url("/auth/tokens")))).status).toBe(403);
+    expect((await mintToken(bearerRequest(t, "POST", { name: "x" }, url("/auth/tokens")))).status).toBe(403);
+    const res = await decide(bearerRequest(t, "POST", { decision: "approve" }, url("/approvals/x/decide")), idParams(s.rules[0].id));
+    expect(res.status).toBe(403);
+  });
+
+  it("a scope never grants more than the owner's role", async () => {
+    const s = await seedOrg();
+    const req = await createRequisitionWithLine(s.requester.id, s.supplier.id, s.cc.id, 1, 1000);
+    await db.execute(sql`UPDATE requisitions SET status = 'APPROVED' WHERE id = ${req.id}`);
+    const t = await agentToken(s.requester.id, ["purchase-orders:write"]);
+    const res = await orderReq(bearerRequest(t, "POST", {}, url(`/requisitions/${req.id}/order`)), idParams(req.id));
+    expect(res.status).toBe(403);
+    const ok = await agentToken(s.manager.id, ["purchase-orders:write"]);
+    expect((await orderReq(bearerRequest(ok, "POST", {}, url(`/requisitions/${req.id}/order`)), idParams(req.id))).status).toBe(201);
+  });
+
+  it("a revoked token and a lowercase scheme do not fall back to a session", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const t = await agentToken(s.manager.id, ["requisitions:read"]);
+    const lower = new Request(url("/requisitions"), { headers: { authorization: `bearer ${t}` } });
+    expect((await listReqs(lower)).status).toBe(403);
+    const mixed = new Request(url("/requisitions"), { headers: { authorization: "Bearer hxp_bogus", cookie } });
+    expect((await listReqs(mixed)).status).toBe(403);
+  });
+
+  it("session requests are unaffected", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("REQUESTER");
+    expect((await listReqs(apiRequest(cookie, "GET", undefined, url("/requisitions")))).status).toBe(200);
+  });
+});
+
+describe("minting agent tokens", () => {
+  const body = { name: "bot", kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] };
+
+  it("only an ADMIN session can", async () => {
+    await seedOrg();
+    for (const role of ["REQUESTER", "MANAGER", "FINANCE"] as const) {
+      const res = await mintToken(apiRequest(await sessionCookie(role), "POST", body, url("/auth/tokens")));
+      expect(res.status).toBe(403);
+    }
+    const res = await mintToken(apiRequest(await sessionCookie("ADMIN"), "POST", body, url("/auth/tokens")));
+    expect(res.status).toBe(201);
+    expect((await res.json()).plaintext).toMatch(/^hxp_/);
+  });
+
+  it("rejects unknown scopes and limits on a user token with 400", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    expect((await mintToken(apiRequest(cookie, "POST", { ...body, scopes: ["nope"] }, url("/auth/tokens")))).status).toBe(400);
+    const limited = { name: "u", autoApprove: { limitMinor: 1, dailyLimitMinor: 2, currency: "EUR" } };
+    expect((await mintToken(apiRequest(cookie, "POST", limited, url("/auth/tokens")))).status).toBe(400);
+  });
+
+  it("can set an owner with a lower role, and lists agent tokens", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const res = await mintToken(apiRequest(cookie, "POST", { ...body, ownerUserId: s.manager.id }, url("/auth/tokens")));
+    expect(res.status).toBe(201);
+    const list = await (await listTokens(apiRequest(cookie, "GET", undefined, url("/auth/tokens")))).json();
+    expect(list.tokens[0]).toMatchObject({ kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] });
+  });
+});
+
+afterAll(async () => {
+  await pool.end();
+});

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { apiTokens } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
@@ -45,6 +45,7 @@ describe("verifyApiToken", () => {
 
     const actor = await verifyApiToken(plaintext);
     expect(actor).toMatchObject({ id: s.manager.id, role: "MANAGER" });
+    expect(actor!.token.id).toBeTruthy();
 
     const [row] = await db.select().from(apiTokens);
     expect(row.lastUsedAt).toBeTruthy();
@@ -83,6 +84,80 @@ describe("listing + revocation", () => {
     await revokeApiToken(created.id);
     const [row] = await db.select().from(apiTokens);
     expect(row.revokedAt).toBeTruthy();
+  });
+});
+
+describe("scopes and agent tokens", () => {
+  const agent = (s: { manager: { id: string } }, extra: Record<string, unknown> = {}) => ({
+    name: "buyer-bot", userId: s.manager.id, kind: "agent" as const, agentLabel: "Buyer Bot",
+    scopes: ["requisitions:read", "requisitions:write"], ...extra,
+  });
+
+  it("a plain token is a user token that keeps full access via legacy:full", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id });
+    expect(await verifyApiToken(plaintext)).toMatchObject({
+      token: { kind: "user", scopes: ["legacy:full"], agentLabel: null, limits: null },
+    });
+  });
+
+  it("a row with no scopes (column default) has none: fail closed", async () => {
+    const s = await seedOrg();
+    await db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id) VALUES ('raw', 'h1', ${s.manager.id})`);
+    const [row] = await db.select().from(apiTokens);
+    expect(row.scopes).toEqual([]);
+  });
+
+  it("stores an agent token with scopes, label and limits", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken(
+      agent(s, { autoApprove: { limitMinor: 10_000, dailyLimitMinor: 30_000, currency: "EUR" } }),
+    );
+    expect((await verifyApiToken(plaintext))!.token).toMatchObject({
+      kind: "agent", agentLabel: "Buyer Bot", scopes: ["requisitions:read", "requisitions:write"],
+      limits: { limitMinor: 10_000, dailyLimitMinor: 30_000, currency: "EUR" },
+    });
+  });
+
+  it.each([
+    ["unknown scope", { scopes: ["requisitions:read", "everything"] }],
+    ["legacy marker as input", { scopes: ["legacy:full"] }],
+    ["no scopes", { scopes: [] }],
+    ["non-array scopes", { scopes: "requisitions:read" }],
+    ["missing label", { agentLabel: " " }],
+    ["negative limit", { autoApprove: { limitMinor: -1, dailyLimitMinor: 10, currency: "EUR" } }],
+    ["zero limit", { autoApprove: { limitMinor: 0, dailyLimitMinor: 10, currency: "EUR" } }],
+    ["daily below per-order", { autoApprove: { limitMinor: 100, dailyLimitMinor: 99, currency: "EUR" } }],
+    ["fractional limit", { autoApprove: { limitMinor: 1.5, dailyLimitMinor: 10, currency: "EUR" } }],
+    ["limit above integer range", { autoApprove: { limitMinor: 1, dailyLimitMinor: 2_147_483_648, currency: "EUR" } }],
+    ["missing currency", { autoApprove: { limitMinor: 1, dailyLimitMinor: 2 } }],
+    ["unsupported currency", { autoApprove: { limitMinor: 1, dailyLimitMinor: 2, currency: "XXX" } }],
+  ])("rejects an agent token with %s", async (_n, patch) => {
+    const s = await seedOrg();
+    await expect(createApiToken(agent(s, patch as never))).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("rejects limits and agent fields on a non-agent token", async () => {
+    const s = await seedOrg();
+    const limits = { limitMinor: 1, dailyLimitMinor: 2, currency: "EUR" };
+    await expect(createApiToken({ name: "u", userId: s.manager.id, autoApprove: limits })).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(createApiToken({ name: "u", userId: s.manager.id, agentLabel: "x" })).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("lets a user token carry explicit scopes", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "ro", userId: s.manager.id, scopes: ["analytics:read"] });
+    expect((await verifyApiToken(plaintext))!.token.scopes).toEqual(["analytics:read"]);
+  });
+
+  it("the database refuses agent rows the service would refuse", async () => {
+    const s = await seedOrg();
+    await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, kind, scopes, agent_label)
+      VALUES ('x', 'h2', ${s.manager.id}, 'agent', ARRAY['legacy:full'], 'a')`)).rejects.toThrow();
+    await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, auto_approve_limit_minor)
+      VALUES ('x', 'h3', ${s.manager.id}, 100)`)).rejects.toThrow();
+    await expect(db.execute(sql`INSERT INTO api_tokens (name, token_hash, user_id, kind, scopes, agent_label, auto_approve_limit_minor, auto_approve_daily_limit_minor, auto_approve_currency)
+      VALUES ('x', 'h4', ${s.manager.id}, 'agent', ARRAY['analytics:read'], 'a', 100, 50, 'EUR')`)).rejects.toThrow();
   });
 });
 
