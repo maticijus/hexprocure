@@ -20,6 +20,8 @@ Fix a missed sign-off with `git commit --amend -s` or `git rebase --signoff`.
 
 ## Licensing of contributions
 
-Code outside `ee/` is contributed under the MIT licence in `LICENSE`.
+Code outside `ee/` is contributed under the Apache License, Version 2.0 in
+`LICENSE`: under its section 5, a contribution you submit is licensed on the
+same terms, with no additional terms or conditions.
 Contributions to `ee/` are accepted under the HexProcure Commercial Licence in
 `ee/LICENSE`, and the DCO sign-off also confirms you may grant that licence.
