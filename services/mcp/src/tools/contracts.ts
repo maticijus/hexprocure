@@ -28,7 +28,7 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
   registerWrite(
     server,
     "draft_contract",
-    "Create a DRAFT supplier contract record (supplier matched by exact id or exact name; nothing is guessed). It is owned by the token's owner unless owner_user_id is given. It creates a draft only: activating, renewing or terminating a contract is for humans and this server has no tool for it. The app lets only ADMIN or FINANCE owners write contracts. Needs contracts:write and requisitions:read.",
+    "Create a DRAFT supplier contract record (supplier matched by exact id or exact name; nothing is guessed). It is owned by the token's owner (the app sets that; an agent cannot choose or change an owner). It creates a draft only: activating, renewing or terminating a contract is for humans and this server has no tool for it. The app lets only ADMIN or FINANCE owners write contracts. Needs contracts:write and requisitions:read.",
     {
       supplier: text(200),
       title: text(200),
@@ -40,7 +40,6 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
       renewal_term_months: z.number().int().min(1).max(120).optional(),
       total_value_minor: z.number().int().min(0).max(MAX_PG_INT).optional().describe("Total value in minor units (cents)"),
       currency: currencyCode.optional(),
-      owner_user_id: uuid.optional().describe("Default: the token's owner"),
       cost_center: text(200).optional().describe("Cost center id or exact name"),
       notes: text(2000).optional(),
       request_id: requestId,
@@ -51,7 +50,6 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
       const cc = a.cost_center === undefined ? undefined : resolveField("cost_center", "cost center", a.cost_center, options.costCenters);
       const missing = [supplier.missing, cc?.missing].filter((m): m is MissingField => m !== undefined);
       if (missing.length > 0 || !supplier.item) return ok(notCreated(missing, [], "draft_contract"));
-      const ownerUserId = a.owner_user_id ?? ((await client.get("/auth/tokens/me")) as { ownerUserId: string }).ownerUserId;
       const res = await client.post(
         "/contracts",
         {
@@ -65,7 +63,6 @@ export function registerContractTools(server: McpServer, client: ApiClient) {
           renewalTermMonths: a.renewal_term_months,
           totalValueMinor: a.total_value_minor,
           currency: a.currency,
-          ownerUserId,
           costCenterId: cc?.item?.id,
           notes: a.notes,
         },

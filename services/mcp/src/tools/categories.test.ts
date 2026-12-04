@@ -39,7 +39,7 @@ describe("draft_requisition line category", () => {
     const { client, calls } = await connectTo({ ...base, "GET /categories": categories });
     const out = parsed(await draft(client, "software"));
     expect(out.created).toBe(false);
-    expect(out.missing_fields).toEqual([{ field: "lines[0].category", reason: expect.stringMatching(/no exact match/i), candidates: [{ id: SOFT, name: "Software" }, { id: SOFT2, name: "software" }] }]);
+    expect(out.missing_fields).toEqual([{ field: "lines[0].category", reason: expect.stringMatching(/no exact match/i), candidates: [{ id: SOFT, name: "Software", path: "Software" }, { id: SOFT2, name: "software", path: "Hardware > software" }] }]);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 

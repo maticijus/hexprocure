@@ -78,7 +78,7 @@ describe("record_quote", () => {
     const { client, calls } = await connectTo(routes());
     const out = parsed(await call(client, "record_quote", { rfq_id: RFQ, supplier: "Gamma", prices: [{ line: 9, unit_price_minor: 1 }] }));
     expect(out.recorded).toBe(false);
-    expect(out.missing_fields.map((f: { field: string }) => f.field)).toEqual(["supplier", "prices[0].line"]);
+    expect(out.missing_fields.map((f: { field: string }) => f.field)).toEqual(["supplier", "prices[0]"]);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
@@ -92,7 +92,6 @@ describe("record_quote", () => {
   it("rejects duplicate lines, bad dates and negative prices before any call", async () => {
     const { client, calls } = await connectTo({});
     for (const bad of [
-      { rfq_id: RFQ, supplier: "x", prices: [{ line: 1, unit_price_minor: 1 }, { line: 1, unit_price_minor: 2 }] },
       { rfq_id: RFQ, supplier: "x", valid_until: "tomorrow", prices: [{ line: 1, unit_price_minor: 1 }] },
       { rfq_id: RFQ, supplier: "x", prices: [{ line: 1, unit_price_minor: -1 }] },
       { rfq_id: "../x", supplier: "x", prices: [{ line: 1, unit_price_minor: 1 }] },

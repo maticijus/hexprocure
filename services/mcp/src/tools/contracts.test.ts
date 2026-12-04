@@ -4,7 +4,6 @@ import { connectTo, created, parsed, text } from "../fake-api.test-support.js";
 
 const SUP = "11111111-1111-4111-8111-111111111111";
 const CC = "33333333-3333-4333-8333-333333333333";
-const OWNER = "99999999-9999-4999-8999-999999999999";
 const options = { suppliers: [{ id: SUP, name: "Acme GmbH" }], costCenters: [{ id: CC, name: "IT" }] };
 type Conn = Awaited<ReturnType<typeof connectTo>>["client"];
 const call = (client: Conn, name: string, args: Record<string, unknown> = {}) => client.callTool({ name, arguments: args });
@@ -36,19 +35,18 @@ describe("draft_contract", () => {
   const args = { supplier: "acme gmbh", title: "Cloud hosting", type: "SERVICE", start_date: "2027-01-01", end_date: "2027-12-31", notice_period_days: 60, total_value_minor: 1_200_000, currency: "EUR", request_id: "contract-1" };
   const routes = (extra: Record<string, unknown> = {}) => ({
     "GET /meta/options": options,
-    "GET /auth/tokens/me": { ownerUserId: OWNER },
     "POST /contracts": created({ id: "c9", status: "DRAFT", title: "Cloud hosting" }),
     ...extra,
   });
 
-  it("creates a DRAFT owned by the token's owner and says a human must activate it", async () => {
+  it("creates a DRAFT (the app sets the owner) and says a human must activate it", async () => {
     const { client, calls } = await connectTo(routes());
     const out = parsed(await call(client, "draft_contract", args));
     expect(out).toMatchObject({ created: true, contract: { id: "c9" } });
     expect(out.next).toMatch(/human.*activate/is);
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.idempotencyKey).toBe("contract-1");
-    expect(post.body).toEqual({ supplierId: SUP, title: "Cloud hosting", type: "SERVICE", startDate: "2027-01-01", endDate: "2027-12-31", noticePeriodDays: 60, totalValueMinor: 1_200_000, currency: "EUR", ownerUserId: OWNER });
+    expect(post.body).toEqual({ supplierId: SUP, title: "Cloud hosting", type: "SERVICE", startDate: "2027-01-01", endDate: "2027-12-31", noticePeriodDays: 60, totalValueMinor: 1_200_000, currency: "EUR" });
   });
 
   it("creates nothing for an unmatched supplier", async () => {

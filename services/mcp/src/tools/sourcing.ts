@@ -8,9 +8,33 @@ import { currencyCode, fail, idempotencyKey, MAX_PG_INT, ok, registerRead, regis
 const text = (max: number) => z.string().trim().min(1).max(max);
 const rfqLine = z.object({ description: text(500), quantity: z.number().int().min(1).max(1_000_000), unit: text(40).optional() });
 
+interface ApiLine {
+  id: string;
+  position: number;
+  description: string;
+  quantity: number;
+  unit?: string | null;
+}
 interface Rfq {
-  lines: { id: string; position: number; description: string }[];
+  lines: ApiLine[];
   suppliers: { supplierId: string; name: string }[];
+}
+
+/** The API counts lines from 0 as `position`. Every tool shows `line` from 1 instead, and never `position`. */
+function numberLines<T extends { lines?: unknown }>(rfq: T): T {
+  if (!Array.isArray(rfq.lines)) return rfq;
+  const ordered = [...(rfq.lines as ApiLine[])].sort((a, b) => a.position - b.position);
+  const lines = ordered.map((l, i) => ({ line: i + 1, rfq_line_id: l.id, description: l.description, quantity: l.quantity, unit: l.unit ?? null }));
+  return { ...rfq, lines };
+}
+
+async function sendOrHandBack(client: ApiClient, rfqId: string, requestId: string) {
+  try {
+    return await client.post(`/rfqs/${rfqId}/send`, undefined, { idempotencyKey: idempotencyKey(requestId) });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 429)) throw error;
+    return fail(`${describeError(error, { write: true }).replace(/ Retry later\.?$/, "")} The send limit is a person's decision: ask your human to send it from the app or to raise the limit. Do not retry.`);
+  }
 }
 
 export function registerSourcingTools(server: McpServer, client: ApiClient) {
@@ -46,17 +70,18 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
         { title: a.title, description: a.description, currency: a.currency, dueDate: a.due_date, costCenterId: cc?.item?.id, lines: a.lines, supplierIds },
         { idempotencyKey: idempotencyKey(a.request_id) },
       );
-      return ok({ created: true, replayed: res.replayed, rfq: res.body, next: "This RFQ is a DRAFT; nobody has been contacted. If the human agrees, call send_rfq." });
+      return ok({ created: true, replayed: res.replayed, rfq: numberLines(res.body as { lines?: unknown }), next: "This RFQ is a DRAFT; nobody has been contacted. If the human agrees, call send_rfq." });
     },
   );
 
   registerWrite(
     server,
     "send_rfq",
-    "Send a DRAFT RFQ: it emails real suppliers (every invited supplier with an address, when the app has mail configured) and from then on quotes can be recorded. This cannot be undone. Only call it after the human approved the supplier list and the lines. Needs sourcing:write.",
+    "Send a DRAFT RFQ: it emails real suppliers (every invited supplier with an address, when the app has mail configured), the mail says an automated assistant prepared it, and from then on quotes can be recorded. This cannot be undone. Only call it after the human approved the supplier list and the lines. Needs its own scope sourcing:send (sourcing:write does not include it); the app allows at most 10 sends per token per 24 hours.",
     { rfq_id: uuid, request_id: requestId },
     async (a) => {
-      const res = await client.post(`/rfqs/${a.rfq_id}/send`, undefined, { idempotencyKey: idempotencyKey(a.request_id) });
+      const res = await sendOrHandBack(client, a.rfq_id, a.request_id);
+      if ("isError" in res) return res;
       const body = res.body as { emailed?: string[]; notEmailed?: unknown[] };
       return ok({ sent: true, replayed: res.replayed, emailed: body.emailed ?? [], not_emailed: body.notEmailed ?? [], next: "Quotes arrive from the suppliers outside this system; record each with record_quote, then use compare_quotes." });
     },
@@ -66,7 +91,7 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
     server,
     "record_quote",
     "Record one supplier's quote on a SENT RFQ: the supplier (exact id or exact name among the invited ones) and a unit price per RFQ line, given by line position (1, 2, ...). Records again to replace that supplier's quote. " +
-      "It never confirms an expired quote and cannot move a quote's valid_until later: the app refuses that to an agent, ask a human. Needs sourcing:write and sourcing:read.",
+      "It cannot touch a quote a person entered or that was withdrawn, confirm an expired one, or move valid_until later: the app refuses that to an agent, ask a human. Needs sourcing:write and sourcing:read.",
     {
       rfq_id: uuid,
       supplier: text(200),
@@ -74,22 +99,34 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
       lead_time_days: z.number().int().min(0).max(3650).optional(),
       notes: text(2000).optional(),
       prices: z
-        .array(z.object({ line: z.number().int().min(1).max(30), unit_price_minor: z.number().int().min(0).max(MAX_PG_INT).describe("Price of one unit in minor units (cents)") }))
+        .array(
+          z
+            .object({
+              line: z.number().int().min(1).max(30).optional().describe("Line number from compare_quotes, counted from 1"),
+              rfq_line_id: uuid.optional().describe("The line's rfq_line_id, instead of line"),
+              unit_price_minor: z.number().int().min(0).max(MAX_PG_INT).describe("Price of one unit in minor units (cents)"),
+            })
+            .refine((p) => (p.line === undefined) !== (p.rfq_line_id === undefined), "give exactly one of line or rfq_line_id"),
+        )
         .min(1)
-        .max(30)
-        .refine((all) => new Set(all.map((p) => p.line)).size === all.length, "each line may be priced once"),
+        .max(30),
       request_id: requestId,
     },
     async (a) => {
       const rfq = (await client.get(`/rfqs/${a.rfq_id}`)) as Rfq;
       const invited: Named[] = rfq.suppliers.map((s) => ({ id: s.supplierId, name: s.name }));
       const supplier = resolveField("supplier", "invited supplier", a.supplier, invited);
-      // The API numbers lines from 0; the tool numbers them from 1, in the order the RFQ lists them.
-      const ordered = [...rfq.lines].sort((x, y) => x.position - y.position);
-      const byPosition = new Map(ordered.map((l, i) => [i + 1, l.id]));
+      const ordered = [...rfq.lines].sort((x, y) => x.position - y.position); // API positions start at 0; the tool numbers lines from 1
+      const lineIds = new Set(ordered.map((l) => l.id));
       const missing: MissingField[] = supplier.missing ? [supplier.missing] : [];
+      const resolved: { id: string; unitPriceMinor: number }[] = [];
+      const seen = new Set<string>();
       a.prices.forEach((p, i) => {
-        if (!byPosition.has(p.line)) missing.push({ field: `prices[${i}].line`, reason: `This RFQ has no line ${p.line}; valid positions: ${[...byPosition.keys()].join(", ")}.` });
+        const id = p.rfq_line_id ?? ordered[p.line! - 1]?.id;
+        if (!id || !lineIds.has(id)) missing.push({ field: `prices[${i}]`, reason: `This RFQ has no such line; valid line numbers: 1 to ${ordered.length}.` });
+        else if (seen.has(id)) missing.push({ field: `prices[${i}]`, reason: "This line is priced twice." });
+        else resolved.push({ id, unitPriceMinor: p.unit_price_minor });
+        if (id) seen.add(id);
       });
       if (missing.length > 0 || !supplier.item) return ok({ ...notCreated(missing, [], "record_quote"), recorded: false });
       const res = await client.post(
@@ -99,7 +136,7 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
           validUntil: a.valid_until,
           leadTimeDays: a.lead_time_days,
           notes: a.notes,
-          prices: a.prices.map((p) => ({ rfqLineId: byPosition.get(p.line), unitPriceMinor: p.unit_price_minor })),
+          prices: resolved.map((p) => ({ rfqLineId: p.id, unitPriceMinor: p.unitPriceMinor })),
         },
         { idempotencyKey: idempotencyKey(a.request_id) },
       );
@@ -110,9 +147,9 @@ export function registerSourcingTools(server: McpServer, client: ApiClient) {
   registerRead(
     server,
     "compare_quotes",
-    "Show an RFQ with its lines, invited suppliers, every quote (status, valid_until, lead time, notes, prices per line) and the comparison: totals per quote, which are complete or expired, and the lowest. Incomplete, withdrawn and expired quotes are never flagged lowest. Needs sourcing:read.",
+    "Show an RFQ with its lines (numbered from 1 as `line`, with rfq_line_id), invited suppliers, every quote (status, valid_until, lead time, notes, prices per line) and the comparison: totals per quote, which are complete or expired, and the lowest. Incomplete, withdrawn and expired quotes are never flagged lowest. Needs sourcing:read.",
     { rfq_id: uuid },
-    async (a) => ok(await client.get(`/rfqs/${a.rfq_id}`)),
+    async (a) => ok(numberLines((await client.get(`/rfqs/${a.rfq_id}`)) as { lines?: unknown })),
   );
 
   registerWrite(

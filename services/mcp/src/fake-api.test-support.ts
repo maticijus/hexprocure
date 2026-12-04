@@ -42,12 +42,24 @@ export function fakeApi(routes: Record<string, Reply>) {
 
 export const created = (body: unknown, replayed = false) => ({ __write: true, status: 201, body, replayed });
 
-export async function connectTo(routes: Record<string, Reply>) {
+const WRITE_TOOLS = new Set(["draft_requisition", "submit_requisition", "record_receipt", "create_rfq", "send_rfq", "record_quote", "award_rfq", "draft_contract"]);
+
+/** Write tools require request_id. Tests that are not about that fill one in; `strict` sends exactly what the test wrote. */
+export async function connectTo(routes: Record<string, Reply>, { strict = false } = {}) {
   const fake = fakeApi(routes);
   const server = createServer(fake.api);
   const client = new Client({ name: "test", version: "0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
+  if (!strict) {
+    const send = client.callTool.bind(client);
+    let n = 0;
+    client.callTool = ((params: { name: string; arguments?: Record<string, unknown> }, ...rest: unknown[]) => {
+      const args = params.arguments ?? {};
+      const filled = WRITE_TOOLS.has(params.name) && !("request_id" in args) ? { ...args, request_id: `test-${++n}` } : args;
+      return (send as (...a: unknown[]) => unknown)({ ...params, arguments: filled }, ...rest);
+    }) as typeof client.callTool;
+  }
   return { client, ...fake };
 }
 

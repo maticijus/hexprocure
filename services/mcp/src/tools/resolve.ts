@@ -5,7 +5,7 @@ import { firstOptions, type Named, resolveNamed } from "../lookup.js";
 export interface MissingField {
   field: string;
   reason: string;
-  candidates?: Named[];
+  candidates?: (Named & { path?: string })[];
   suggestion?: unknown;
 }
 

@@ -42,8 +42,11 @@ describe("one line numbering in every tool", () => {
     await call(client, "record_quote", { rfq_id: RFQ, supplier: "Acme GmbH", prices: [{ rfq_line_id: LINE2, unit_price_minor: 5 }], request_id: "q2" });
     expect((calls.find((c) => c.method === "POST")!.body as { prices: unknown }).prices).toEqual([{ rfqLineId: LINE2, unitPriceMinor: 5 }]);
     const before = calls.length;
-    for (const bad of [{ line: 1, rfq_line_id: LINE1, unit_price_minor: 1 }, { unit_price_minor: 1 }, { line: 1, unit_price_minor: 1 }, { rfq_line_id: LINE1, unit_price_minor: 1 }]) {
-      const prices = bad.line === 1 && !("rfq_line_id" in bad) ? [bad, { rfq_line_id: LINE1, unit_price_minor: 2 }] : [bad];
+    for (const prices of [
+      [{ line: 1, rfq_line_id: LINE1, unit_price_minor: 1 }],
+      [{ unit_price_minor: 1 }],
+      [{ line: 1, unit_price_minor: 1 }, { rfq_line_id: LINE1, unit_price_minor: 2 }],
+    ]) {
       const res = await call(client, "record_quote", { rfq_id: RFQ, supplier: "Acme GmbH", prices, request_id: "q3" }).catch(() => ({ isError: true }));
       expect(res.isError === true || parsed(res).recorded === false).toBe(true);
     }

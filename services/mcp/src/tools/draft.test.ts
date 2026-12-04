@@ -52,13 +52,11 @@ describe("draft_requisition", () => {
     expect(out.notes.join(" ")).toMatch(/archived/i);
   });
 
-  it("uses a random idempotency key when no request_id is given, a new one per call", async () => {
-    const { client, calls } = await connectTo(routes());
-    await draft(client, { supplier: SUP, cost_center: CC, lines: [line] });
-    await draft(client, { supplier: SUP, cost_center: CC, lines: [line] });
-    const keys = calls.filter((c) => c.method === "POST").map((c) => c.idempotencyKey!);
-    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keys[0]).not.toBe(keys[1]);
+  it("requires a request_id and calls nothing without one", async () => {
+    const { client, calls } = await connectTo(routes(), { strict: true });
+    const res = await draft(client, { supplier: SUP, cost_center: CC, lines: [line] }).catch(() => ({ isError: true }));
+    expect(res.isError).toBe(true);
+    expect(calls).toHaveLength(0);
   });
 
   it("flags a replayed response", async () => {
