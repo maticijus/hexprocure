@@ -10,6 +10,7 @@ These come from the product as shipped. An idea that breaks one of them is a
 different product.
 
 1. **Drafts, never actions.** AI output is a proposal a human confirms. The LLM never approves, orders, pays, or changes a state machine.
+   This rule is about the LLM embedded in HexProcure. External agents are a different case: an agent that holds an API token acts through scoped tokens (`docs/api-contract.md`), with an operator-set per-order and daily spend limit that auto-approves small orders, the normal approval rules above it, and every write attributed to the token in the audit trail.
 2. **Deterministic core stays deterministic.** Matching, budgets, approval routing, money arithmetic stay in `src/domain` with zero AI. AI feeds inputs into them or explains their outputs.
 3. **Schema at the boundary.** Every LLM response is validated against a JSON schema and normalized in a pure domain function before anything else touches it. Free text from the model is display-only.
 4. **Documents are untrusted input.** Invoice text, supplier emails and attachments can contain injected instructions. Prompts put them in a data role, structured outputs constrain what comes back, and the model is never given a tool that changes state.

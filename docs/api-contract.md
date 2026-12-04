@@ -12,10 +12,30 @@ List routes take `limit` (1 to 100, default 50) and `offset` (default 0) and ans
 - `POST /auth/register` - body `{ name, email, password }`. Creates a REQUESTER. 403 when self-registration is disabled (`ALLOW_SELF_REGISTRATION`; in production it must be `true`).
 - `POST /auth/login` - body `{ email, password }`. Sets the session cookie. Rate limited per IP and per account.
 - `POST /auth/logout` - revokes the session behind the current cookie (`sessions.revoked_at`) and clears the cookie. Always 200, also without a session.
-- `GET /auth/tokens` - ADMIN only. Lists the caller's API tokens.
-- `POST /auth/tokens` - ADMIN only. Body `{ name }`. Returns the token once (stored as a SHA-256 hash).
+- `GET /auth/tokens` - ADMIN only. Lists the caller's API tokens and every agent token, with kind, label, scopes and auto-approve limits.
+- `POST /auth/tokens` - ADMIN only. Body `{ name }` creates a plain user token (scope `legacy:full`, the owner's whole role, as before). Add `kind: "agent"`, `agentLabel`, `scopes`, optional `autoApprove: { limitMinor, dailyLimitMinor, currency }` and optional `ownerUserId` (the user whose role bounds the token; default the caller) for an agent token. Unknown scopes, limits on a non-agent token, `legacy:full` as input, non-positive or non-integer limits, limits above 2147483647, a daily limit below the per-order limit and an unsupported currency all give 400. Returns the token once (stored as a SHA-256 hash).
 - `DELETE /auth/tokens/:id` - ADMIN only. Revokes the token.
 - `POST /users/:id/sessions/revoke` - ADMIN only (403 otherwise; 400 on a malformed id, 404 for an unknown user). Revokes every live session of that user, writes an `audit_events` row with action `SESSIONS_REVOKED`. Response: `{ ok: true, revoked: <count> }`.
+
+### Agent tokens, scopes and auto-approval
+A token request needs the scope for its resource and method, checked once in `getActor`. The effective permission is the owner's role AND the token's scopes: a scope never grants what the role forbids. Session requests are not scoped. A token request never falls back to a cookie. A missing scope gives 403 `FORBIDDEN` naming it. Paths with no scope (approvals, budgets, approval rules, auth, users, licence, integrations, attachments, order templates) are closed to every scoped token. Tokens created before scopes carry `legacy:full` and behave exactly as before.
+
+| Scope | Covers |
+|---|---|
+| `requisitions:read` / `requisitions:write` | `/requisitions*` (not `/order`); read also covers `GET /cost-centers` and `GET /meta/*` |
+| `purchase-orders:read` / `purchase-orders:write` | `/purchase-orders*` and `POST /requisitions/:id/order`; write also lets auto-approval order |
+| `receipts:write` | `POST /purchase-orders/:id/receipts` |
+| `invoices:read` / `invoices:write` | `/invoices*` |
+| `suppliers:read` | `GET /suppliers*` |
+| `analytics:read` | `GET /analytics/*` |
+| `sourcing:read` / `sourcing:write`, `contracts:read` / `contracts:write` | `/sourcing*`, `/contracts*` |
+| `master-data:write` | writes to `/suppliers*` and `/cost-centers*` (incl. CSV import) |
+
+Auto-approve (agent tokens only; set by an ADMIN; all three limit fields or none). When an agent token submits a requisition, it is approved without a human and ordered when all hold: the requisition currency equals the token currency; total <= per-order limit; total plus the token's auto-approved total of the last 24 hours <= daily limit; the token holds `purchase-orders:write`; the budget check a human order faces passes. Then the approval steps are recorded as approved with no deciding user, the PO is created in the same transaction (same locks, budget reservation and uniqueness rules), and the response is `{ status: "ORDERED", autoApproved: true, purchaseOrderId, ... }`. Otherwise the requisition is submitted and follows the normal approval rules, unchanged. The decision runs under a row lock on the token, so concurrent submits cannot pass the daily cap together. The auto-approval spends the owner-independent authority an ADMIN delegated via the limits; it needs no ordering role on the owner.
+
+Audit: every write made with a token adds `token: { id, kind, label }` to the `audit_events` payload. Auto-approvals write `REQUISITION_AUTO_APPROVED` with total, currency, limit, daily limit and spent-today.
+
+`Idempotency-Key` (token requests only, max 200 characters): on `POST /requisitions`, `/requisitions/:id/submit`, `/requisitions/:id/order`, `/purchase-orders/:id/receipts` and `/invoices`, a retry with the same key from the same token returns the first successful response (header `Idempotent-Replay: true`) instead of acting again. The same key on a different method, path or body gives 422; a retry while the first is running gives 409. Failed requests are not stored, so a corrected retry with the same key runs.
 
 A session cookie is accepted only while its `sessions` row exists, is not revoked and has not expired; otherwise the request fails with 403.
 

@@ -27,7 +27,9 @@ export function middleware(request: NextRequest) {
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
-  if (!request.cookies.get("hexprocure_session")?.value) {
+  // a token request carries no cookie; getActor verifies it and enforces its scopes
+  const bearer = pathname.startsWith("/api/") && (request.headers.get("authorization") ?? "").startsWith("Bearer hxp_");
+  if (!bearer && !request.cookies.get("hexprocure_session")?.value) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         { error: { code: "FORBIDDEN", message: "Authentication required" } },
