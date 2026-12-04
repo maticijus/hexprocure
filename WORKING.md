@@ -6,6 +6,13 @@ Protocol: ~/.claude/rules/common/parallel-sessions.md
 ## Active claims
 <!-- newest first; empty when the repo is free -->
 
+- **owner:** claude-fable lead (session 6, in-session Sonnet lanes)
+  **machine:** local-mac
+  **scope:** main plus lane worktrees ../hexprocure-<lane>: i18n catalog, token scopes and agent auto-approve, sourcing, contracts, MCP write tools, pirate locale, ORO research doc
+  **started:** 2026-12-04T09:22:19Z
+  **heartbeat:** 2026-12-04T09:22:19Z
+  **next:** wave 1 (i18n, token scopes, ORO research), then sourcing and contracts, then MCP writes and pirate pack, then demo video in hexmotion
+
 ## History
 - 2026-10-22 claude-fable (session 5): merged QBO vendor mapping (0011), master data API, admin UI and CSV import (0012, 0013), read-only MCP server in services/mcp plus GET read routes; full suite 67 files, Playwright 12/12; next: write tools for the MCP server once token scopes exist, master-data import for budgets and rules.
 - 2026-10-22 claude-fable: pricing docs aligned to vendor-page prices (Team 79 EUR, Business 249 EUR), connectors marked built vs planned; next lanes proposed: QBO vendor mapping, master-data API.
