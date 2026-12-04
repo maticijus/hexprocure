@@ -79,12 +79,14 @@ const MAX_DETAIL_KEYS = 8;
 const MAX_DETAIL_CHARS = 120;
 const idKey = (key: string, value: unknown): value is string => key.endsWith("Id") && typeof value === "string" && isUuid(value);
 
-/** Plain text for a payload value. Objects and lists read as "key: value" pairs, and ids inside them are left out. */
+const isEmpty = (v: unknown) => v === null || v === undefined || v === false;
+
+/** Plain text for a payload value. Objects and lists read as "key: value" pairs (raw keys); ids, empty and false values are left out. */
 function plain(value: unknown): string {
   if (Array.isArray(value)) return value.map(plain).filter(Boolean).join(", ");
   if (value !== null && typeof value === "object") {
     return Object.entries(value)
-      .filter(([k, v]) => !idKey(k, v))
+      .filter(([k, v]) => !idKey(k, v) && !isEmpty(v))
       .map(([k, v]) => `${k}: ${plain(v)}`)
       .join(", ");
   }
@@ -99,12 +101,13 @@ function shorten(text: string): string {
   return `${(cut > MAX_DETAIL_CHARS / 3 ? head.slice(0, cut) : head).replace(/[,\s]+$/, "")}…`;
 }
 
-/** Drops anything secret-looking, shows an id key as the name it points to (or leaves it out), and writes the rest as short plain text. */
+/** Drops anything secret-looking, empty or false; shows an id key as the name it points to (or leaves it out); writes the rest as short plain text.
+ *  Keys stay raw: the API is never translated or renamed. The page labels them (see audit-detail-display). */
 export function publicDetail(payload: Record<string, unknown> | null, names: Map<string, string> = new Map()): Record<string, string> {
   if (!payload) return {};
   return Object.fromEntries(
     Object.entries(payload)
-      .filter(([key]) => !SECRET_KEY.test(key))
+      .filter(([key, value]) => !SECRET_KEY.test(key) && !isEmpty(value))
       .flatMap(([key, value]): [string, string][] => {
         if (idKey(key, value)) return names.has(value) ? [[key, names.get(value)!]] : [];
         return [[key, shorten(plain(value))]];

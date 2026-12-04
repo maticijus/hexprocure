@@ -7,7 +7,7 @@ const B = "22222222-2222-4222-8222-222222222222";
 describe("publicDetail", () => {
   it("shows the name behind an id key and drops an id it cannot name", () => {
     const names = new Map([[A, "Harbor Rope Co"]]);
-    expect(publicDetail({ supplierId: A, quoteId: B, total: 5 }, names)).toEqual({ supplierId: "Harbor Rope Co", total: "5" });
+    expect(publicDetail({ supplierId: A, quoteId: B, count: 5 }, names)).toEqual({ supplierId: "Harbor Rope Co", count: "5" });
   });
 
   it("writes nested objects and lists as key: value pairs, never raw JSON", () => {
@@ -28,5 +28,12 @@ describe("publicDetail", () => {
     expect(out.endsWith("…")).toBe(true);
     expect(out.length).toBeLessThanOrEqual(121);
     expect(out.slice(0, -1)).toMatch(/scope\d+:write$/);
+  });
+});
+
+describe("publicDetail omits empty values", () => {
+  it("leaves out null and false values, top level and nested, and keeps raw keys", () => {
+    const out = publicDetail({ replaced: false, previousValidUntil: null, validUntil: "2027-12-31", limitMinor: 500, nested: { a: null, b: false, c: 1 } });
+    expect(out).toEqual({ validUntil: "2027-12-31", limitMinor: "500", nested: "c: 1" });
   });
 });
