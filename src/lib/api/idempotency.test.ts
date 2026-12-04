@@ -8,6 +8,9 @@ import { createApiToken } from "@/lib/services/api-tokens";
 import { GET as listReqsGet, POST as createReq } from "@/app/api/v1/requisitions/route";
 import { POST as sendPo } from "@/app/api/v1/purchase-orders/[id]/send/route";
 import { POST as submit } from "@/app/api/v1/requisitions/[id]/submit/route";
+import { POST as createRfq } from "@/app/api/v1/rfqs/route";
+import { POST as sendRfq } from "@/app/api/v1/rfqs/[id]/send/route";
+import { supportsIdempotency } from "./idempotency";
 
 beforeEach(async () => {
   await truncateAll();
@@ -169,4 +172,26 @@ describe("Idempotency-Key", () => {
 
 afterAll(async () => {
   await pool.end();
+});
+
+describe("sending an RFQ", () => {
+  it("is a supported idempotent route", () => {
+    expect(supportsIdempotency("POST", "/rfqs/abc/send")).toBe(true);
+    expect(supportsIdempotency("POST", "/rfqs/abc/close")).toBe(false);
+  });
+
+  it("replays a retry with the same key instead of acting twice", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "b", userId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["sourcing:write", "sourcing:read"] });
+    const created = await createRfq(
+      bearerRequest(plaintext, "POST", { title: "Monitors", lines: [{ description: "27 inch", quantity: 3 }], supplierIds: [s.supplier.id] }, "http://x/api/v1/rfqs"),
+    );
+    const { id } = await created.json();
+    const send = () => sendRfq(bearerRequest(plaintext, "POST", undefined, `http://x/api/v1/rfqs/${id}/send`, { "idempotency-key": "send-1" }), idParams(id));
+    const first = await send();
+    expect(first.status).toBe(200);
+    const again = await send();
+    expect(again.status).toBe(200);
+    expect(again.headers.get("idempotent-replay")).toBe("true");
+  });
 });
