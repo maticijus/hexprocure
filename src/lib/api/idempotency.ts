@@ -19,6 +19,7 @@ const SUPPORTED: readonly (readonly [string, string])[] = [
   ["POST", "/invoices"],
   ["POST", "/rfqs"],
   ["POST", "/rfqs/:id/quotes"],
+  ["POST", "/rfqs/:id/send"],
   ["POST", "/rfqs/:id/award"],
   ["POST", "/contracts"],
 ];
