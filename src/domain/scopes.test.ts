@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { SCOPES, LEGACY_FULL_SCOPE, isKnownScope, requiredScope, tokenAllows } from "./scopes";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { SCOPES, LEGACY_FULL_SCOPE, ROUTE_SCOPES, hasRouteEntry, isKnownScope, requiredScope, tokenAllows } from "./scopes";
 
 describe("scope list", () => {
   it("is the fixed list", () => {
@@ -20,30 +22,31 @@ describe("scope list", () => {
 describe("requiredScope", () => {
   it.each([
     ["GET", "/requisitions", "requisitions:read"],
+    ["HEAD", "/requisitions", "requisitions:read"],
     ["POST", "/requisitions", "requisitions:write"],
     ["POST", "/requisitions/abc/submit", "requisitions:write"],
     ["POST", "/requisitions/abc/order", "purchase-orders:write"],
     ["GET", "/purchase-orders/abc/pdf", "purchase-orders:read"],
     ["POST", "/purchase-orders/abc/send", "purchase-orders:write"],
     ["POST", "/purchase-orders/abc/receipts", "receipts:write"],
-    ["GET", "/purchase-orders/abc/receipts", "purchase-orders:read"],
     ["GET", "/invoices/abc", "invoices:read"],
-    ["POST", "/invoices/abc/approve", "invoices:write"],
+    ["POST", "/invoices/abc/match", "invoices:write"],
     ["GET", "/suppliers", "suppliers:read"],
+    ["GET", "/suppliers/abc", "suppliers:read"],
     ["POST", "/suppliers", "master-data:write"],
     ["POST", "/suppliers/import", "master-data:write"],
     ["PATCH", "/cost-centers/abc", "master-data:write"],
     ["GET", "/cost-centers", "requisitions:read"],
     ["GET", "/meta/options", "requisitions:read"],
     ["GET", "/analytics/spend", "analytics:read"],
-    ["GET", "/sourcing/rfqs", "sourcing:read"],
-    ["POST", "/contracts", "contracts:write"],
   ])("%s %s -> %s", (method, path, scope) => {
     expect(requiredScope(method, path)).toBe(scope);
   });
 
   it.each([
     ["POST", "/approvals/abc/decide"],
+    ["POST", "/invoices/abc/approve"],
+    ["POST", "/purchase-orders/abc/cancel"],
     ["PATCH", "/approval-rules/abc"],
     ["POST", "/budgets"],
     ["GET", "/budgets"],
@@ -56,8 +59,63 @@ describe("requiredScope", () => {
     ["POST", "/order-templates/run"],
     ["GET", "/nothing-here"],
     ["GET", ""],
+    ["OPTIONS", "/requisitions"],
+    ["DELETE", "/requisitions/abc"],
+    ["POST", "/requisitions/abc/anything"],
+    ["POST", "/invoices/abc/approve/extra"],
+    ["GET", "/requisitions/abc/submit"],
   ])("%s %s has no scope (denied for scoped tokens)", (method, path) => {
     expect(requiredScope(method, path)).toBeNull();
+  });
+
+  it("every scope in the list is reachable through some route", () => {
+    const used = new Set(ROUTE_SCOPES.map(([, , scope]) => scope));
+    for (const scope of SCOPES.filter((x) => !x.startsWith("sourcing") && !x.startsWith("contracts"))) {
+      expect(used.has(scope)).toBe(true);
+    }
+  });
+});
+
+describe("route table covers every route in the app", () => {
+  const root = join(process.cwd(), "src/app/api/v1");
+  const METHODS = "GET|POST|PUT|PATCH|DELETE";
+
+  function walk(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) return walk(full);
+      return name === "route.ts" ? [full] : [];
+    });
+  }
+
+  function methodsOf(source: string): string[] {
+    const found = new Set<string>();
+    for (const m of source.matchAll(new RegExp(`export (?:async )?function (${METHODS})\\b`, "g"))) found.add(m[1]);
+    for (const m of source.matchAll(new RegExp(`export const (${METHODS})\\s*=`, "g"))) found.add(m[1]);
+    for (const m of source.matchAll(/export const \{([^}]*)\}\s*=/g)) {
+      for (const name of m[1].split(",")) if (new RegExp(`^(${METHODS})$`).test(name.trim())) found.add(name.trim());
+    }
+    return [...found];
+  }
+
+  const routes = walk(root).flatMap((file) => {
+    const path = "/" + relative(root, file).replace(/\/route\.ts$/, "").replace(/\[[^\]]+\]/g, ":id");
+    return methodsOf(readFileSync(file, "utf8")).map((method) => [method, path] as const);
+  });
+
+  it("finds the routes", () => {
+    expect(routes.length).toBeGreaterThan(40);
+  });
+
+  it.each(routes)("%s %s has an explicit entry (a scope, or null for never)", (method, path) => {
+    expect(hasRouteEntry(method, path)).toBe(true);
+  });
+
+  it("has no entry for a route that does not exist", () => {
+    const real = new Set(routes.map(([m, p]) => `${m} ${p}`));
+    for (const [method, path] of ROUTE_SCOPES.map(([m, p]) => [m, p] as const)) {
+      expect(real.has(`${method} ${path}`), `${method} ${path}`).toBe(true);
+    }
   });
 });
 
@@ -75,5 +133,6 @@ describe("tokenAllows", () => {
   });
   it("denies unmapped paths for scoped tokens", () => {
     expect(tokenAllows([...SCOPES], "POST", "/approvals/x/decide")).toBe(false);
+    expect(tokenAllows([...SCOPES], "POST", "/invoices/x/approve")).toBe(false);
   });
 });

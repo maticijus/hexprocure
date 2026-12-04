@@ -14,7 +14,7 @@ beforeEach(async () => {
 async function setup() {
   const s = await seedOrg();
   const { plaintext } = await createApiToken({
-    name: "b", userId: s.requester.id, kind: "agent", agentLabel: "Bot",
+    name: "b", userId: s.manager.id, kind: "agent", agentLabel: "Bot",
     scopes: ["requisitions:write", "purchase-orders:write"],
     autoApprove: { limitMinor: 10_000, dailyLimitMinor: 20_000, currency: "EUR" },
   });
@@ -60,7 +60,7 @@ describe("Idempotency-Key", () => {
 
   it("a retried submit returns the same result and orders once", async () => {
     const { s, plaintext } = await setup();
-    const r = await createRequisitionWithLine(s.requester.id, s.supplier.id, s.cc.id, 1, 5_000);
+    const r = await createRequisitionWithLine(s.manager.id, s.supplier.id, s.cc.id, 1, 5_000);
     const go = () => submit(bearerRequest(plaintext, "POST", undefined, `http://x/api/v1/requisitions/${r.id}/submit`, { "idempotency-key": "s1" }), idParams(r.id));
     const a = await go();
     const b = await go();

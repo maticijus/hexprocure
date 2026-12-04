@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db, pool } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { apiTokens, auditEvents, users } from "@/lib/db/schema";
 import { sql } from "drizzle-orm";
 import { seedOrg, truncateAll, createRequisitionWithLine } from "@/lib/testing/seed";
 import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
@@ -8,6 +8,7 @@ import { createApiToken } from "@/lib/services/api-tokens";
 import { GET as listReqs, POST as createReq } from "@/app/api/v1/requisitions/route";
 import { POST as orderReq } from "@/app/api/v1/requisitions/[id]/order/route";
 import { GET as listTokens, POST as mintToken } from "@/app/api/v1/auth/tokens/route";
+import { POST as approveInvoice } from "@/app/api/v1/invoices/[id]/approve/route";
 import { POST as decide } from "@/app/api/v1/approvals/[id]/decide/route";
 
 const url = (p: string) => `http://x/api/v1${p}`;
@@ -47,6 +48,8 @@ describe("scope guard", () => {
     expect((await mintToken(bearerRequest(t, "POST", { name: "x" }, url("/auth/tokens")))).status).toBe(403);
     const res = await decide(bearerRequest(t, "POST", { decision: "approve" }, url("/approvals/x/decide")), idParams(s.rules[0].id));
     expect(res.status).toBe(403);
+    const inv = await approveInvoice(bearerRequest(t, "POST", {}, url("/invoices/x/approve")), idParams(s.rules[0].id));
+    expect(inv.status).toBe(403);
   });
 
   it("a scope never grants more than the owner's role", async () => {
@@ -78,6 +81,42 @@ describe("scope guard", () => {
 });
 
 describe("minting agent tokens", () => {
+  it("refuses ownerUserId on a non-agent token, so no one can mint a legacy token for another user", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const res = await mintToken(apiRequest(cookie, "POST", { name: "x", ownerUserId: s.manager.id }, url("/auth/tokens")));
+    expect(res.status).toBe(400);
+    expect(await db.select().from(apiTokens)).toHaveLength(0);
+  });
+
+  it("refuses ownerUserId for a user that does not exist", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const res = await mintToken(apiRequest(cookie, "POST", { name: "x", kind: "agent", agentLabel: "B", scopes: ["analytics:read"], ownerUserId: crypto.randomUUID() }, url("/auth/tokens")));
+    expect(res.status).toBe(404);
+  });
+
+  it("builds the token from named fields only: a smuggled userId or createdBy is ignored", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const [admin] = await db.select().from(users).where(sql`${users.role} = 'ADMIN'`);
+    const res = await mintToken(apiRequest(cookie, "POST", { name: "x", userId: s.manager.id, createdBy: s.manager.id, revokedAt: null, scopes: ["analytics:read"] }, url("/auth/tokens")));
+    expect(res.status).toBe(201);
+    const [row] = await db.select().from(apiTokens);
+    expect(row).toMatchObject({ userId: admin.id, createdBy: admin.id, scopes: ["analytics:read"] });
+  });
+
+  it("rejects auto-approve limits when the owner may not create purchase orders", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const limits = { limitMinor: 100, dailyLimitMinor: 200, currency: "EUR" };
+    const res = await mintToken(apiRequest(cookie, "POST", { ...body, ownerUserId: s.requester.id, autoApprove: limits }, url("/auth/tokens")));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/purchase order/i);
+    const ok = await mintToken(apiRequest(cookie, "POST", { ...body, ownerUserId: s.manager.id, autoApprove: limits }, url("/auth/tokens")));
+    expect(ok.status).toBe(201);
+  });
+
   const body = { name: "bot", kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] };
 
   it("only an ADMIN session can", async () => {
@@ -99,11 +138,18 @@ describe("minting agent tokens", () => {
     expect((await mintToken(apiRequest(cookie, "POST", limited, url("/auth/tokens")))).status).toBe(400);
   });
 
-  it("can set an owner with a lower role, and lists agent tokens", async () => {
+  it("can set an owner with a lower role, records who minted it and audits it", async () => {
     const s = await seedOrg();
     const cookie = await sessionCookie("ADMIN");
+    const [admin] = await db.select().from(users).where(sql`${users.role} = 'ADMIN'`);
     const res = await mintToken(apiRequest(cookie, "POST", { ...body, ownerUserId: s.manager.id }, url("/auth/tokens")));
     expect(res.status).toBe(201);
+    const { id } = await res.json();
+    const [row] = await db.select().from(apiTokens).where(sql`${apiTokens.id} = ${id}`);
+    expect(row).toMatchObject({ userId: s.manager.id, createdBy: admin.id });
+    const [ev] = await db.select().from(auditEvents).where(sql`${auditEvents.entityId} = ${id}`);
+    expect(ev).toMatchObject({ action: "API_TOKEN_CREATED", actorUserId: admin.id });
+    expect(ev.payload).toMatchObject({ ownerUserId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] });
     const list = await (await listTokens(apiRequest(cookie, "GET", undefined, url("/auth/tokens")))).json();
     expect(list.tokens[0]).toMatchObject({ kind: "agent", agentLabel: "Bot", scopes: ["requisitions:read"] });
   });

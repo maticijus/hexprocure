@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
-import { approvals, auditEvents, budgetReservations, budgets, purchaseOrders, requisitions } from "@/lib/db/schema";
+import { users, approvals, auditEvents, budgetReservations, budgets, purchaseOrders, requisitions } from "@/lib/db/schema";
 import { seedOrg, createRequisitionWithLine, truncateAll } from "@/lib/testing/seed";
 import { bearerRequest } from "@/lib/testing/api";
 import { createApiToken, verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
 import { submitRequisition } from "@/lib/services/p2p";
+import { createPurchaseOrderInTx } from "@/lib/services/p2p/purchase-orders";
 import { POST as createReq } from "@/app/api/v1/requisitions/route";
 
 beforeEach(async () => {
@@ -16,7 +17,7 @@ type Org = Awaited<ReturnType<typeof seedOrg>>;
 
 async function agent(s: Org, over: { scopes?: string[]; currency?: string; limit?: number; daily?: number } = {}) {
   const { plaintext } = await createApiToken({
-    name: "bot", userId: s.requester.id, kind: "agent", agentLabel: "Buyer Bot",
+    name: "bot", userId: s.manager.id, kind: "agent", agentLabel: "Buyer Bot",
     scopes: over.scopes ?? ["requisitions:write", "purchase-orders:write"],
     autoApprove: { limitMinor: over.limit ?? 10_000, dailyLimitMinor: over.daily ?? 15_000, currency: over.currency ?? "EUR" },
   });
@@ -24,8 +25,8 @@ async function agent(s: Org, over: { scopes?: string[]; currency?: string; limit
   return { token, plaintext };
 }
 
-const reqOf = (s: Org, totalMinor: number) => createRequisitionWithLine(s.requester.id, s.supplier.id, s.cc.id, 1, totalMinor);
-const submit = (s: Org, id: string, token: TokenContext | null) => submitRequisition(id, s.requester.id, token);
+const reqOf = (s: Org, totalMinor: number) => createRequisitionWithLine(s.manager.id, s.supplier.id, s.cc.id, 1, totalMinor);
+const submit = (s: Org, id: string, token: TokenContext | null) => submitRequisition(id, s.manager.id, token);
 
 describe("agent auto-approval", () => {
   it("approves under the limit, orders it, reserves budget and audits the decision", async () => {
@@ -79,7 +80,7 @@ describe("agent auto-approval", () => {
   it("a human and a user token are unaffected", async () => {
     const s = await seedOrg();
     expect((await submit(s, (await reqOf(s, 100)).id, null)).status).toBe("SUBMITTED");
-    const { plaintext } = await createApiToken({ name: "u", userId: s.requester.id });
+    const { plaintext } = await createApiToken({ name: "u", userId: s.manager.id });
     const t = (await verifyApiToken(plaintext))!.token;
     expect((await submit(s, (await reqOf(s, 100)).id, t)).status).toBe("SUBMITTED");
   });
@@ -120,6 +121,25 @@ describe("agent auto-approval", () => {
     const settled = await Promise.allSettled([submit(s, r.id, token), submit(s, r.id, token)]);
     expect(settled.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(await db.select().from(purchaseOrders)).toHaveLength(1);
+  });
+});
+
+describe("owner role", () => {
+  it("an owner demoted after minting falls back to normal approval and no PO is created", async () => {
+    const s = await seedOrg();
+    const { token } = await agent(s);
+    await db.update(users).set({ role: "REQUESTER" }).where(eq(users.id, s.manager.id));
+    const r = await reqOf(s, 5_000);
+    expect((await submit(s, r.id, token)).status).toBe("SUBMITTED");
+    expect(await db.select().from(purchaseOrders)).toHaveLength(0);
+  });
+
+  it("createPurchaseOrderInTx itself refuses an actor without order rights", async () => {
+    const s = await seedOrg();
+    const r = await reqOf(s, 5_000);
+    await db.update(requisitions).set({ status: "APPROVED" }).where(eq(requisitions.id, r.id));
+    await expect(db.transaction((tx) => createPurchaseOrderInTx(tx, r.id, s.requester.id))).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await db.select().from(purchaseOrders)).toHaveLength(0);
   });
 });
 
