@@ -82,7 +82,7 @@ export function registerRequisitionTools(server: McpServer, client: ApiClient) {
   registerRead(
     server,
     "get_request_status",
-    "One answer to \"what is blocking this request\" for a requisition id: its status, the approver role that must act and since when, the budget state, the linked purchase order, receipts and invoices with their match status, and a next_action (SUBMIT, WAIT_FOR_APPROVAL, PLACE_ORDER, RECEIVE_GOODS, WAIT_FOR_INVOICE, RESOLVE_INVOICE_EXCEPTION, DONE, REJECTED). Read-only.",
+    "One answer to \"what is blocking this request\" for a requisition id: its status, the approver role that must act and since when, the budget state, the linked purchase order, receipts and invoices with their match status, and a next_action (SUBMIT, WAIT_FOR_APPROVAL, PLACE_ORDER, RECEIVE_GOODS, WAIT_FOR_INVOICE, RESOLVE_INVOICE_EXCEPTION, DONE, REJECTED). Read-only. Sections your token may not read (purchase order, receipts, invoices) come back as \"not_permitted\"; the budget is only a budgetBlocked true/false, never figures. next_action is still correct.",
     { requisition_id: uuid },
     async (a) => {
       const status = (await client.get(`/requisitions/${a.requisition_id}/status`)) as { nextAction?: string };

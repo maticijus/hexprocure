@@ -1,3 +1,5 @@
+import { LEGACY_FULL_SCOPE } from "./scopes";
+
 export type NextAction =
   | "SUBMIT"
   | "WAIT_FOR_APPROVAL"
@@ -56,4 +58,19 @@ export function currentApproval(steps: readonly ApprovalStepFacts[], submittedAt
   if (index < 0) return null;
   const previous = ordered[index - 1]?.decidedAt ?? submittedAt;
   return { approverRole: ordered[index].approverRole, sequence: ordered[index].sequence, since: previous };
+}
+
+export interface StatusAccess {
+  purchaseOrders: boolean;
+  invoices: boolean;
+  budgetAmounts: boolean;
+}
+
+/** What the status answer may show its caller. `scopes` is null for a session user, who keeps
+ *  the same open reads as the detail pages. A scoped token sees purchase orders and receipts
+ *  only with purchase-orders:read, invoices only with invoices:read, and never budget figures
+ *  (budgets are closed to scoped tokens); legacy:full behaves as before scopes existed. */
+export function statusAccess(scopes: readonly string[] | null): StatusAccess {
+  if (scopes === null || scopes.includes(LEGACY_FULL_SCOPE)) return { purchaseOrders: true, invoices: true, budgetAmounts: true };
+  return { purchaseOrders: scopes.includes("purchase-orders:read"), invoices: scopes.includes("invoices:read"), budgetAmounts: false };
 }

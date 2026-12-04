@@ -12,7 +12,7 @@ import {
   requisitionLines,
   requisitions,
 } from "@/lib/db/schema";
-import { currentApproval, nextAction } from "@/domain/request-status";
+import { currentApproval, nextAction, type StatusAccess } from "@/domain/request-status";
 import { assertUuid } from "./reads";
 import { DomainError } from "./p2p/shared";
 
@@ -66,7 +66,7 @@ async function purchaseOrderFacts(requisitionId: string) {
 
 /** One answer to "what is blocking this request": status, who must approve and since when,
  *  budget, the linked purchase order, receipts and invoices, and the single next action. */
-export async function getRequestStatus(requisitionId: string) {
+export async function getRequestStatus(requisitionId: string, access: StatusAccess) {
   assertUuid(requisitionId);
   const [req] = await db.select().from(requisitions).where(eq(requisitions.id, requisitionId));
   if (!req) throw new DomainError("NOT_FOUND", "Requisition not found");
@@ -82,6 +82,10 @@ export async function getRequestStatus(requisitionId: string) {
   const { purchaseOrder, receiptRows, invoiceRows } = await purchaseOrderFacts(req.id);
   const pending = req.status === "SUBMITTED" ? currentApproval(steps, submitted?.at ?? req.createdAt) : null;
 
+  const budget = await budgetState(req.costCenterId, totalMinor);
+  const open = req.status === "DRAFT" || req.status === "SUBMITTED" || req.status === "APPROVED";
+  const hidden = "not_permitted" as const;
+
   return {
     requisitionId: req.id,
     status: req.status,
@@ -93,9 +97,9 @@ export async function getRequestStatus(requisitionId: string) {
       invoiceStatuses: invoiceRows.map((i) => i.status),
     }),
     pendingApproval: pending,
-    budget: await budgetState(req.costCenterId, totalMinor),
-    purchaseOrder,
-    receipts: receiptRows,
-    invoices: invoiceRows.map((i) => ({ id: i.id, number: i.number, status: i.status, exceptionCount: i.exceptions.length })),
+    budget: access.budgetAmounts ? budget : { budgetBlocked: open && !budget?.fitsRequisition },
+    purchaseOrder: access.purchaseOrders ? purchaseOrder : hidden,
+    receipts: access.purchaseOrders ? receiptRows : hidden,
+    invoices: !access.invoices ? hidden : invoiceRows.map((i) => ({ id: i.id, number: i.number, status: i.status, exceptionCount: i.exceptions.length })),
   };
 }

@@ -44,7 +44,9 @@ describe("GET /auth/tokens/me", () => {
   it("has no autoApprove block for a token without limits, and a null expiry when none is set", async () => {
     const s = await seedOrg();
     const { plaintext } = await createApiToken({ name: "u", userId: s.manager.id, scopes: ["invoices:read"] });
+    await createApiToken({ name: "someone else", userId: s.finance.id, kind: "agent", agentLabel: "Other Bot", scopes: ["invoices:read"] });
     const body = await (await call(plaintext)).json();
+    expect(JSON.stringify(body)).not.toContain("Other Bot");
     expect(body).toMatchObject({ kind: "user", label: null, autoApprove: null, expiresAt: null });
   });
 
