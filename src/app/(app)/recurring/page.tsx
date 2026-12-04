@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { enumLabel, t } from "@/lib/i18n";
 
 interface TemplateRow {
@@ -19,7 +20,7 @@ const labelCls = "block text-sm font-medium text-gray-700";
 export default function RecurringPage() {
   const router = useRouter();
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
-  const [options, setOptions] = useState<{ suppliers: { id: string; name: string }[]; costCenters: { id: string; name: string }[] }>({ suppliers: [], costCenters: [] });
+  const [options, setOptions] = useState<{ suppliers: { id: string; name: string }[]; costCenters: { id: string; name: string }[]; categories: CategoryOption[] }>({ suppliers: [], costCenters: [], categories: [] });
   const [form, setForm] = useState({
     name: "",
     supplierId: "",
@@ -27,6 +28,7 @@ export default function RecurringPage() {
     cadence: "MONTHLY",
     nextRunDate: new Date().toISOString().slice(0, 10),
     description: "",
+    categoryId: "",
     quantity: 1,
     unitPriceMinor: "",
   });
@@ -51,7 +53,7 @@ export default function RecurringPage() {
   useEffect(() => {
     fetch("/api/v1/meta/options")
       .then((r) => r.json())
-      .then(setOptions)
+      .then((d) => setOptions({ ...d, categories: d.categories ?? [] }))
       .catch(() => {});
   }, []);
 
@@ -70,6 +72,7 @@ export default function RecurringPage() {
         lines: [
           {
             description: form.description,
+            categoryId: form.categoryId || undefined,
             quantity: form.quantity,
             unitPriceMinor: Math.round(parseFloat(form.unitPriceMinor || "0") * 100),
           },
@@ -176,6 +179,10 @@ export default function RecurringPage() {
         <label className={labelCls}>
           {t("recurring.line_description")}
           <input required value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputCls} />
+        </label>
+        <label className={labelCls}>
+          {t("categories.category")}
+          <CategorySelect value={form.categoryId} categories={options.categories} onChange={(categoryId) => setForm({ ...form, categoryId })} />
         </label>
         <div className="grid grid-cols-2 gap-4">
           <label className={labelCls}>

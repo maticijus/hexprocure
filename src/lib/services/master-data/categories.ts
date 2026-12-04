@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { categories, categorySuppliers, suppliers, users } from "@/lib/db/schema";
 import { BodyReader, definedOnly } from "@/lib/api/validate";
@@ -190,12 +191,16 @@ export async function listAllCategorySuppliers() {
 }
 
 export async function listSupplierCategories(supplierId: string) {
-  return db
-    .select({ categoryId: categories.id, name: categories.name, preferred: categorySuppliers.preferred })
+  const parent = alias(categories, "parent");
+  const rows = await db
+    .select({ categoryId: categories.id, name: categories.name, parentName: parent.name, preferred: categorySuppliers.preferred })
     .from(categorySuppliers)
     .innerJoin(categories, eq(categories.id, categorySuppliers.categoryId))
-    .where(and(eq(categorySuppliers.supplierId, supplierId), isNull(categories.archivedAt)))
-    .orderBy(asc(categories.name));
+    .leftJoin(parent, eq(parent.id, categories.parentId))
+    .where(and(eq(categorySuppliers.supplierId, supplierId), isNull(categories.archivedAt)));
+  return rows
+    .map((r) => ({ categoryId: r.categoryId, name: r.parentName ? `${r.parentName} / ${r.name}` : r.name, preferred: r.preferred }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function assertActiveSuppliers(tx: DbOrTx, ids: string[]): Promise<void> {
@@ -260,6 +265,7 @@ export async function listPickableCategories() {
     .map((r) => ({
       id: r.id,
       name: r.parentId && names.has(r.parentId) ? `${names.get(r.parentId)} / ${r.name}` : r.name,
+      parentId: r.parentId,
       preferredSupplierIds: preferred.filter((p) => p.categoryId === r.id).map((p) => p.supplierId),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));

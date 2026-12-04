@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { EMPTY_LINE, INPUT, RequisitionLineFields, type CategoryOption, type LineDraft } from "@/components/RequisitionLineFields";
+import { EMPTY_LINE, INPUT, RequisitionLineFields, type LineDraft } from "@/components/RequisitionLineFields";
+import type { CategoryOption } from "@/components/CategorySelect";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, formatMoney, toMinorUnits } from "@/lib/format";

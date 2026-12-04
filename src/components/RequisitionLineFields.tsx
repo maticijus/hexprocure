@@ -1,6 +1,7 @@
 "use client";
 
 import { currencySymbol } from "@/lib/format";
+import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { t } from "@/lib/i18n";
 
 export type LineKind = "GOODS" | "SERVICE";
@@ -10,12 +11,6 @@ export interface LineDraft {
   quantity: number;
   unitPrice: string;
   categoryId: string;
-}
-
-export interface CategoryOption {
-  id: string;
-  name: string;
-  preferredSupplierIds: string[];
 }
 
 export const EMPTY_LINE: LineDraft = { kind: "GOODS", description: "", quantity: 1, unitPrice: "", categoryId: "" };
@@ -53,10 +48,7 @@ export function RequisitionLineFields({ line, index, currency, canRemove, catego
       <div>
         <label className={LABEL}>
           {t("categories.category")}
-          <select value={line.categoryId} onChange={(e) => set({ categoryId: e.target.value })} className={INPUT}>
-            <option value="">{t("categories.no_category_option")}</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <CategorySelect value={line.categoryId} categories={categories} onChange={(categoryId) => set({ categoryId })} />
         </label>
         {hint && <p data-testid="preferred-hint" className="mt-1 text-xs text-gray-500">{t("categories.preferred_hint", { names: hint })}</p>}
       </div>

@@ -31,10 +31,11 @@ test("categories: starter tree, child, preferred supplier, categorised line to P
   const rita = await browser.newPage();
   await login(rita, "rita@hexprocure.dev");
   await rita.goto("/requisitions/new");
-  await rita.getByLabel("Category").selectOption({ label: "IT hardware / Laptops" });
+  await rita.getByLabel("Category").selectOption({ label: "Laptops" });
   await expect(rita.getByTestId("preferred-hint")).toContainText("Acme Office GmbH");
   await rita.getByLabel("Supplier").selectOption({ label: "Acme Office GmbH" });
   await expect(rita.getByTestId("preferred-hint")).toHaveCount(0);
+  await expect(rita.locator("optgroup[label='IT hardware']")).toHaveCount(1);
   await rita.getByLabel("Cost Center").selectOption({ label: "IT" });
   await rita.getByLabel("Description").first().fill("Dev laptop");
   await rita.getByLabel("Quantity", { exact: true }).first().fill("1");
@@ -83,6 +84,22 @@ test("categories: starter tree, child, preferred supplier, categorised line to P
 
   const supplier = await dbQuery<{ id: string }>("SELECT id FROM suppliers WHERE name = 'Acme Office GmbH'");
   await fiona.goto(`/suppliers/${supplier.rows[0].id}`);
-  await expect(fiona.getByTestId("supplier-categories")).toContainText("Laptops (preferred)");
+  await expect(fiona.getByTestId("supplier-categories")).toContainText("IT hardware / Laptops (preferred)");
+
+  await fiona.goto("/recurring");
+  const tplName = `Cat tpl ${Date.now()}`;
+  await fiona.getByLabel("Name").fill(tplName);
+  await fiona.getByLabel("Supplier").selectOption({ label: "Acme Office GmbH" });
+  await fiona.getByLabel("Cost center").selectOption({ label: "IT" });
+  await fiona.getByLabel("Category").selectOption({ label: "Laptops" });
+  await fiona.getByLabel("Line description").fill("Laptop lease");
+  await fiona.getByLabel("Unit price (€)").fill("10.00");
+  await fiona.getByRole("button", { name: "Create template" }).click();
+  await expect(fiona.getByText("Template created ✓")).toBeVisible();
+  const tpl = await dbQuery<{ name: string }>(
+    "SELECT c.name FROM order_template_lines l JOIN order_templates t ON t.id = l.template_id JOIN categories c ON c.id = l.category_id WHERE t.name = $1",
+    [tplName],
+  );
+  expect(tpl.rows[0].name).toBe("Laptops");
   await fiona.close();
 });
