@@ -100,7 +100,9 @@ describe("Idempotency-Key", () => {
     const { plaintext, body } = await setup();
     expect((await post(plaintext, body, "old")).status).toBe(201);
     await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 11 * 60_000) });
-    expect((await post(plaintext, body, "old")).status).toBe(409);
+    const res = await post(plaintext, body, "old");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDEMPOTENCY_UNCERTAIN");
     expect(await db.select().from(requisitions)).toHaveLength(1);
   });
 
@@ -110,7 +112,9 @@ describe("Idempotency-Key", () => {
     const [row] = await db.select().from(idempotencyKeys);
     await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 60_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
     expect(first.status).toBe(201);
-    expect((await post(plaintext, body, "fresh")).status).toBe(409);
+    const res = await post(plaintext, body, "fresh");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDEMPOTENCY_IN_PROGRESS");
   });
 
   it("expires completed keys after 24 hours and purges old rows when claiming", async () => {
