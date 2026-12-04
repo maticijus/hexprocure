@@ -1,7 +1,6 @@
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
-  auditEvents,
   orderTemplateLines,
   orderTemplates,
   requisitionLines,
@@ -10,7 +9,7 @@ import {
   suppliers,
   users,
 } from "@/lib/db/schema";
-import { DomainError } from "./p2p";
+import { audit, DomainError } from "./p2p/shared";
 import { addMonthsIso, cadenceStepMonths, type Cadence } from "./recurring-cadence";
 
 export interface CreateOrderTemplateInput {
@@ -63,12 +62,7 @@ export async function createOrderTemplate(input: CreateOrderTemplateInput) {
       })),
     );
 
-    await tx.insert(auditEvents).values({
-      entityType: "order_template",
-      entityId: template.id,
-      action: "CREATED",
-      actorUserId: input.requesterId,
-    });
+    await audit(tx, "order_template", template.id, "CREATED", input.requesterId);
 
     return template;
   });
@@ -148,13 +142,7 @@ export async function generateDueRequisitions(
         .set({ nextRunDate: nextDate })
         .where(eq(orderTemplates.id, template.id));
 
-      await tx.insert(auditEvents).values({
-        entityType: "order_template",
-        entityId: template.id,
-        action: "ORDER_GENERATED",
-        actorUserId,
-        payload: { requisitionId: requisition.id },
-      });
+      await audit(tx, "order_template", template.id, "ORDER_GENERATED", actorUserId, { requisitionId: requisition.id });
       created++;
     }
     return { created, skipped };

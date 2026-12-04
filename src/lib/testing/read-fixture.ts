@@ -10,7 +10,7 @@ import {
   receipts,
   requisitions,
 } from "@/lib/db/schema";
-import { createApiToken } from "@/lib/services/api-tokens";
+import { legacyToken } from "@/lib/testing/tokens";
 import { createRequisitionWithLine, seedOrg } from "@/lib/testing/seed";
 
 /** One requisition with an approval step, its PO (one received line) and an
@@ -47,7 +47,7 @@ export async function seedReadFixture() {
     })
     .returning();
   await db.insert(invoiceLines).values({ invoiceId: invoice.id, poLineId: line.id, quantity: 3, unitPriceMinor: 1000 });
-  const token = await createApiToken({ name: "t", userId: org.requester.id });
+  const token = await legacyToken(org.requester.id);
   const auth = { authorization: `Bearer ${token.plaintext}` };
   return { ...org, req, po, line, invoice, auth };
 }

@@ -10,6 +10,7 @@ import {
   cancelPurchaseOrder,
   DomainError,
 } from "./p2p";
+import { beginActorContext } from "@/lib/services/actor-context";
 import { buildPurchaseOrderPdf, sendPurchaseOrder, toPdfData } from "./po-document";
 
 beforeEach(async () => {
@@ -104,6 +105,16 @@ describe("sendPurchaseOrder", () => {
 
     const audits = await db.select().from(auditEvents);
     expect(audits.some((a) => a.action === "PO_SENT")).toBe(true);
+  });
+
+  it("attributes the send to the token that made it", async () => {
+    const { org, poId } = await approvedPoId();
+    const holder = beginActorContext();
+    holder.token = { id: "11111111-1111-1111-1111-111111111111", kind: "agent", label: "Buyer Bot" };
+    await sendPurchaseOrder(poId, org.manager.id, undefined, vi.fn().mockResolvedValue({}));
+    const [ev] = (await db.select().from(auditEvents)).filter((a) => a.action === "PO_SENT");
+    expect(ev.payload).toMatchObject({ to: org.supplier.email, token: { kind: "agent", label: "Buyer Bot" } });
+    holder.token = null;
   });
 
   it("overrides the recipient when 'to' is provided", async () => {

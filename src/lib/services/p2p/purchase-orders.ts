@@ -17,7 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { Money } from "@/domain/money";
 import { guard as budgetGuard } from "@/domain/budget";
-import { audit, DomainError, pgError, pgErrorCode, type Tx } from "./shared";
+import { audit, DomainError, ORDER_ROLES, pgError, pgErrorCode, type Tx } from "./shared";
 
 type RequisitionRow = typeof requisitions.$inferSelect;
 type RequisitionLineRow = typeof requisitionLines.$inferSelect;
@@ -91,33 +91,55 @@ async function emitPoCreated(
   });
 }
 
-const ORDER_ROLES = new Set(["MANAGER", "FINANCE", "ADMIN"]);
+export async function actorMayOrder(tx: Tx, actorUserId: string): Promise<boolean> {
+  const [actor] = await tx.select().from(users).where(eq(users.id, actorUserId));
+  return !!actor && ORDER_ROLES.has(actor.role);
+}
 
 async function assertCanOrder(tx: Tx, actorUserId: string) {
-  const [actor] = await tx.select().from(users).where(eq(users.id, actorUserId));
-  if (!actor || !ORDER_ROLES.has(actor.role)) {
+  if (!(await actorMayOrder(tx, actorUserId))) {
     throw new DomainError("FORBIDDEN", "Requires MANAGER, FINANCE or ADMIN role");
   }
 }
 
+/** Orders an APPROVED requisition inside the caller's transaction: role check, row lock on the
+ *  requisition, budget lock and check, PO, reservation. Shared by the human path
+ *  and by agent auto-approval, so both obey the same locks and uniqueness rules. */
+export async function createPurchaseOrderInTx(tx: Tx, requisitionId: string, actorUserId: string) {
+  await assertCanOrder(tx, actorUserId);
+  const req = await lockApprovedRequisition(tx, requisitionId);
+
+  const lines = await tx
+    .select()
+    .from(requisitionLines)
+    .where(eq(requisitionLines.requisitionId, requisitionId));
+  const total = lines.reduce((s, l) => s + l.quantity * l.unitPriceMinor, 0);
+
+  const yearMonth = new Date().toISOString().slice(0, 7);
+  const budgetRow = await assertBudgetAvailable(tx, req, total, yearMonth);
+  const po = await persistPurchaseOrder(tx, req, lines, budgetRow.budget.id, total, actorUserId);
+  await emitPoCreated(tx, po.id, req, lines, total);
+
+  return { purchaseOrderId: po.id, totalMinor: total };
+}
+
 export async function createPurchaseOrder(requisitionId: string, actorUserId: string) {
   return db.transaction(async (tx) => {
-    await assertCanOrder(tx, actorUserId);
-    const req = await lockApprovedRequisition(tx, requisitionId);
-
-    const lines = await tx
-      .select()
-      .from(requisitionLines)
-      .where(eq(requisitionLines.requisitionId, requisitionId));
-    const total = lines.reduce((s, l) => s + l.quantity * l.unitPriceMinor, 0);
-
-    const yearMonth = new Date().toISOString().slice(0, 7);
-    const budgetRow = await assertBudgetAvailable(tx, req, total, yearMonth);
-    const po = await persistPurchaseOrder(tx, req, lines, budgetRow.budget.id, total, actorUserId);
-    await emitPoCreated(tx, po.id, req, lines, total);
-
-    return { purchaseOrderId: po.id, totalMinor: total };
+    return createPurchaseOrderInTx(tx, requisitionId, actorUserId);
   });
+}
+
+/** The same budget check a human order goes through, answered as a yes/no. Takes
+ *  the budget row lock, so a following createPurchaseOrderInTx in this
+ *  transaction cannot be overtaken. */
+export async function budgetAllows(tx: Tx, req: RequisitionRow, total: number): Promise<boolean> {
+  try {
+    await assertBudgetAvailable(tx, req, total, new Date().toISOString().slice(0, 7));
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && (error.code === "BUDGET_EXCEEDED" || error.code === "INVALID_STATE")) return false;
+    throw error;
+  }
 }
 
 async function insertPurchaseOrder(

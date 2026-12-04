@@ -88,6 +88,8 @@ The script does not read `.env` itself, so pass it with `--env-file=.env` (or ex
 Do NOT run `scripts/seed.ts` in production. It creates demo accounts with a
 public password.
 
+Migration `0014_api_token_scopes` takes a short exclusive lock on `api_tokens` and `requisitions` (new columns, constraints and one index). Run it in a quiet window. It backfills every existing API token to the `legacy:full` scope, so existing tokens keep exactly the access they had.
+
 ### 3.3 First login & first admin
 
 1. In production, self-registration is off unless `ALLOW_SELF_REGISTRATION=true` is in `.env` (restart the app after setting it). The login page has no registration form, so register through the API; it always creates a `REQUESTER`:
@@ -197,10 +199,10 @@ systemctl daemon-reload && systemctl enable --now hexprocure
 
 ### 5.1 Scheduled jobs (cron as the hexprocure user)
 
-Create a machine token once as an admin:
+Create a cron token once as an admin. It carries exactly one scope, `jobs:run`, which reaches only the two job routes below and nothing else:
 
 ```bash
-curl -X POST https://procure.yourcompany.com/api/v1/auth/tokens   -H "content-type: application/json"   -H "origin: https://procure.yourcompany.com"   -H "cookie: hexprocure_session=<admin session cookie from your browser>"   -d '{"name":"cron"}'
+curl -X POST https://procure.yourcompany.com/api/v1/auth/tokens   -H "content-type: application/json"   -H "origin: https://procure.yourcompany.com"   -H "cookie: hexprocure_session=<admin session cookie from your browser>"   -d '{"name":"cron","scopes":["jobs:run"]}'
 # → {"id":"…","name":"cron","plaintext":"hxp_…"}: store it, it is shown only once
 ```
 

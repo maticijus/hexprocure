@@ -21,6 +21,7 @@ const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
   { href: "/admin/cost-centers", label: "nav.cost_centers", roles: ["ADMIN"] },
   { href: "/admin/budgets", label: "nav.budgets", roles: ["ADMIN", "FINANCE"] },
   { href: "/admin/approval-rules", label: "nav.approval_rules", roles: ["ADMIN"] },
+  { href: "/admin/agent-tokens", label: "nav.agent_tokens", roles: ["ADMIN"] },
 ];
 
 const LINK = "flex items-center gap-3 px-6 py-2.5 text-sm transition-colors";

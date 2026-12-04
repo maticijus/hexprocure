@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", [
   "REQUESTER",
@@ -102,6 +102,9 @@ export const requisitions = pgTable("requisitions", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  autoApprovedTokenId: uuid("auto_approved_token_id").references(() => apiTokens.id),
+  autoApprovedTotalMinor: integer("auto_approved_total_minor"),
+  autoApprovedAt: timestamp("auto_approved_at", { withTimezone: true }),
 });
 
 export const requisitionLines = pgTable("requisition_lines", {
@@ -228,7 +231,30 @@ export const apiTokens = pgTable("api_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdBy: uuid("created_by").references(() => users.id),
+  scopes: text("scopes").array().notNull().default(sql`'{}'`),
+  kind: text("kind").$type<"user" | "agent">().notNull().default("user"),
+  agentLabel: text("agent_label"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  autoApproveLimitMinor: integer("auto_approve_limit_minor"),
+  autoApproveDailyLimitMinor: integer("auto_approve_daily_limit_minor"),
+  autoApproveCurrency: text("auto_approve_currency"),
 });
+
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    tokenId: uuid("token_id")
+      .notNull()
+      .references(() => apiTokens.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    requestHash: text("request_hash").notNull(),
+    statusCode: integer("status_code"),
+    response: jsonb("response").$type<unknown>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tokenId, t.key], name: "idempotency_keys_pk" })],
+);
 
 export const sessions = pgTable("sessions", {
   id: uuid("id").primaryKey().defaultRandom(),
