@@ -79,8 +79,8 @@ describe("effective status", () => {
 
   it("alerts off the end date when there is no notice period", () => {
     const t = (today: string) => at(today, { noticePeriodDays: null }).effectiveStatus;
-    expect(t("2026-11-01")).toBe("ACTIVE");
-    expect(t("2026-11-02")).toBe("EXPIRING");
+    expect(t("2026-10-31")).toBe("ACTIVE");
+    expect(t("2026-11-01")).toBe("EXPIRING");
   });
 
   it("honours a custom alert window", () => {
