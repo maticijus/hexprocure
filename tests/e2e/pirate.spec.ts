@@ -1,0 +1,101 @@
+// Runs only with E2E_LOCALE=pirate (see playwright.config.ts): npm run test:e2e:pirate
+import { test, expect, type Page } from "@playwright/test";
+import { apiPost, createApprovedOrder, login } from "./helpers";
+
+const RAW_KEY = /\b(?:admin|agent_tokens|analytics|approvals|attachments|common|dashboard|invoices|login|nav|poDocument|purchaseOrders|qbo|recurring|requisitions|suppliers|status|role|kind|cadence|entity|qboStatus|decision)\.[A-Za-z_]+\b/;
+const PLACEHOLDER = /\{[A-Za-z_]+\}/;
+
+let purchaseOrderId = "";
+let requisitionId = "";
+let invoiceId = "";
+let supplierId = "";
+
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await login(page, "rita@hexprocure.dev");
+  const options = await page.request.get("/api/v1/meta/options").then((r) => r.json());
+  supplierId = options.suppliers.find((s: { name: string }) => s.name === "Acme Office GmbH").id;
+  const costCenterId = options.costCenters.find((c: { name: string }) => c.name === "IT").id;
+
+  // One order that reaches an invoice with a match exception, and one requisition left waiting for approval.
+  const order = await createApprovedOrder(browser, supplierId, costCenterId);
+  purchaseOrderId = order.purchaseOrderId;
+  requisitionId = order.requisitionId;
+  const waiting = await apiPost(page, "/api/v1/requisitions", {
+    supplierId,
+    costCenterId,
+    currency: "EUR",
+    lines: [{ description: "Rum, 12 barrels", quantity: 12, unitPriceMinor: 4_000 }],
+  });
+  await apiPost(page, `/api/v1/requisitions/${(await waiting.json()).id}/submit`);
+  await page.close();
+
+  const fiona = await browser.newPage();
+  await login(fiona, "fiona@hexprocure.dev");
+  const invoice = await apiPost(fiona, "/api/v1/invoices", {
+    supplierId,
+    purchaseOrderId,
+    number: `PIRATE-${Date.now()}`,
+    lines: [{ poLineId: order.poLineId, quantity: 2, unitPriceMinor: 16_000 }],
+  });
+  invoiceId = (await invoice.json()).id as string;
+  await apiPost(fiona, `/api/v1/invoices/${invoiceId}/match`);
+  await fiona.close();
+});
+
+async function expectPirate(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+  const text = await page.locator("body").innerText();
+  expect(text, `${path} shows a raw key`).not.toMatch(RAW_KEY);
+  expect(text, `${path} shows a {placeholder}`).not.toMatch(PLACEHOLDER);
+  expect(text.trim().length, `${path} rendered nothing`).toBeGreaterThan(20);
+}
+
+test("html lang and login page speak pirate", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-x-pirate");
+  await expect(page.getByText("Procure-to-pay fer growing crews")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Come aboard" })).toBeVisible();
+  await expectPirate(page, "/login");
+});
+
+test("nav, requisition list and a form speak pirate", async ({ page }) => {
+  await login(page, "rita@hexprocure.dev");
+  await expect(page.getByRole("link", { name: "Requisitions fer the Hold" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abandon ship" })).toBeVisible();
+  await page.goto("/requisitions");
+  await expect(page.getByRole("heading", { name: "Requisitions fer the Hold" })).toBeVisible();
+  await expect(page.getByTestId("status").first()).not.toHaveText(/^[A-Z_]+$/);
+  await page.goto("/requisitions/new");
+  await expect(page.getByRole("button", { name: "Chart Requisition" })).toBeVisible();
+  await expect(page.getByPlaceholder("What be ye buyin'?")).toBeVisible();
+});
+
+test("every screen renders without raw keys or placeholders", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, "admin@hexprocure.dev");
+  const paths = [
+    "/dashboard",
+    "/requisitions",
+    "/requisitions/new",
+    `/requisitions/${requisitionId}`,
+    "/approvals",
+    "/purchase-orders",
+    `/purchase-orders/${purchaseOrderId}`,
+    "/invoices",
+    "/invoices/new",
+    `/invoices/${invoiceId}`,
+    "/suppliers",
+    `/suppliers/${supplierId}`,
+    "/analytics",
+    "/recurring",
+    "/attachments",
+    "/admin/suppliers",
+    "/admin/cost-centers",
+    "/admin/budgets",
+    "/admin/approval-rules",
+    "/admin/agent-tokens",
+  ];
+  for (const path of paths) await expectPirate(page, path);
+});

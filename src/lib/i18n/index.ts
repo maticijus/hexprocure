@@ -1,4 +1,5 @@
 import { en, type MessageKey } from "./en";
+import { pirate } from "./locales/pirate";
 
 export type { MessageKey };
 
@@ -14,8 +15,8 @@ export function definePack(lang: string, messages: Messages): LocalePack {
   return { lang, messages };
 }
 
-// Register a locale here: one import plus one entry, e.g. `pirate: pirate`.
-export const locales: Record<string, LocalePack> = { en: definePack("en", en) };
+// Register a locale here: one import plus one entry.
+export const locales: Record<string, LocalePack> = { en: definePack("en", en), pirate };
 
 // The browser cannot read HEXPROCURE_LOCALE; LocaleProvider copies it here during render.
 let browserLocale = "en";

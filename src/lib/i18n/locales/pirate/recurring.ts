@@ -1,0 +1,25 @@
+import type { Messages } from "../../index";
+
+export const recurring: Messages = {
+  "recurring.create_template": "Create template",
+  "recurring.unit_price": "Unit price (€)",
+  "recurring.line_description": "Line description",
+  "recurring.first_run": "First run",
+  "recurring.yearly": "YEARLY VOYAGE",
+  "recurring.quarterly": "QUARTERLY SEASON",
+  "recurring.monthly": "MONTHLY MOON",
+  "recurring.cadence": "Cadence",
+  "recurring.saas_renewals": "SaaS renewals (the tides o' software)",
+  "recurring.new_template": "New template",
+  "recurring.run_due_templates_now": "Run due templates now",
+  "recurring.no_templates_yet": "No templates yet. The tides roll in on their own, with no map.",
+  "recurring.recurring_orders": "Recurring Orders",
+  "recurring.schedule_line": "{cadence} · next run {date}",
+  "recurring.active": "UNDER SAIL",
+  "recurring.paused": "BECALMED",
+  "recurring.template_created": "Template created ✓",
+  "recurring.creation_failed": "Creation failed. Check the fields and try again.",
+  "recurring.confirm_run": "Generate scribbled (DRAFT) requisitions fer all due templates now?",
+  "recurring.generated": "Generated {count} draft requisition(s)",
+  "recurring.run_failed": "Run failed. Try again.",
+};
