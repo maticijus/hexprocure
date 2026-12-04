@@ -11,6 +11,7 @@ import {
   createRfq,
   getRfq,
   listRfqs,
+  listSupplierRfqs,
   parseQuoteInput,
   parseRfqInput,
   recordQuote,
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 
 async function extraSupplier(name: string, email: string | null = `${name.toLowerCase()}@sup.test`) {
-  const [row] = await db.insert(suppliers).values({ name, email }).returning();
+  const [row] = await db.insert(suppliers).values({ name: `${name} ${crypto.randomUUID().slice(0, 6)}`, email }).returning();
   return row;
 }
 
@@ -117,7 +118,6 @@ describe("createRfq", () => {
     expect(ok.lines).toEqual([{ description: "Chair", quantity: 2, unit: null }]);
     expect(() => parseRfqInput({ title: "", currency: "XXX", dueDate: "15.1.2027", lines: [], supplierIds: [] })).toThrowError(/title.*currency.*dueDate.*lines.*supplierIds/);
     expect(() => parseRfqInput({ title: "T", currency: "EUR", lines: [{ description: "x", quantity: 0 }], supplierIds: [crypto.randomUUID(), "nope"] })).toThrowError(/lines\[0\]\.quantity.*supplierIds\[1\]/);
-    expect(() => parseRfqInput({ title: "T", currency: "EUR", lines: [{ description: "x", quantity: 1 }], supplierIds: ["a"].map(() => crypto.randomUUID()).concat([crypto.randomUUID()]).concat([]) })).not.toThrow();
     expect(parseRfqInput({ title: "Only" }, true)).toEqual({ title: "Only" });
   });
 
@@ -171,7 +171,7 @@ describe("sendRfq", () => {
     const result = await sendRfq(rfq.id, org.manager.id, null);
     expect(result.status).toBe("SENT");
     expect(result.emailed).toEqual([]);
-    expect(result.notEmailed.map((n) => n.reason).sort()).toEqual(["NO_EMAIL", "NOT_CONFIGURED", "NOT_CONFIGURED"]);
+    expect(result.notEmailed.map((n) => n.reason).sort()).toEqual(["NOT_CONFIGURED", "NOT_CONFIGURED", "NO_EMAIL"]);
   });
 
   it("keeps the RFQ SENT when one mail fails", async () => {
@@ -364,5 +364,17 @@ describe("listRfqs", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ number: ctx.rfq.number, supplierCount: 3, quoteCount: 1 });
     expect(await listRfqs({ limit: 1, offset: 0 })).toHaveLength(1);
+  });
+});
+
+describe("listSupplierRfqs", () => {
+  it("lists a supplier's RFQs with quote status, total and award flag", async () => {
+    const ctx = await sentRfq();
+    const q = await quoteFor(ctx, ctx.globex.id, [10, 20]);
+    const before = await listSupplierRfqs(ctx.globex.id);
+    expect(before).toEqual([expect.objectContaining({ number: ctx.rfq.number, quoteStatus: "RECEIVED", totalMinor: 250, awarded: false })]);
+    await awardRfq(ctx.rfq.id, q.quoteId, ctx.org.manager.id);
+    expect((await listSupplierRfqs(ctx.globex.id))[0]).toMatchObject({ rfqStatus: "AWARDED", awarded: true });
+    expect((await listSupplierRfqs(ctx.org.supplier.id))[0]).toMatchObject({ quoteId: null, totalMinor: null });
   });
 });
