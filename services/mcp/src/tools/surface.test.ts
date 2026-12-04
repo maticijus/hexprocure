@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { connectTo } from "../fake-api.test-support.js";
 
-const WRITE_TOOLS = ["draft_requisition", "submit_requisition", "record_receipt"];
-const READ_TOOLS = ["get_invoice", "get_purchase_order", "get_request_status", "get_requisition", "list_invoices", "list_purchase_orders", "list_requisitions", "spend_summary", "whoami"];
+const WRITE_TOOLS = ["draft_requisition", "submit_requisition", "record_receipt", "create_rfq", "send_rfq", "record_quote", "award_rfq", "draft_contract"];
+const READ_TOOLS = ["get_invoice", "get_purchase_order", "get_request_status", "get_requisition", "list_invoices", "list_purchase_orders", "list_requisitions", "spend_summary", "whoami", "compare_quotes", "list_contracts", "contracts_expiring", "list_categories"];
 
 describe("tool surface", () => {
-  it("is exactly the read tools plus the three write tools", async () => {
+  it("is exactly the read tools plus the write tools", async () => {
     const { client } = await connectTo({});
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([...READ_TOOLS, ...WRITE_TOOLS].sort());

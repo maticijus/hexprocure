@@ -27,7 +27,7 @@ describe("server", () => {
   it("lists the read tools, the write tools and the two resource templates", async () => {
     const { client } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(21);
     const templates = (await client.listResourceTemplates()).resourceTemplates;
     expect(templates.map((t) => t.uriTemplate).sort()).toEqual(["hexprocure://invoice/{id}", "hexprocure://po/{id}"]);
   });
