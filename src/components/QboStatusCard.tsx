@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { qboStatusLabel } from "@/lib/ui-text";
 import { t } from "@/lib/i18n";
+import { formatDateValue } from "@/lib/format";
 
 interface QboStatus {
   connected: boolean;
@@ -58,7 +59,7 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
         </div>
         {status?.connected && status.refreshExpiresAt && (
           <div className="text-xs text-gray-400">
-            {t("qbo.reauth_needed_by", { date: new Date(status.refreshExpiresAt).toLocaleDateString("en-GB") })}
+            {t("qbo.reauth_needed_by", { date: formatDateValue(status.refreshExpiresAt) })}
           </div>
         )}
       </div>

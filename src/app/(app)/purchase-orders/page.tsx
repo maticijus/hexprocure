@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { PoRowActions } from "@/components/PoRowActions";
@@ -46,8 +46,11 @@ export default async function PurchaseOrdersPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
-                <td className="px-5 py-3 font-mono text-xs">
-                  <Link href={`/purchase-orders/${r.id}`} className="text-[var(--brand)] hover:underline">{r.id.slice(0, 8)}</Link>
+                <td className="px-5 py-3">
+                  <Link href={`/purchase-orders/${r.id}`} className="text-[var(--brand)] hover:underline">
+                    {t("invoices.po_for_supplier", { supplier: r.supplier ?? "-", date: formatDateValue(r.created_at) })}
+                  </Link>
+                  <div className="font-mono text-xs text-gray-400">{r.id.slice(0, 8)}</div>
                 </td>
                 <td className="px-5 py-3 font-medium">{r.supplier ?? "-"}</td>
                 <td className="px-5 py-3">{formatMoney(Number(r.total_minor), r.currency)}</td>

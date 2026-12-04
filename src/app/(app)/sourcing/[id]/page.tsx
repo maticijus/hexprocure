@@ -12,11 +12,12 @@ import { getCurrentUser } from "@/lib/session";
 import { DomainError } from "@/lib/services/p2p";
 import { getRfq } from "@/lib/services/sourcing";
 import { t } from "@/lib/i18n";
+import { formatDateValue } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 const BUYERS = ["MANAGER", "FINANCE", "ADMIN"];
-const fmt = (d: string | Date) => new Date(d).toLocaleDateString("en-GB");
+const fmt = formatDateValue;
 
 export default async function RfqDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

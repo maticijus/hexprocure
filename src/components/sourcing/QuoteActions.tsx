@@ -6,6 +6,7 @@ import { INPUT } from "@/components/RequisitionLineFields";
 import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { t } from "@/lib/i18n";
+import { formatDateValue } from "@/lib/format";
 
 interface Props {
   rfqId: string;
@@ -69,7 +70,7 @@ export function QuoteActions({ rfqId, quoteId, supplier, canAward, canWithdraw, 
       </div>
       {confirming && expiredOn && (
         <p role="alert" className="text-xs font-semibold text-amber-800">
-          {t("sourcing.expired_confirm", { date: expiredOn })}{" "}
+          {t("sourcing.expired_confirm", { date: formatDateValue(expiredOn) })}{" "}
           <button type="button" onClick={() => setConfirming(false)} className="underline">{t("sourcing.keep_open")}</button>
         </p>
       )}

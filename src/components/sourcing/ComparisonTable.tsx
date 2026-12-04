@@ -1,5 +1,5 @@
 import { StatusPill, TABLE_HEAD } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { formatDateValue, formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { RfqDetail } from "@/lib/services/sourcing";
 import { QuoteActions } from "./QuoteActions";
@@ -39,7 +39,7 @@ export function ComparisonTable({ rfq, canAward, canWithdraw, costCenters }: Pro
                     <div><StatusPill status={quote.status} /></div>
                     {cmp && !cmp.complete && <div className="font-semibold text-amber-700">{t("sourcing.incomplete")}</div>}
                     {cmp?.expired && <div className="font-semibold text-amber-700">{t("sourcing.expired")}</div>}
-                    {quote.validUntil && <div>{t("sourcing.valid_until", { date: quote.validUntil })}</div>}
+                    {quote.validUntil && <div>{t("sourcing.valid_until", { date: formatDateValue(quote.validUntil) })}</div>}
                     {quote.leadTimeDays !== null && <div>{t("sourcing.lead_time", { days: quote.leadTimeDays })}</div>}
                     {quote.enteredByAgent && <div className="font-semibold text-gray-800">{t("sourcing.entered_by_agent", { label: quote.enteredByAgent })}</div>}
                     {quote.notes && <div>{quote.notes}</div>}

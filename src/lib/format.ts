@@ -33,6 +33,12 @@ export function currencySymbol(currency: string, locale = "en-US"): string {
   return parts.find((p) => p.type === "currency")?.value ?? currency;
 }
 
+/** Any date a screen shows: a calendar date, a timestamp string or a Date, read in UTC. */
+export function formatDateValue(value: string | Date): string {
+  const iso = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : new Date(value).toISOString().slice(0, 10);
+  return formatDate(iso);
+}
+
 /** A calendar date (YYYY-MM-DD) as "31 Dec 2026" without any time zone shift. */
 export function formatDate(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
