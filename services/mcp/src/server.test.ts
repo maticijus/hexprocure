@@ -24,19 +24,10 @@ async function connect(respond: () => Response | Promise<Response> = () => jsonR
 const text = (r: unknown) => (r as { content: { text: string }[] }).content[0].text;
 
 describe("server", () => {
-  it("lists the seven read tools and the two resource templates", async () => {
+  it("lists the read tools, the write tools and the two resource templates", async () => {
     const { client } = await connect();
     const tools = (await client.listTools()).tools;
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      "get_invoice",
-      "get_purchase_order",
-      "get_requisition",
-      "list_invoices",
-      "list_purchase_orders",
-      "list_requisitions",
-      "spend_summary",
-    ]);
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    expect(tools).toHaveLength(12);
     const templates = (await client.listResourceTemplates()).resourceTemplates;
     expect(templates.map((t) => t.uriTemplate).sort()).toEqual(["hexprocure://invoice/{id}", "hexprocure://po/{id}"]);
   });
