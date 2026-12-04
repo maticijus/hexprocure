@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { currentApproval, nextAction, type StatusFacts } from "./request-status";
+import { currentApproval, nextAction, statusAccess, type StatusFacts } from "./request-status";
 
 const base: StatusFacts = { requisitionStatus: "DRAFT", purchaseOrder: null, invoiceStatuses: [] };
 const po = (over: Partial<NonNullable<StatusFacts["purchaseOrder"]>> = {}) => ({ status: "OPEN" as const, ...over });
@@ -47,5 +47,19 @@ describe("currentApproval", () => {
   it("is null when every step is decided or there are none", () => {
     expect(currentApproval([{ sequence: 0, approverRole: "MANAGER", decision: "APPROVE", decidedAt: submittedAt }], submittedAt)).toBeNull();
     expect(currentApproval([], submittedAt)).toBeNull();
+  });
+});
+
+describe("statusAccess", () => {
+  it("a session sees everything", () => {
+    expect(statusAccess(null)).toEqual({ purchaseOrders: true, invoices: true, budgetAmounts: true });
+  });
+  it("legacy:full sees everything", () => {
+    expect(statusAccess(["legacy:full"])).toEqual({ purchaseOrders: true, invoices: true, budgetAmounts: true });
+  });
+  it("a scoped token sees only what its read scopes cover and never budget figures", () => {
+    expect(statusAccess(["requisitions:read"])).toEqual({ purchaseOrders: false, invoices: false, budgetAmounts: false });
+    expect(statusAccess(["requisitions:read", "purchase-orders:read"])).toEqual({ purchaseOrders: true, invoices: false, budgetAmounts: false });
+    expect(statusAccess(["invoices:read"])).toEqual({ purchaseOrders: false, invoices: true, budgetAmounts: false });
   });
 });
