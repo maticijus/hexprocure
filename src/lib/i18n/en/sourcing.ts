@@ -1,4 +1,6 @@
 export const sourcing = {
+  "sourcing.mail_agent_line": "Prepared by an automated assistant on behalf of {owner}.",
+  "sourcing.send_limit": "This token has already sent {limit} RFQs in the last 24 hours; a person can send more from the app",
   "sourcing.nav": "Sourcing",
   "sourcing.title": "Sourcing",
   "sourcing.new_rfq": "+ New RFQ",

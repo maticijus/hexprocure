@@ -90,6 +90,9 @@ export function compareQuotes(
   return columns;
 }
 
+/** RFQs one token may send (real e-mail to suppliers) in any rolling 24 hours. */
+export const RFQ_SENDS_PER_DAY = 10;
+
 /** Largest value of a Postgres integer column; totals are stored in one. */
 export const MAX_TOTAL_MINOR = 2_147_483_647;
 
