@@ -7,5 +7,5 @@ export const analytics: Messages = {
   "analytics.spend_analytics_are_available_to": "The spyglass be fer the Quartermaster (FINANCE) and the Cap'n (ADMIN) only.",
   "analytics.analytics": "Spyglass (Analytics)",
   "analytics.month": "Moon",
-  "analytics.spend_line": "{amount} · {count} debts",
+  "analytics.spend_line": "{amount} · {count} debt(s)",
 };

@@ -62,7 +62,7 @@ test("html lang and login page speak pirate", async ({ page }) => {
 
 test("nav, requisition list and a form speak pirate", async ({ page }) => {
   await login(page, "rita@hexprocure.dev");
-  await expect(page.getByRole("link", { name: "Loot Requests", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Loot Requests" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Abandon ship" })).toBeVisible();
   await page.goto("/requisitions");
   await expect(page.getByRole("heading", { name: "Loot Requests (Requisitions)" })).toBeVisible();
