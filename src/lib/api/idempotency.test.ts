@@ -54,8 +54,8 @@ describe("Idempotency-Key", () => {
   it("does not cache failures, so a corrected retry can succeed", async () => {
     const { plaintext, body } = await setup();
     expect((await post(plaintext, { ...body, lines: [] }, "k")).status).toBe(400);
-    expect((await post(plaintext, body, "k")).status).toBe(422);
-    expect((await post(plaintext, { ...body, lines: [] }, "k")).status).toBe(400);
+    expect((await post(plaintext, body, "k")).status).toBe(201);
+    expect((await post(plaintext, { ...body, lines: [] }, "k")).status).toBe(422);
   });
 
   it("a retried submit returns the same result and orders once", async () => {
