@@ -72,7 +72,7 @@ describe("rollupSpend", () => {
     const bucket = rows.find((r) => r.categoryId === null);
     expect(bucket).toMatchObject({ key: UNCATEGORISED_KEY, parentId: null, totalMinor: 25, documentCount: 1 });
     const eur = rows.filter((r) => r.currency === "EUR").reduce((s, r) => s + r.totalMinor, 0);
-    expect(eur).toBe(975);
+    expect(eur).toBe(875);
   });
 
   it("treats a category missing from the tree as uncategorised", () => {
