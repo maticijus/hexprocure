@@ -96,3 +96,8 @@ The chrome (nav, headers, labels, buttons, cards) is fully pirate. Document noun
 | Spend by category | Hold (column label) | |
 | Uncategorised | Unsorted | |
 | Spending limit (agent) | Spendin' limit | parrot may spend up to it before the Cap'n must nod |
+| Audit log | Ship's Log | nav "Ship's Log", H1 "Ship's Log (Audit log)"; an audit event is an "entry" |
+| via agent {label} | via parrot {label} | one parrot, always |
+| via API token | via parrot token | |
+| Restricted (contract value hidden) | Cap'n's eyes only | |
+| Open RFQs (category page) | Open calls fer quotes | |

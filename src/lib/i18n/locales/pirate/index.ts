@@ -5,6 +5,7 @@ import { analytics } from "./analytics";
 import { app } from "./app";
 import { approvals } from "./approvals";
 import { attachments } from "./attachments";
+import { auditLog } from "./audit-log";
 import { categories } from "./categories";
 import { common } from "./common";
 import { contracts } from "./contracts";
@@ -28,6 +29,7 @@ export const pirate = definePack("en-x-pirate", {
   ...app,
   ...approvals,
   ...attachments,
+  ...auditLog,
   ...categories,
   ...common,
   ...contracts,

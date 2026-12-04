@@ -12,6 +12,7 @@ let supplierId = "";
 let rfqId = "";
 let contractId = "";
 let draftContractId = "";
+let categoryId = "";
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
@@ -67,15 +68,22 @@ test.beforeAll(async ({ browser }) => {
   await login(ada, "admin@hexprocure.dev");
   const owner = (await dbQuery<{ id: string }>("SELECT id FROM users WHERE email = 'admin@hexprocure.dev'")).rows[0].id;
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-  const base = { supplierId, type: "SUPPLY", startDate: day(-300), autoRenew: false, ownerUserId: owner, costCenterId };
+  await apiPost(ada, "/api/v1/categories/starter");
+  const cats = await ada.request.get("/api/v1/categories").then((r) => r.json());
+  categoryId = (Array.isArray(cats) ? cats : cats.items ?? cats.categories ?? cats.data)[0].id as string;
+  await dbQuery(
+    `INSERT INTO audit_events (entity_type, entity_id, action, actor_user_id, payload)
+     SELECT 'requisition', gen_random_uuid(), 'SUBMITTED', id, $1::jsonb FROM users WHERE email = 'rita@hexprocure.dev'`,
+    [JSON.stringify({ token: { id: "00000000-0000-0000-0000-000000000001", kind: "agent", label: "Rum Parrot" } })],
+  );
+  const base = { categoryId, supplierId, type: "SUPPLY", startDate: day(-300), autoRenew: false, ownerUserId: owner, costCenterId };
   const active = await apiPost(ada, "/api/v1/contracts", { ...base, title: "Standing rum supply", endDate: day(20), noticePeriodDays: 15 });
   contractId = (await active.json()).id as string;
   await apiPost(ada, `/api/v1/contracts/${contractId}/activate`);
   const draft = await apiPost(ada, "/api/v1/contracts", { ...base, title: "Hardtack framework", startDate: day(10), endDate: day(400), noticePeriodDays: 30 });
   draftContractId = (await draft.json()).id as string;
-  await apiPost(ada, "/api/v1/categories/starter");
   await ada.close();
-  for (const [name, id] of Object.entries({ rfqId, contractId, draftContractId })) expect(id, `${name} fixture`).toMatch(/^[0-9a-f-]{36}$/);
+  for (const [name, id] of Object.entries({ rfqId, contractId, draftContractId, categoryId })) expect(id, `${name} fixture`).toMatch(/^[0-9a-f-]{36}$/);
 });
 
 async function expectPirate(page: Page, path: string) {
@@ -111,10 +119,10 @@ test("chrome is pirate, not English", async ({ page }) => {
   await login(page, "admin@hexprocure.dev");
   await page.goto("/dashboard");
   const text = await page.locator("body").innerText();
-  for (const word of ["Crow's Nest", "Merchants", "Treasure Chests", "Parrot Tokens", "Request Loot", "Merchant Hunt", "Ship's Articles", "Cargo Holds"]) {
+  for (const word of ["Crow's Nest", "Merchants", "Treasure Chests", "Parrot Tokens", "Request Loot", "Merchant Hunt", "Ship's Articles", "Cargo Holds", "Ship's Log"]) {
     expect(text.toLowerCase(), word).toContain(word.toLowerCase());
   }
-  for (const english of ["Purchase Orders", "Suppliers", "Budgets", "Agent tokens", "New Requisition", "Sourcing", "Contracts", "Categories"]) {
+  for (const english of ["Purchase Orders", "Suppliers", "Budgets", "Agent tokens", "New Requisition", "Sourcing", "Contracts", "Categories", "Audit log"]) {
     expect(text, `${english} should be pirate`).not.toContain(english);
   }
 });
@@ -144,6 +152,8 @@ test("every screen renders without raw keys or placeholders", async ({ page }) =
     `/contracts/${draftContractId}`,
     `/contracts/${draftContractId}/edit`,
     "/admin/categories",
+    `/categories/${categoryId}`,
+    "/admin/audit-log",
     "/analytics",
     "/recurring",
     "/attachments",

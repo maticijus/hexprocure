@@ -62,4 +62,5 @@ export const contracts: Messages = {
   "contracts.previous_page": "Previous page",
   "contracts.next_page": "Next page",
   "contracts.back": "Back t' the articles",
+  "contracts.restricted": "Cap'n's eyes only",
 };
