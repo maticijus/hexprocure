@@ -1,5 +1,7 @@
 import { CONTRACT_TYPES, type ContractType } from "@/domain/contracts";
 import { BodyReader, definedOnly } from "@/lib/api/validate";
+import { isUuid } from "@/lib/ids";
+import { DomainError } from "@/lib/services/p2p/shared";
 
 export interface ContractInput {
   supplierId: string;
@@ -56,4 +58,45 @@ export function parseTerminateInput(body: unknown): string {
   const reason = r.string("reason", 1000);
   r.done();
   return reason!;
+}
+
+const EFFECTIVE_STATUSES = ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"] as const;
+
+function queryInt(params: URLSearchParams, name: string, min: number, max: number, errors: string[]) {
+  const raw = params.get(name);
+  if (raw === null) return undefined;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || value < min || value > max) {
+    errors.push(`${name} must be a whole number from ${min} to ${max}`);
+    return undefined;
+  }
+  return value;
+}
+
+export function parseContractFilters(params: URLSearchParams) {
+  const errors: string[] = [];
+  const status = params.get("status") ?? undefined;
+  if (status && !(EFFECTIVE_STATUSES as readonly string[]).includes(status)) {
+    errors.push(`status must be one of ${EFFECTIVE_STATUSES.join(", ")}`);
+  }
+  for (const name of ["supplierId", "ownerId"]) {
+    const value = params.get(name);
+    if (value && !isUuid(value)) errors.push(`${name} must be a valid id`);
+  }
+  const filters = {
+    status: status as (typeof EFFECTIVE_STATUSES)[number] | undefined,
+    supplierId: params.get("supplierId") || undefined,
+    ownerId: params.get("ownerId") || undefined,
+    expiringWithinDays: queryInt(params, "expiringWithinDays", 0, 3650, errors),
+    limit: queryInt(params, "limit", 1, 500, errors),
+  };
+  if (errors.length > 0) throw new DomainError("VALIDATION", errors.join("; "), { errors });
+  return filters;
+}
+
+export function parseExpiringDays(params: URLSearchParams, fallback: number): number {
+  const errors: string[] = [];
+  const days = queryInt(params, "days", 0, 3650, errors);
+  if (errors.length > 0) throw new DomainError("VALIDATION", errors.join("; "), { errors });
+  return days ?? fallback;
 }
