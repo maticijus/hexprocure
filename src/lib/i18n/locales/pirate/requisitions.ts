@@ -1,10 +1,11 @@
 import type { Messages } from "../../index";
 
 export const requisitions: Messages = {
+  "requisitions.page_title": "Loot Requests (Requisitions)",
   "requisitions.not_submitted_yet": "Not sent aloft yet",
   "requisitions.approval_history": "Who gave the nod",
   "requisitions.requester": "Crewmate",
-  "requisitions.requisitions": "Loot Requests (Requisitions)",
+  "requisitions.requisitions": "Loot Requests",
   "requisitions.add_line": "Heave in line",
   "requisitions.currency": "Coin",
   "requisitions.select_cost_center": "Pick quarters...",

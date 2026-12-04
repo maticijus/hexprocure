@@ -1,4 +1,5 @@
 export const invoices = {
+  "invoices.page_title": "Invoices",
   "invoices.expected_vs_actual": "Expected vs actual",
   "invoices.po_line": "PO line",
   "invoices.invoice_line": "Invoice line",

@@ -1,4 +1,5 @@
 export const agentTokens = {
+  "agent_tokens.page_title": "Agent tokens",
   "agent_tokens.title": "Agent tokens",
   "agent_tokens.create_title": "Create an agent token",
   "agent_tokens.name": "Token name",

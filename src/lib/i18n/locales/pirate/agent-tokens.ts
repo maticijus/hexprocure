@@ -1,7 +1,8 @@
 import type { Messages } from "../../index";
 
 export const agentTokens: Messages = {
-  "agent_tokens.title": "Parrot Tokens (Agent tokens)",
+  "agent_tokens.page_title": "Parrot Tokens (Agent tokens)",
+  "agent_tokens.title": "Parrot Tokens",
   "agent_tokens.create_title": "Teach a new parrot",
   "agent_tokens.name": "Token name",
   "agent_tokens.label": "Parrot's name in the ship's log (the audit trail)",

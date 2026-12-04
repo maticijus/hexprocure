@@ -9,12 +9,12 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminAgentTokensPage() {
   const user = await userWithRole(["ADMIN"]);
-  if (!user) return <NoAccess title={t("agent_tokens.title")} who={t("admin.who_admin")} />;
+  if (!user) return <NoAccess title={t("agent_tokens.page_title")} who={t("admin.who_admin")} />;
   const agents = (await listApiTokens(user.id, { includeAgents: true })).filter((row) => row.kind === "agent");
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("agent_tokens.title")}</h1>
+      <h1 className="text-xl font-bold mb-6">{t("agent_tokens.page_title")}</h1>
       <AgentTokenForm />
       <Card title={t("agent_tokens.title")}>
         <table className="w-full text-sm">

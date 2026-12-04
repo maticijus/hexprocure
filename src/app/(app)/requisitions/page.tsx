@@ -28,7 +28,7 @@ export default async function RequisitionsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">{t("requisitions.requisitions")}</h1>
+        <h1 className="text-xl font-bold">{t("requisitions.page_title")}</h1>
         <Link
           href="/requisitions/new"
           className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"

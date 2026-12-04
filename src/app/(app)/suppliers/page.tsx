@@ -14,7 +14,7 @@ export default async function SuppliersPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">{t("common.suppliers")}</h1>
+        <h1 className="text-xl font-bold">{t("suppliers.page_title")}</h1>
         {canManage && (
           <Link
             href="/admin/suppliers"

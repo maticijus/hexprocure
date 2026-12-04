@@ -92,6 +92,20 @@ describe("pirate locale", () => {
     expect(missing).toEqual([]);
   });
 
+  it("shows bracketed English only in page H1 keys", () => {
+    const h1 = new Set([
+      "dashboard.welcome", "purchaseOrders.purchase_orders_2", "approvals.approval_inbox", "analytics.analytics",
+      "analytics.spend_analytics", "recurring.recurring_orders", "attachments.attachments", "admin.manage_approval_rules",
+      "admin.manage_budgets", "admin.manage_cost_centers", "admin.manage_suppliers", "requisitions.new_requisition",
+      "requisitions.requisition_n", "invoices.new_invoice", "suppliers.page_title", "invoices.page_title",
+      "requisitions.page_title", "agent_tokens.page_title",
+    ]);
+    const bracketed = Object.entries(locales.pirate.messages)
+      .filter(([k, v]) => !h1.has(k) && /\([A-Z][a-z]+( [A-Za-z]+)*\)|\((email|password|invoice)\)/.test(v ?? ""))
+      .map(([k]) => k);
+    expect(bracketed).toEqual([]);
+  });
+
   it("uses no em dash and no curly apostrophe", () => {
     const bad = Object.entries(locales.pirate?.messages ?? {}).filter(([, v]) => /[\u2014\u2019]/.test(v ?? ""));
     expect(bad).toEqual([]);

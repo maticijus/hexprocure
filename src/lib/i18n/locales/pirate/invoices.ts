@@ -1,11 +1,12 @@
 import type { Messages } from "../../index";
 
 export const invoices: Messages = {
+  "invoices.page_title": "Debts Owed (Invoices)",
   "invoices.expected_vs_actual": "Expected vs actual",
   "invoices.po_line": "Order line",
   "invoices.invoice_line": "Debt line",
   "invoices.type": "Sort o' trouble",
-  "invoices.match_exceptions": "Foul winds (Match exceptions)",
+  "invoices.match_exceptions": "Foul winds",
   "invoices.purchase_order": "Purchase order",
   "invoices.new_invoice": "Log a Debt (New invoice)",
   "invoices.no_invoices_yet": "No invoices yet. No merchant has come t' collect their plunder.",
@@ -14,7 +15,7 @@ export const invoices: Messages = {
   "invoices.match": "Tally it",
   "invoices.save_invoice": "Stow the invoice",
   "invoices.invoice_file_optional_fills_the": "Invoice file (optional, fills the fields below)",
-  "invoices.invoice_number": "Debt number (invoice)",
+  "invoices.invoice_number": "Debt number",
   "invoices.select_purchase_order": "Pick a purchase order...",
   "invoices.extraction_failed_status": "Extraction failed ({status}). Fill the fields by hand, matey.",
   "invoices.choose_po_first": "Choose a purchase order before uploading a file",
