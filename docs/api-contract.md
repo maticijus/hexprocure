@@ -44,16 +44,16 @@ A session cookie is accepted only while its `sessions` row exists, is not revoke
 
 ### Requisitions
 - `GET /requisitions?status&costCenterId&limit&offset` - `{ requisitions: [{ id, status, currency, createdAt, supplierId, supplier, costCenterId, costCenter, requesterId, totalMinor }], limit, offset }`.
-- `GET /requisitions/:id` - header plus `lines: [{ id, description, kind, quantity, unitPriceMinor }]`, `approvals: [{ id, sequence, approverRole, decision, comment, decidedAt, decidedBy }]`, `totalMinor` and `purchaseOrderId` (null until ordered).
-- `POST /requisitions` - create draft. Body: `{ supplierId, costCenterId, currency?, lines: [{ description, quantity, unitPriceMinor, kind?: "GOODS"|"SERVICE" }] }`. `currency` defaults to EUR; supported: EUR, USD, GBP, CZK, PLN, CHF. Returns 201 `{ id, status }`.
+- `GET /requisitions/:id` - header plus `lines: [{ id, description, kind, quantity, unitPriceMinor, categoryId }]` (`categoryId` is null for an uncategorised line), `approvals: [{ id, sequence, approverRole, decision, comment, decidedAt, decidedBy }]`, `totalMinor` and `purchaseOrderId` (null until ordered).
+- `POST /requisitions` - create draft. Body: `{ supplierId, costCenterId, currency?, lines: [{ description, quantity, unitPriceMinor, kind?: "GOODS"|"SERVICE", categoryId? }] }`. `categoryId` is optional per line and must be an active category (400 for an unknown, archived or malformed id). `currency` defaults to EUR; supported: EUR, USD, GBP, CZK, PLN, CHF. Returns 201 `{ id, status }`.
 - `POST /requisitions/:id/submit` - DRAFT to SUBMITTED; resolves the approval chain (domain). 409 if not DRAFT, has no lines, or no approval rules are configured; if no rule matches the amount the call fails with 500 `INTERNAL` ("No approval rule matches this amount").
 - `POST /approvals/:id/decide` - body: `{ decision: "approve"|"reject", comment? }`. Allowed for the role named on the approval step, or ADMIN (403 otherwise). 409 if already decided.
 
 ### Purchase Orders
 - `GET /purchase-orders?status&supplierId&limit&offset` - `{ purchaseOrders: [{ id, status, currency, createdAt, supplierId, supplier, costCenterId, costCenter, requisitionId, totalMinor }], limit, offset }`.
-- `GET /purchase-orders/:id` - header plus `lines: [{ id, description, kind, quantityOrdered, unitPriceMinor, quantityReceived, acceptanceCount, quantityInvoiced, amountInvoicedMinor }]` and `totalMinor`.
+- `GET /purchase-orders/:id` - header plus `lines: [{ id, description, kind, quantityOrdered, unitPriceMinor, quantityReceived, acceptanceCount, quantityInvoiced, amountInvoicedMinor, categoryId }]` and `totalMinor`. Creating a PO copies each line's `categoryId` from its requisition line unchanged, even if the category was archived after approval.
 - `POST /requisitions/:id/order` - APPROVED requisition to PO (requisition becomes ORDERED). Any authenticated user. **Budget guard runs here**: 409 `INVALID_STATE` when the cost center has no budget for the month, 422 `BUDGET_EXCEEDED` when exceeded. Reserves budget. Returns 201.
-- `GET /purchase-orders/:id/lines` - PO lines: `{ id, description, kind, quantityOrdered, unitPriceMinor }`.
+- `GET /purchase-orders/:id/lines` - PO lines: `{ id, description, kind, quantityOrdered, unitPriceMinor, categoryId }`.
 - `GET /purchase-orders/:id/pdf?variant=supplier|internal` - deterministic PDF; supplier variant omits cost center & requester. Any other `variant` value gives the internal PDF.
 - `POST /purchase-orders/:id/send` - `{ "to": "optional@override" }`; emails the supplier-variant PDF, records `PO_SENT` audit. Re-sending an OPEN PO is allowed and audited; 409 when not OPEN.
 - `POST /purchase-orders/:id/cancel` - MANAGER/FINANCE/ADMIN, OPEN only (409 otherwise); releases the reservation and returns the requisition to APPROVED.
@@ -123,8 +123,18 @@ Supplier contracts with dates, value, owner and the signed document (attach it w
 - Contract documents (attachments with `entityType=contract`): upload, download and delete need ADMIN, FINANCE or the contract owner (403 otherwise). Uploads to a TERMINATED contract are 409, to an unknown one 404. `GET /attachments` and `GET /meta/entities?type=contract` leave out contracts the caller may not open. Deleting a DRAFT removes its documents and stored files in the same step. `POST /contracts` accepts `Idempotency-Key` on token requests.
 - Audit actions: CREATED, UPDATED, ACTIVATED, RENEWED (`{ from, to }`), TERMINATED (`{ reason }`), DELETED.
 
+### Categories
+A small spend category tree for 5 to 200 person companies: two levels at most (a subcategory cannot have children), an optional owner and short code, and a supplier list with preferred flags per category. Reads are open to any authenticated user; every write is ADMIN only, the same as cost centers. No resource uses PUT or DELETE.
+- `GET /categories?includeArchived=true`, `GET /categories/:id`, `POST /categories`, `PATCH /categories/:id`, `POST /categories/:id/archive` - the master-data routes above. Response key `{ categories }`. Record: `{ id, name, code, parentId, ownerUserId, archivedAt }`. Create body `{ name, code?, parentId?, ownerUserId? }`; `null` clears `code`, `parentId` and `ownerUserId` on PATCH.
+- Rules: 409 when an active category with the same name (ignoring case) already exists under the same parent (top-level names are compared with each other); 400 for a parent that is unknown, archived or itself a subcategory, for moving a category that has subcategories below another one, for an unknown owner, and for the name "Uncategorised" (reserved for lines without a category); 400 when archiving a category that still has active subcategories; 409 when editing an archived one.
+- `GET /categories/:id/suppliers` - `{ suppliers: [{ supplierId, name, preferred }] }`, active suppliers only.
+- `POST /categories/:id/suppliers` - ADMIN. Replaces the whole list. Body `{ suppliers: [{ supplierId, preferred?: boolean }] }` (`preferred` defaults to false, at most 500 entries). 400 for an unknown or archived supplier or one listed twice; 409 for an archived category. Returns the new list. State-changing, so POST rather than PUT.
+- `POST /categories/starter` - ADMIN. Adds the 12 starter groups (IT hardware, Software and subscriptions, Office supplies, Facilities, Marketing, Professional services, Travel, Logistics, Raw materials, Equipment and tools, Telecom, Other) that do not exist yet. A name that exists in any case, archived or not, is left alone. Idempotent. Response `{ created, skipped }`. Never runs on its own, not in a migration either.
+- `POST /categories/import` - ADMIN. `text/csv`, same caps as the other imports, header `name,code,parent`. `parent` names an active top-level category and must appear before its children in the file. Known names are skipped. Response `{ created, updated, skipped, errors }`.
+- Requisition and order-template lines take an optional `categoryId`. Existing lines stay uncategorised and show as "Uncategorised".
+
 ### Recurring order templates
-- `POST /order-templates` - `{ name, supplierId, costCenterId, cadence: MONTHLY|QUARTERLY|YEARLY, nextRunDate?, lines: [{ description, quantity, unitPriceMinor, kind? }] }`
+- `POST /order-templates` - `{ name, supplierId, costCenterId, cadence: MONTHLY|QUARTERLY|YEARLY, nextRunDate?, lines: [{ description, quantity, unitPriceMinor, kind?, categoryId? }] }`. A template line's `categoryId` is copied to the generated requisition line.
 - `GET /order-templates`
 - `POST /order-templates/run` - cron hook (ADMIN/FINANCE): generates DRAFT requisitions for due templates, advances their run date. Idempotent per day via row locks.
 
@@ -137,10 +147,11 @@ Supplier contracts with dates, value, owner and the signed document (attach it w
 
 ### Analytics
 - `GET /analytics/summary` - FINANCE/ADMIN. Approved-invoice totals per currency and top supplier.
-- `GET /analytics/spend?groupBy=supplier|costCenter|month&from&to` - FINANCE/ADMIN. `groupBy` defaults to `supplier`.
+- `GET /analytics/spend?groupBy=supplier|costCenter|category|month&level=top|leaf&from&to` - FINANCE/ADMIN. `groupBy` defaults to `supplier`. Response `{ rows: [{ key, currency, totalMinor, documentCount }] }`, one row per group and currency, largest first.
+  - `groupBy=category` attributes each approved invoice line to the category of the PO line it bills. Rows also carry `categoryId` and `parentId`. `level=top` (default) rolls subcategories into their top-level parent, whose own direct spend is included; `level=leaf` keeps subcategories apart with the key `"Parent / Child"` (`parentId` set). A line without a category, or an invoice line not tied to a PO line, lands in the row `{ key: "Uncategorised", categoryId: null }`. `documentCount` counts each invoice once per row, so an invoice that spans two subcategories counts once in their parent. Archived categories stay in the report. Per currency the category totals add up to the supplier totals. `level` other than `top` or `leaf` is a 400; the parameter is ignored for the other groupings.
 
 ### Meta and licence
-- `GET /meta/options` - active suppliers and cost centers as `{ id, name }` lists. Any authenticated user.
+- `GET /meta/options` - `{ suppliers, costCenters, categories }`. Suppliers and cost centers are `{ id, name }` lists; `categories` are active ones as `{ id, name, preferredSupplierIds }` where `name` is the path (`"IT hardware / Laptops"` for a subcategory). Any authenticated user.
 - `GET /meta/entities?type=requisition|purchase_order|invoice` - latest 50 entries for the attachment picker: `{ id, status }` for requisitions and purchase orders, `{ id, number }` for invoices. Not translated; the UI builds the labels. 400 without `type`.
 - `GET /license` - ADMIN only. Current licence tier and validity.
 
@@ -184,3 +195,5 @@ Quote:       RECEIVED ⇄ WITHDRAWN (re-entering a quote makes it RECEIVED again
 | Archive any master data record, CSV import | – | – | – | ✓ |
 | Read contracts and the expiring list | ✓ | ✓ | ✓ | ✓ |
 | Create, edit, activate, renew, terminate, delete contracts | – | – | ✓ | ✓ |
+| Read categories and their suppliers | ✓ | ✓ | ✓ | ✓ |
+| Create, edit, archive categories; set category suppliers; load starter categories | – | – | – | ✓ |

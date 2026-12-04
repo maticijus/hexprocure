@@ -37,7 +37,8 @@ different product.
 
 ### 4. Spend categorisation
 **Pain.** Analytics groups by supplier, cost center and month. The API contract promises `category` and it does not exist because nobody categorises lines.
-**What.** Classify each PO line description into a fixed category tree (a trimmed UNSPSC level 2 list shipped as a constant). Batch job, cached per normalised description, result stored on `po_lines.category`. Unlocks `groupBy=category`, savings analysis and the risk work below.
+**Status.** The manual category model now exists: a two-level tree, `category_id` on requisition, order-template and PO lines, preferred suppliers per category, and `groupBy=category` in analytics. LLM classification remains a later lane.
+**What.** Classify each uncategorised PO line description into the existing category tree and propose it for human confirmation. Batch job, cached per normalised description, result written to `po_lines.category_id`. Unlocks savings analysis and the risk work below.
 **Friction.** Medium. Needs a migration and a backfill job; Message Batches API halves the cost.
 
 ### 5. Duplicate and near-duplicate invoice detection
