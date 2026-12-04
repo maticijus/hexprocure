@@ -285,6 +285,8 @@ describe("awardRfq", () => {
     expect(a.quoteId).not.toBe(b.quoteId);
     const audits = await db.select().from(auditEvents).where(eq(auditEvents.entityId, ctx.rfq.id));
     expect(audits.map((x) => x.action)).toContain("AWARDED");
+    expect(audits.find((x) => x.action === "AWARDED")!.payload).toMatchObject({ totalMinor: 5 * 90 + 10 * 60, currency: "EUR" });
+    expect(audits.filter((x) => x.action === "QUOTE_RECORDED").every((x) => (x.payload as { currency?: string }).currency === "EUR")).toBe(true);
     const reqAudits = await db.select().from(auditEvents).where(eq(auditEvents.entityId, req.id));
     expect(reqAudits.map((x) => x.action)).toContain("CREATED");
   });

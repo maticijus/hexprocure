@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db, pool } from "@/lib/db";
-import { auditEvents } from "@/lib/db/schema";
+import { auditEvents, requisitions } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import { apiRequest, bearerRequest, sessionCookie } from "@/lib/testing/api";
 import { createApiToken } from "@/lib/services/api-tokens";
@@ -103,6 +103,20 @@ describe("GET /api/v1/audit-log content", () => {
     expect(new Set(seen).size).toBe(7);
     const all = (await (await get(admin, "?limit=100")).json()).items.map((i: { id: string }) => i.id);
     expect(seen).toEqual(all);
+  });
+});
+
+describe("audit log entity currency", () => {
+  it("gives the entity's currency for rows whose payload has none, and null when it cannot be resolved", async () => {
+    const org = await seedOrg();
+    const [r] = await db.insert(requisitions).values({ requesterId: org.requester.id, supplierId: org.supplier.id, costCenterId: org.cc.id, currency: "CZK" }).returning();
+    await db.insert(auditEvents).values([
+      { entityType: "requisition", entityId: r.id, action: "CREATED", actorUserId: org.manager.id, payload: { totalMinor: 5000 } },
+      { entityType: "supplier", entityId: crypto.randomUUID(), action: "CREATED", actorUserId: org.manager.id, payload: { totalMinor: 5000 } },
+    ]);
+    const items = (await (await get(await sessionCookie("ADMIN"))).json()).items as { entityType: string; currency: string | null; detail: Record<string, string> }[];
+    expect(items.find((i) => i.entityType === "requisition")).toMatchObject({ currency: "CZK", detail: { totalMinor: "5000" } });
+    expect(items.find((i) => i.entityType === "supplier")!.currency).toBeNull();
   });
 });
 
