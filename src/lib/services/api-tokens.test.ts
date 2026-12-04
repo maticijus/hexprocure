@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { apiTokens } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
+import { legacyToken } from "@/lib/testing/tokens";
 import {
   createApiToken,
   verifyApiToken,
@@ -18,7 +19,7 @@ beforeEach(async () => {
 describe("createApiToken", () => {
   it("returns plaintext once and stores only the hash", async () => {
     const s = await seedOrg();
-    const result = await createApiToken({ name: "cron", userId: s.requester.id });
+    const result = await createApiToken({ name: "cron", userId: s.requester.id, scopes: ["analytics:read"] });
 
     expect(result.plaintext.startsWith("hxp_")).toBe(true);
 
@@ -29,7 +30,7 @@ describe("createApiToken", () => {
 
   it("requires a name and an existing user", async () => {
     const s = await seedOrg();
-    await expect(createApiToken({ name: "", userId: s.requester.id })).rejects.toMatchObject({
+    await expect(createApiToken({ name: "", userId: s.requester.id, scopes: ["analytics:read"] })).rejects.toMatchObject({
       code: "VALIDATION",
     });
     await expect(
@@ -41,7 +42,7 @@ describe("createApiToken", () => {
 describe("verifyApiToken", () => {
   it("resolves a valid token to its owning user", async () => {
     const s = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id });
+    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id, scopes: ["analytics:read"] });
 
     const actor = await verifyApiToken(plaintext);
     expect(actor).toMatchObject({ id: s.manager.id, role: "MANAGER" });
@@ -53,7 +54,7 @@ describe("verifyApiToken", () => {
 
   it("rejects unknown, revoked, and garbage tokens with null", async () => {
     const s = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "t", userId: s.manager.id });
+    const { plaintext } = await createApiToken({ name: "t", userId: s.manager.id, scopes: ["analytics:read"] });
     const [row] = await db.select().from(apiTokens);
     await db.update(apiTokens).set({ revokedAt: new Date() }).where(eq(apiTokens.id, row.id));
 
@@ -67,8 +68,8 @@ describe("verifyApiToken", () => {
 describe("listing + revocation", () => {
   it("lists metadata without secrets", async () => {
     const s = await seedOrg();
-    await createApiToken({ name: "one", userId: s.requester.id });
-    await createApiToken({ name: "two", userId: s.requester.id });
+    await createApiToken({ name: "one", userId: s.requester.id, scopes: ["analytics:read"] });
+    await createApiToken({ name: "two", userId: s.requester.id, scopes: ["analytics:read"] });
 
     const tokens = await listApiTokens(s.requester.id);
     expect(tokens.map((t) => t.name).sort()).toEqual(["one", "two"]);
@@ -80,7 +81,7 @@ describe("listing + revocation", () => {
 
   it("revokes by id", async () => {
     const s = await seedOrg();
-    const created = await createApiToken({ name: "n", userId: s.requester.id });
+    const created = await createApiToken({ name: "n", userId: s.requester.id, scopes: ["analytics:read"] });
     await revokeApiToken(created.id);
     const [row] = await db.select().from(apiTokens);
     expect(row.revokedAt).toBeTruthy();
@@ -95,7 +96,7 @@ describe("scopes and agent tokens", () => {
 
   it("a plain token is a user token that keeps full access via legacy:full", async () => {
     const s = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id });
+    const { plaintext } = await createApiToken({ name: "cron", userId: s.manager.id, scopes: ["analytics:read"] });
     expect(await verifyApiToken(plaintext)).toMatchObject({
       token: { kind: "user", scopes: ["legacy:full"], agentLabel: null, limits: null },
     });

@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { users, approvals, auditEvents, budgetReservations, budgets, purchaseOrders, requisitions } from "@/lib/db/schema";
 import { seedOrg, createRequisitionWithLine, truncateAll } from "@/lib/testing/seed";
 import { bearerRequest } from "@/lib/testing/api";
 import { createApiToken, verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
-import { submitRequisition } from "@/lib/services/p2p";
+import { decideApproval, submitRequisition } from "@/lib/services/p2p";
 import { createPurchaseOrderInTx } from "@/lib/services/p2p/purchase-orders";
 import { POST as createReq } from "@/app/api/v1/requisitions/route";
 
@@ -121,6 +121,49 @@ describe("agent auto-approval", () => {
     const settled = await Promise.allSettled([submit(s, r.id, token), submit(s, r.id, token)]);
     expect(settled.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     expect(await db.select().from(purchaseOrders)).toHaveLength(1);
+  });
+});
+
+describe("submit races and decision guards", () => {
+  it("a human submit racing an agent submit of the same requisition leaves one consistent outcome", async () => {
+    for (let round = 0; round < 6; round++) {
+      await truncateAll();
+      const s = await seedOrg();
+      const { token } = await agent(s);
+      const r = await reqOf(s, 5_000);
+      const settled = await Promise.allSettled([submit(s, r.id, null), submit(s, r.id, token)]);
+      expect(settled.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      const [row] = await db.select().from(requisitions).where(eq(requisitions.id, r.id));
+      const steps = await db.select().from(approvals).where(eq(approvals.requisitionId, r.id));
+      if (row.status === "ORDERED") expect(steps.every((a) => a.decision === "APPROVE")).toBe(true);
+      else expect(steps.every((a) => a.decision === null)).toBe(true);
+      expect(await db.select().from(purchaseOrders)).toHaveLength(row.status === "ORDERED" ? 1 : 0);
+    }
+  });
+
+  it("an approval cannot be decided once its requisition left SUBMITTED", async () => {
+    const s = await seedOrg();
+    const r = await reqOf(s, 5_000);
+    await submit(s, r.id, null);
+    const [step] = await db.select().from(approvals);
+    await db.update(requisitions).set({ status: "ORDERED" }).where(eq(requisitions.id, r.id));
+    await expect(decideApproval(step.id, s.manager.id, "approve")).rejects.toMatchObject({ code: "INVALID_STATE" });
+    await expect(decideApproval(step.id, s.manager.id, "reject")).rejects.toMatchObject({ code: "INVALID_STATE" });
+    const [after] = await db.select().from(requisitions).where(eq(requisitions.id, r.id));
+    expect(after.status).toBe("ORDERED");
+  });
+});
+
+describe("auto-approval clock", () => {
+  it("stamps auto_approved_at with the database clock", async () => {
+    const s = await seedOrg();
+    const { token } = await agent(s);
+    const r = await reqOf(s, 5_000);
+    await submit(s, r.id, token);
+    const [{ diff }] = (await db.execute(
+      sql`SELECT abs(extract(epoch FROM (now() - auto_approved_at))) AS diff FROM requisitions WHERE id = ${r.id}`,
+    )).rows as { diff: number }[];
+    expect(Number(diff)).toBeLessThan(5);
   });
 });
 

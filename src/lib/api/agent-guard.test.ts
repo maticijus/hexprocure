@@ -5,10 +5,12 @@ import { sql } from "drizzle-orm";
 import { seedOrg, truncateAll, createRequisitionWithLine } from "@/lib/testing/seed";
 import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
 import { createApiToken } from "@/lib/services/api-tokens";
+import { legacyToken } from "@/lib/testing/tokens";
 import { GET as listReqs, POST as createReq } from "@/app/api/v1/requisitions/route";
 import { POST as orderReq } from "@/app/api/v1/requisitions/[id]/order/route";
 import { GET as listTokens, POST as mintToken } from "@/app/api/v1/auth/tokens/route";
 import { POST as approveInvoice } from "@/app/api/v1/invoices/[id]/approve/route";
+import { POST as sendPo } from "@/app/api/v1/purchase-orders/[id]/send/route";
 import { POST as decide } from "@/app/api/v1/approvals/[id]/decide/route";
 
 const url = (p: string) => `http://x/api/v1${p}`;
@@ -25,7 +27,7 @@ describe("scope guard", () => {
   it("a legacy token keeps the access it had, including unmapped admin routes", async () => {
     const s = await seedOrg();
     const [admin] = await db.insert(users).values({ name: "A", email: "a@hex.test", role: "ADMIN" }).returning();
-    const { plaintext } = await createApiToken({ name: "old", userId: admin.id });
+    const { plaintext } = await legacyToken(admin.id);
     expect((await listReqs(bearerRequest(plaintext, "GET", undefined, url("/requisitions")))).status).toBe(200);
     expect((await listTokens(bearerRequest(plaintext, "GET", undefined, url("/auth/tokens")))).status).toBe(200);
     expect(s.manager.id).toBeTruthy();
@@ -63,14 +65,34 @@ describe("scope guard", () => {
     expect((await orderReq(bearerRequest(ok, "POST", {}, url(`/requisitions/${req.id}/order`)), idParams(req.id))).status).toBe(201);
   });
 
-  it("a revoked token and a lowercase scheme do not fall back to a session", async () => {
+  it("any Authorization header makes it a token request: a malformed one is 401 even with a valid admin cookie", async () => {
+    await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    for (const authorization of ["Bearer", "Basic abc", "Bearer notatoken", "hxp_abc", "Bearer  "]) {
+      const res = await listReqs(new Request(url("/requisitions"), { headers: { authorization, cookie } }));
+      expect(res.status, authorization).toBe(401);
+    }
+  });
+
+  it("an unknown or revoked hxp_ token is refused and never falls back to the cookie", async () => {
+    const s = await seedOrg();
+    const cookie = await sessionCookie("ADMIN");
+    const bogus = new Request(url("/requisitions"), { headers: { authorization: "Bearer hxp_bogus", cookie } });
+    expect((await listReqs(bogus)).status).toBe(403);
+    const t = await agentToken(s.manager.id, ["requisitions:read"]);
+    await db.update(apiTokens).set({ revokedAt: new Date() });
+    const revoked = new Request(url("/requisitions"), { headers: { authorization: `Bearer ${t}`, cookie } });
+    expect((await listReqs(revoked)).status).toBe(403);
+  });
+
+  it("the scheme is case-insensitive and the token stays scoped even with an admin cookie", async () => {
     const s = await seedOrg();
     const cookie = await sessionCookie("ADMIN");
     const t = await agentToken(s.manager.id, ["requisitions:read"]);
-    const lower = new Request(url("/requisitions"), { headers: { authorization: `bearer ${t}` } });
-    expect((await listReqs(lower)).status).toBe(403);
-    const mixed = new Request(url("/requisitions"), { headers: { authorization: "Bearer hxp_bogus", cookie } });
-    expect((await listReqs(mixed)).status).toBe(403);
+    const get = new Request(url("/requisitions"), { headers: { authorization: `bearer ${t}`, cookie } });
+    expect((await listReqs(get)).status).toBe(200);
+    const post = new Request(url("/requisitions"), { method: "POST", body: "{}", headers: { authorization: `BEARER ${t}`, cookie } });
+    expect((await createReq(post)).status).toBe(403);
   });
 
   it("session requests are unaffected", async () => {
@@ -80,11 +102,21 @@ describe("scope guard", () => {
   });
 });
 
+describe("sending purchase orders", () => {
+  it("a token request cannot choose the recipient", async () => {
+    const s = await seedOrg();
+    const t = await agentToken(s.manager.id, ["purchase-orders:write"]);
+    const res = await sendPo(bearerRequest(t, "POST", { to: "attacker@evil.test" }, url("/purchase-orders/00000000-0000-0000-0000-000000000000/send")), idParams("00000000-0000-0000-0000-000000000000"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/recipient/i);
+  });
+});
+
 describe("minting agent tokens", () => {
   it("refuses ownerUserId on a non-agent token, so no one can mint a legacy token for another user", async () => {
     const s = await seedOrg();
     const cookie = await sessionCookie("ADMIN");
-    const res = await mintToken(apiRequest(cookie, "POST", { name: "x", ownerUserId: s.manager.id }, url("/auth/tokens")));
+    const res = await mintToken(apiRequest(cookie, "POST", { name: "x", scopes: ["analytics:read"], ownerUserId: s.manager.id }, url("/auth/tokens")));
     expect(res.status).toBe(400);
     expect(await db.select().from(apiTokens)).toHaveLength(0);
   });
@@ -128,6 +160,12 @@ describe("minting agent tokens", () => {
     const res = await mintToken(apiRequest(await sessionCookie("ADMIN"), "POST", body, url("/auth/tokens")));
     expect(res.status).toBe(201);
     expect((await res.json()).plaintext).toMatch(/^hxp_/);
+  });
+
+  it("refuses a plain {name} token: new tokens need explicit scopes", async () => {
+    await seedOrg();
+    const res = await mintToken(apiRequest(await sessionCookie("ADMIN"), "POST", { name: "x" }, url("/auth/tokens")));
+    expect(res.status).toBe(400);
   });
 
   it("rejects unknown scopes and limits on a user token with 400", async () => {

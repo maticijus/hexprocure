@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
-import { requisitions, purchaseOrders } from "@/lib/db/schema";
+import { apiTokens, idempotencyKeys, requisitions, purchaseOrders } from "@/lib/db/schema";
 import { seedOrg, truncateAll, createRequisitionWithLine } from "@/lib/testing/seed";
 import { bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
 import { createApiToken } from "@/lib/services/api-tokens";
-import { POST as createReq } from "@/app/api/v1/requisitions/route";
+import { GET as listReqsGet, POST as createReq } from "@/app/api/v1/requisitions/route";
+import { POST as sendPo } from "@/app/api/v1/purchase-orders/[id]/send/route";
 import { POST as submit } from "@/app/api/v1/requisitions/[id]/submit/route";
 
 beforeEach(async () => {
@@ -75,6 +77,72 @@ describe("Idempotency-Key", () => {
     expect(await db.select().from(requisitions)).toHaveLength(1);
     expect(results.filter((r) => r.status === 201).length).toBeGreaterThanOrEqual(1);
     expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
+  });
+
+  it("keeps the key and returns the result when storing the response fails", async () => {
+    const { plaintext, body } = await setup();
+    const spy = vi.spyOn(db, "update").mockImplementation(() => { throw new Error("db hiccup"); });
+    const first = await post(plaintext, body, "k");
+    spy.mockRestore();
+    expect(first.status).toBe(201);
+    const retry = await post(plaintext, body, "k");
+    expect(retry.status).toBe(409);
+    expect(await db.select().from(requisitions)).toHaveLength(1);
+  });
+
+  it("re-claims a key whose first attempt has been in flight for over 10 minutes", async () => {
+    const { plaintext, body } = await setup();
+    const [tok] = await db.select().from(apiTokens);
+    const hash = "stale";
+    await db.insert(idempotencyKeys).values({ tokenId: tok.id, key: "old", requestHash: hash, createdAt: new Date(Date.now() - 11 * 60_000) });
+    const res = await post(plaintext, body, "old");
+    expect(res.status).toBe(201);
+  });
+
+  it("answers 409 for a fresh in-flight key", async () => {
+    const { plaintext, body } = await setup();
+    const first = await post(plaintext, body, "fresh");
+    const [row] = await db.select().from(idempotencyKeys);
+    await db.update(idempotencyKeys).set({ statusCode: null, response: null, createdAt: new Date(Date.now() - 60_000) }).where(sql`${idempotencyKeys.key} = ${row.key}`);
+    expect(first.status).toBe(201);
+    expect((await post(plaintext, body, "fresh")).status).toBe(409);
+  });
+
+  it("expires completed keys after 24 hours and purges old rows when claiming", async () => {
+    const { plaintext, body } = await setup();
+    await post(plaintext, body, "day");
+    await db.update(idempotencyKeys).set({ createdAt: new Date(Date.now() - 25 * 3_600_000) });
+    expect((await post(plaintext, body, "day")).status).toBe(201);
+    expect(await db.select().from(requisitions)).toHaveLength(2);
+    const [tok] = await db.select().from(apiTokens);
+    await db.insert(idempotencyKeys).values([
+      { tokenId: tok.id, key: "ancient", requestHash: "x", statusCode: 201, response: {}, createdAt: new Date(Date.now() - 30 * 3_600_000) },
+      { tokenId: tok.id, key: "stuck", requestHash: "x", createdAt: new Date(Date.now() - 20 * 60_000) },
+    ]);
+    await post(plaintext, body, "trigger");
+    const keys = (await db.select().from(idempotencyKeys)).map((r) => r.key).sort();
+    expect(keys).toEqual(["day", "trigger"]);
+  });
+
+  it("releases the key when the handler fails, so a corrected retry can run", async () => {
+    const { plaintext, body } = await setup();
+    expect((await post(plaintext, { ...body, supplierId: crypto.randomUUID() }, "thrown")).status).toBeGreaterThanOrEqual(400);
+    expect(await db.select().from(idempotencyKeys)).toHaveLength(0);
+    expect((await post(plaintext, body, "thrown")).status).toBe(201);
+  });
+
+  it("rejects Idempotency-Key with 400 on token routes that do not support it", async () => {
+    const { plaintext } = await setup();
+    const res = await listReqsGet(bearerRequest(plaintext, "GET", undefined, "http://x/api/v1/requisitions", { "idempotency-key": "k" }));
+    expect(res.status).toBe(200);
+    const [t] = await db.select().from(apiTokens);
+    const other = await createApiToken({ name: "o", userId: t.userId, scopes: ["purchase-orders:write"] });
+    const send = await sendPo(
+      bearerRequest(other.plaintext, "POST", {}, "http://x/api/v1/purchase-orders/00000000-0000-0000-0000-000000000000/send", { "idempotency-key": "k" }),
+      idParams("00000000-0000-0000-0000-000000000000"),
+    );
+    expect(send.status).toBe(400);
+    expect((await send.json()).error.message).toMatch(/Idempotency-Key/);
   });
 
   it("is ignored for session requests", async () => {
