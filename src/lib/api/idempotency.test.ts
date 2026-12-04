@@ -137,7 +137,7 @@ describe("Idempotency-Key", () => {
     expect((await post(plaintext, body, "thrown")).status).toBe(201);
   });
 
-  it("rejects Idempotency-Key with 400 on token routes that do not support it", async () => {
+    await setup();
     const { plaintext } = await setup();
     const reader = await createApiToken({ name: "r", userId: (await db.select().from(apiTokens))[0].userId, scopes: ["requisitions:read"] });
     const res = await listReqsGet(bearerRequest(reader.plaintext, "GET", undefined, "http://x/api/v1/requisitions", { "idempotency-key": "k" }));
