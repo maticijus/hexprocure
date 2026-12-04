@@ -28,7 +28,7 @@ describe("draft_requisition", () => {
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/requisitions");
     expect(post.idempotencyKey).toBe("order-2026-12-04-a");
-    expect(post.body).toEqual({ supplierId: SUP, costCenterId: CC, currency: "EUR", lines: [{ description: "27 inch monitor", quantity: 3, unitPriceMinor: 24_900, kind: "GOODS" }] });
+    expect(post.body).toEqual({ clientReference: "order-2026-12-04-a", supplierId: SUP, costCenterId: CC, currency: "EUR", lines: [{ description: "27 inch monitor", quantity: 3, unitPriceMinor: 24_900, kind: "GOODS" }] });
     expect(calls.some((c) => c.path.includes("submit"))).toBe(false);
   });
 

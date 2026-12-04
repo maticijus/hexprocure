@@ -23,6 +23,10 @@ export interface ApiClient {
 
 const MAX_MESSAGE = 300;
 
+/** Text from the API can carry other people's words: no control characters, one line. */
+export const cleanText = (value: string, max: number): string =>
+  value.replace(/[\u0000-\u001f\u007f-\u009f\s]+/g, " ").trim().slice(0, max);
+
 interface ClientConfig {
   baseUrl: string;
   token: string;
@@ -40,10 +44,14 @@ async function request(
     res = await fetchImpl(url, {
       ...init,
       headers: { Authorization: `Bearer ${config.token}`, Accept: "application/json", ...init.headers },
+      redirect: "error",
       signal: AbortSignal.timeout(config.timeoutMs),
     });
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    if (/redirect/i.test(String((error as { cause?: { message?: unknown } })?.cause?.message ?? ""))) {
+      throw new ApiError(0, "REDIRECT", "The server answered with a redirect; it is not followed so the token cannot leak to another host");
+    }
     throw new ApiError(
       0,
       timedOut ? "TIMEOUT" : "NETWORK",
@@ -56,7 +64,7 @@ async function request(
     throw new ApiError(
       res.status,
       typeof err?.code === "string" ? err.code : "UNKNOWN",
-      typeof err?.message === "string" ? err.message.slice(0, MAX_MESSAGE) : res.statusText,
+      typeof err?.message === "string" ? cleanText(err.message, MAX_MESSAGE) : res.statusText,
       err?.details,
     );
   }
@@ -89,6 +97,9 @@ export function createApiClient(config: ClientConfig, fetchImpl: typeof fetch = 
 
 export function describeError(error: unknown, options: { write?: boolean } = {}): string {
   if (!(error instanceof ApiError)) return "Unexpected error while calling HexProcure";
+  if (error.code === "IDEMPOTENCY_UNCERTAIN" || error.code === "IDEMPOTENCY_IN_PROGRESS") {
+    return `An earlier attempt with this request_id (HTTP 409, ${error.code}) may have completed or may still be running. Check before acting: a draft with list_requisitions (request_id filter), a submit with get_request_status, a receipt with get_purchase_order. Never repeat the same intent under a new request_id until you know it did not happen.`;
+  }
   if (error.status === 401) {
     return `Not authorised (HTTP 401, ${error.code}): ${error.message}. Check HEXPROCURE_TOKEN.`;
   }
@@ -103,6 +114,6 @@ export function describeError(error: unknown, options: { write?: boolean } = {})
       : "";
     return `Request failed (${error.code}): ${error.message}.${unknownOutcome}`;
   }
-  const details = error.details === undefined ? "" : ` Details: ${JSON.stringify(error.details).slice(0, MAX_MESSAGE)}`;
+  const details = error.details === undefined ? "" : ` Details: ${cleanText(JSON.stringify(error.details), MAX_MESSAGE)}`;
   return `HexProcure API error (HTTP ${error.status}, ${error.code}): ${error.message}.${details}`.replace(/\.\.$/, ".");
 }

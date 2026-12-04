@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ApiError, type ApiClient } from "../api.js";
+import { ApiError, type ApiClient, cleanText } from "../api.js";
 import { findLastPrice, firstOptions, type Named, type PastOrder, resolveNamed, type Resolution } from "../lookup.js";
 import { currencyCode, idempotencyKey, MAX_PG_INT, ok, registerWrite, requestId } from "./shared.js";
 
@@ -32,7 +32,9 @@ function missingParty(field: string, label: string, input: string | undefined, f
   if (found.status === "missing") {
     return { field, reason: `No ${label} given.`, candidates: firstOptions(options) };
   }
-  return { field, reason: `No exact match for "${input}". Use one of the candidates (by id) and confirm it with the human.`, candidates: found.candidates };
+  const ambiguous = found.candidates.length > 1 && found.candidates.every((c) => c.name.toLowerCase() === input?.trim().toLowerCase());
+  const why = ambiguous ? " (more than one name matches ignoring case)" : "";
+  return { field, reason: `No exact match for "${cleanText(input ?? "", 80)}"${why}. Use one of the candidates (by id) and confirm it with the human.`, candidates: found.candidates };
 }
 
 async function purchaseHistory(client: ApiClient, supplierId: string): Promise<PastOrder[]> {
@@ -65,6 +67,7 @@ async function findMissing(client: ApiClient, a: { supplier?: string; cost_cente
   const costCenter = resolveNamed(a.cost_center, options.costCenters);
   const missing = [missingParty("supplier", "supplier", a.supplier, supplier, options.suppliers), missingParty("cost_center", "cost center", a.cost_center, costCenter, options.costCenters)].filter((m): m is MissingField => m !== null);
   const notes: string[] = [];
+  if (missing.some((m) => m.candidates)) notes.push("Archived suppliers and cost centers are never matched or offered as candidates.");
   const unpriced = a.lines.some((l) => l.unit_price_minor === undefined);
   const hints = unpriced && supplier.status === "resolved" ? await suggestions(client, supplier.item.id, a.currency, a.lines, notes) : new Map<number, unknown>();
   a.lines.forEach((l, i) => {
@@ -95,15 +98,17 @@ export function registerDraftTool(server: McpServer, client: ApiClient) {
       if (missing.length > 0 || supplier.status !== "resolved" || costCenter.status !== "resolved") {
         return ok({ created: false, missing_fields: missing, notes, message: "Nothing was created. Ask the human for the missing values, then call draft_requisition again with the same items." });
       }
+      const key = idempotencyKey(a.request_id);
       const res = await client.post(
         "/requisitions",
         {
+          clientReference: key,
           supplierId: supplier.item.id,
           costCenterId: costCenter.item.id,
           currency,
           lines: a.lines.map((l) => ({ description: l.description, quantity: l.quantity, unitPriceMinor: l.unit_price_minor, kind: l.kind ?? "GOODS" })),
         },
-        { idempotencyKey: idempotencyKey(a.request_id) },
+        { idempotencyKey: key },
       );
       const created = res.body as { id: string; status: string };
       return ok({

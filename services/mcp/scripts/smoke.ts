@@ -6,6 +6,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";
 
+const host = new URL(process.env.HEXPROCURE_URL ?? "http://invalid").hostname;
+if (host !== "localhost" && host !== "127.0.0.1") {
+  console.error("smoke.ts creates real requisitions and purchase orders: it only runs against localhost or 127.0.0.1");
+  process.exit(1);
+}
 const token = process.env.HEXPROCURE_TOKEN ?? "";
 const entry = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const transport = new StdioClientTransport({

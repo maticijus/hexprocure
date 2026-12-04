@@ -20,8 +20,13 @@ export function registerReadTools(server: McpServer, client: ApiClient) {
   read(
     "list_requisitions",
     "List purchase requisitions, newest first. Amounts are minor units plus a formatted string in the row currency.",
-    { status: z.enum(REQUISITION_STATUS).optional(), cost_center_id: uuid.optional(), limit },
-    (a) => client.get("/requisitions", { status: a.status, costCenterId: a.cost_center_id, limit: a.limit }),
+    {
+      status: z.enum(REQUISITION_STATUS).optional(),
+      cost_center_id: uuid.optional(),
+      request_id: z.string().min(1).max(100).regex(/^[A-Za-z0-9._:-]+$/).optional().describe("Find the draft you created with this request_id, for example after a timeout"),
+      limit,
+    },
+    (a) => client.get("/requisitions", { status: a.status, costCenterId: a.cost_center_id, reference: a.request_id, limit: a.limit }),
   );
   read(
     "get_requisition",

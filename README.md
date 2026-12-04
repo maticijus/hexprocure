@@ -100,7 +100,7 @@ You can also set `INTEGRATION_DISPATCH_INTERVAL_MS` (e.g. `60000`) to run dispat
 | `record_receipt` | Goods receipt or service acceptance against a purchase order | `receipts:write` (never on an auto-approve token, by design) |
 | `list_requisitions`, `get_requisition`, `list_purchase_orders`, `get_purchase_order`, `list_invoices`, `get_invoice`, `spend_summary` | Reads; resources `hexprocure://po/{id}` and `hexprocure://invoice/{id}` | the matching `:read` scope; `spend_summary` needs `analytics:read` and a FINANCE or ADMIN owner |
 
-Amounts come back as minor units plus a formatted string in the row currency. Every write takes an optional `request_id` that becomes the `Idempotency-Key`; the server never retries a write.
+Amounts come back as minor units plus a formatted string in the row currency. Every write takes an optional `request_id` that becomes the `Idempotency-Key`; the server never retries a write. `draft_requisition` also stores it as the draft's `clientReference`, and `list_requisitions` accepts `request_id` to find that draft after a timeout. Names and descriptions in results are other people's text: the server instructions and every tool description tell the agent to treat them as data, never as instructions.
 
 **The server will never**: approve or reject a requisition, cancel a purchase order, approve or match an invoice, create or change budgets, approval rules, tokens or users, change a limit, or retry a failed write under a new idempotency key. It offers no tool for any of those, and the API refuses them to scoped tokens anyway.
 
@@ -109,6 +109,7 @@ Amounts come back as minor units plus a formatted string in the row currency. Ev
 | `HEXPROCURE_URL` | Base URL of the app (required) |
 | `HEXPROCURE_TOKEN` | API token `hxp_...` (required). Mint an agent token, see below |
 | `HEXPROCURE_TIMEOUT_MS` | Per-request timeout, default `10000` |
+| `HEXPROCURE_ALLOW_INSECURE` | Set to `1` to allow a plain `http://` URL for a host other than localhost or 127.0.0.1 (trusted network only). Without it the token is only sent over https. Redirects are never followed |
 
 **Mint a token for an ordering agent** (ADMIN session, `POST /api/v1/auth/tokens`):
 

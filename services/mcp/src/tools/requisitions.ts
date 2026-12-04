@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApiError, type ApiClient, describeError } from "../api.js";
 import { fail, idempotencyKey, json, ok, registerRead, registerWrite, requestId, uuid } from "./shared.js";
 
-const REJECTION_STATUSES = new Set([400, 409, 422]);
+const REJECTION_STATUSES = new Set([400, 422]);
 
 const NEXT_ACTION_HINT: Record<string, string> = {
   SUBMIT: "A draft nobody has submitted. Confirm the details with the human, then call submit_requisition.",
@@ -55,6 +55,47 @@ async function describeSubmitted(client: ApiClient, requisitionId: string, body:
   return { ...base, outcome: "UNKNOWN", message: "The API accepted the submit but returned an unexpected status; check get_request_status.", response: body };
 }
 
+interface StatusBody {
+  status?: string;
+  purchaseOrder?: { id?: string } | string | null;
+  pendingApproval?: { approverRole?: string } | null;
+}
+
+const uncertain = (id: string, why: string) => ({
+  isError: true,
+  content: [{ type: "text" as const, text: json({ outcome: "UNCERTAIN_CHECK_STATUS", requisition_id: id, message: why }) }],
+});
+
+/** A 409 is not a rejection: the first attempt may have gone through. Ask the app what is true. */
+async function resolveConflict(client: ApiClient, id: string, error: ApiError) {
+  if (error.code === "IDEMPOTENCY_IN_PROGRESS") {
+    return ok({ outcome: "IN_PROGRESS_CHECK_LATER", requisition_id: id, message: "The first attempt with this request_id may still be running. Check get_request_status in a moment; do not submit again under a new request_id." });
+  }
+  let status: StatusBody;
+  try {
+    status = (await client.get(`/requisitions/${id}/status`)) as StatusBody;
+  } catch {
+    return uncertain(id, "The submit hit a conflict and the status could not be read, so it is unknown whether it went through. Call get_request_status before doing anything else; do not order again.");
+  }
+  const state = status.status;
+  if (state === "ORDERED" || state === "SUBMITTED" || state === "APPROVED") {
+    const po = typeof status.purchaseOrder === "object" && status.purchaseOrder ? (status.purchaseOrder.id ?? null) : null;
+    return ok({
+      outcome: "ALREADY_SUBMITTED",
+      requisition_id: id,
+      requisition_status: state,
+      purchase_order_id: po,
+      next_approver: status.pendingApproval ?? null,
+      message: `This requisition was already submitted earlier (status ${state}${po ? `, purchase order ${po}` : ""}). Do not submit or order again; use get_request_status to follow it.`,
+    });
+  }
+  if (error.code === "IDEMPOTENCY_UNCERTAIN") {
+    return uncertain(id, "An earlier attempt with this request_id never reported back, and the requisition is still a DRAFT, so it apparently did not go through. Check get_request_status once more; submitting is guarded by the requisition's state, so one further submit cannot double-order.");
+  }
+  const rejected = { outcome: "REJECTED", requisition_id: id, reason: { code: error.code, message: error.message }, message: describeError(error, { write: true }) };
+  return { isError: true, content: [{ type: "text" as const, text: json(rejected) }] };
+}
+
 export function registerRequisitionTools(server: McpServer, client: ApiClient) {
   registerWrite(
     server,
@@ -74,6 +115,7 @@ export function registerRequisitionTools(server: McpServer, client: ApiClient) {
           const rejected = { outcome: "REJECTED", requisition_id: a.requisition_id, reason: { code: error.code, message: error.message, details: error.details }, message: describeError(error, { write: true }) };
           return { isError: true, content: [{ type: "text" as const, text: json(rejected) }] };
         }
+        if (error instanceof ApiError && error.status === 409) return resolveConflict(client, a.requisition_id, error);
         return fail(describeError(error, { write: true }));
       }
     },
@@ -86,7 +128,8 @@ export function registerRequisitionTools(server: McpServer, client: ApiClient) {
     { requisition_id: uuid },
     async (a) => {
       const status = (await client.get(`/requisitions/${a.requisition_id}/status`)) as { nextAction?: string };
-      return ok({ ...status, next_action: status.nextAction, next_action_hint: NEXT_ACTION_HINT[status.nextAction ?? ""] });
+      const known = status.nextAction !== undefined && status.nextAction in NEXT_ACTION_HINT;
+      return ok({ ...status, next_action: known ? status.nextAction : "UNKNOWN", next_action_hint: known ? NEXT_ACTION_HINT[status.nextAction!] : undefined });
     },
   );
 }

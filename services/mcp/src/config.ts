@@ -25,6 +25,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("HEXPROCURE_URL must start with http:// or https://");
   }
+  const local = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  if (parsed.protocol === "http:" && !local && env.HEXPROCURE_ALLOW_INSECURE?.trim() !== "1") {
+    throw new Error(
+      "HEXPROCURE_URL must use https so the token is not sent in clear text (http is allowed only for localhost and 127.0.0.1). Set HEXPROCURE_ALLOW_INSECURE=1 to override on a trusted network.",
+    );
+  }
   if (parsed.search || parsed.hash) {
     throw new Error("HEXPROCURE_URL must not contain a query string or fragment");
   }

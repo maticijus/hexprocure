@@ -25,7 +25,7 @@ A token with auto-approve limits cannot also hold `receipts:write`, `invoices:wr
 
 ## Idempotency
 
-Token requests may send `Idempotency-Key` on `POST /requisitions`, `/requisitions/:id/submit`, `/requisitions/:id/order`, `/purchase-orders/:id/receipts` and `/invoices`. A retry with the same key returns the first answer (`Idempotent-Replay: true`) instead of acting twice. A claim that has not finished is never taken over, so after a crash the same key answers 409 until it expires after 24 hours. The MCP write tools take a `request_id` and send it as the key.
+Token requests may send `Idempotency-Key` on `POST /requisitions`, `/requisitions/:id/submit`, `/requisitions/:id/order`, `/purchase-orders/:id/receipts` and `/invoices`. A retry with the same key returns the first answer (`Idempotent-Replay: true`) instead of acting twice. A claim that has not finished is never taken over, so after a crash the same key answers 409 until it expires after 24 hours. The MCP write tools take a `request_id` and send it as the key. A 409 `IDEMPOTENCY_IN_PROGRESS` means the first attempt is probably still running; `IDEMPOTENCY_UNCERTAIN` means it may have committed and lost its response. In both cases the agent checks first (`list_requisitions` with `request_id`, `get_request_status`, `get_purchase_order`) and never repeats the same intent under a new key until it knows. `submit_requisition` turns a 409 into the real outcome (`ALREADY_SUBMITTED`, `IN_PROGRESS_CHECK_LATER`, `UNCERTAIN_CHECK_STATUS`) and reports `REJECTED` only for validation and budget refusals or a requisition that is still a draft or was rejected by a human.
 
 ## Audit trail
 
