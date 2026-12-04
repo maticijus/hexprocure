@@ -1,12 +1,15 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
-import { auditEvents, attachments, integrationEvents, suppliers } from "@/lib/db/schema";
+import { analyzeContract, isInAttentionWindow, type ContractTerms } from "@/domain/contracts";
+import { auditEvents, attachments, contracts, integrationEvents, suppliers } from "@/lib/db/schema";
+import type { FileStore } from "@/lib/storage/file-store";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
-import { uploadAttachment } from "./attachments";
+import { setFileStoreForTesting, uploadAttachment } from "./attachments";
 import {
   activateContract,
   alertExpiringContracts,
+  contractAlertDays,
   createContract,
   deleteContract,
   expiringContracts,
@@ -20,8 +23,25 @@ import {
 
 const TODAY = "2026-06-15";
 
+const stored = new Map<string, Buffer>();
+const memoryStore: FileStore = {
+  async put(content) {
+    const key = crypto.randomUUID();
+    stored.set(key, content);
+    return key;
+  },
+  async get(key) {
+    return stored.get(key)!;
+  },
+  async delete(key) {
+    stored.delete(key);
+  },
+};
+
 let org: Awaited<ReturnType<typeof seedOrg>>;
 beforeEach(async () => {
+  stored.clear();
+  setFileStoreForTesting(memoryStore);
   await truncateAll();
   await db.execute(sql`ALTER SEQUENCE contract_number_seq RESTART`);
   org = await seedOrg();
@@ -99,16 +119,22 @@ describe("lifecycle", () => {
     await expect(terminateContract(c.id, "again", org.finance.id)).rejects.toMatchObject({ code: "INVALID_STATE" });
   });
 
-  it("deletes drafts only, and not while attachments exist", async () => {
+  it("deletes drafts only, removing their attachments and stored files, whoever uploaded them", async () => {
     const c = await createContract(input(), org.finance.id);
     await uploadAttachment({
       content: Buffer.from("%PDF-1.4"), filename: "signed.pdf", mimeType: "application/pdf",
       entityType: "contract", entityId: c.id, actorUserId: org.finance.id,
     });
-    await expect(deleteContract(c.id, org.finance.id)).rejects.toMatchObject({ code: "INVALID_STATE" });
-    await db.delete(attachments).where(eq(attachments.entityId, c.id));
+    await db.update(contracts).set({ ownerUserId: org.manager.id }).where(eq(contracts.id, c.id));
+    await uploadAttachment({
+      content: Buffer.from("%PDF-1.4 b"), filename: "annex.pdf", mimeType: "application/pdf",
+      entityType: "contract", entityId: c.id, actorUserId: org.manager.id,
+    });
+    expect(stored.size).toBe(2);
     await deleteContract(c.id, org.finance.id);
     await expect(getContract(c.id, TODAY)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await db.select().from(attachments).where(eq(attachments.entityId, c.id))).toEqual([]);
+    expect(stored.size).toBe(0);
     const live = await active();
     await expect(deleteContract(live.id, org.finance.id)).rejects.toMatchObject({ code: "INVALID_STATE" });
   });
@@ -219,5 +245,144 @@ describe("alertExpiringContracts", () => {
     await terminateContract(t.id, "x", org.finance.id);
     await active({ startDate: "2025-01-01", endDate: "2026-01-01" });
     expect(await alertExpiringContracts(TODAY, 60)).toBe(0);
+  });
+});
+
+
+describe("write paths lock the contract row", () => {
+  /** Another transaction changes the row and commits while the action waits on the lock. */
+  async function raceAgainst(id: string, change: string, action: () => Promise<unknown>) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM contracts WHERE id = $1 FOR UPDATE", [id]);
+      await client.query(change, [id]);
+      const outcome = action().then(() => "ok" as const, (e: { code: string }) => e.code);
+      await new Promise((r) => setTimeout(r, 200));
+      await client.query("COMMIT");
+      return await outcome;
+    } finally {
+      client.release();
+    }
+  }
+
+  it("delete racing activate does not remove the now ACTIVE contract", async () => {
+    const c = await createContract(input(), org.finance.id);
+    const outcome = await raceAgainst(c.id, "UPDATE contracts SET status = 'ACTIVE' WHERE id = $1", () => deleteContract(c.id, org.finance.id));
+    expect(outcome).toBe("INVALID_STATE");
+    expect((await getContract(c.id, TODAY)).status).toBe("ACTIVE");
+  });
+
+  it("renew racing terminate does not change a terminated contract", async () => {
+    const c = await active();
+    const outcome = await raceAgainst(c.id, "UPDATE contracts SET status = 'TERMINATED' WHERE id = $1", () =>
+      renewContract(c.id, "2028-12-31", org.finance.id, TODAY));
+    expect(outcome).toBe("INVALID_STATE");
+    expect((await getContract(c.id, TODAY)).endDate).toBe("2026-12-31");
+  });
+
+  it("patch racing activate cannot change the dates of the now ACTIVE contract", async () => {
+    const c = await createContract(input(), org.finance.id);
+    const outcome = await raceAgainst(c.id, "UPDATE contracts SET status = 'ACTIVE' WHERE id = $1", () =>
+      updateContract(c.id, { endDate: "2030-01-01" }, org.finance.id));
+    expect(outcome).toBe("VALIDATION");
+    expect((await getContract(c.id, TODAY)).endDate).toBe("2026-12-31");
+  });
+});
+
+describe("SQL filters match the domain definition", () => {
+  const terms = (t: Partial<ContractTerms> & { startDate?: string }) => ({
+    status: "ACTIVE" as const, startDate: "2024-01-01", endDate: null, noticePeriodDays: null, autoRenew: false, renewalTermMonths: null, ...t,
+  });
+  const fixtures = [
+    terms({ endDate: "2026-12-31", noticePeriodDays: 30 }),
+    terms({ endDate: "2027-02-28", noticePeriodDays: 0 }),
+    terms({ endDate: "2027-01-15" }),
+    terms({ endDate: "2027-01-31", noticePeriodDays: 0, autoRenew: true, renewalTermMonths: 1 }),
+    terms({ endDate: "2028-02-29", noticePeriodDays: 30, autoRenew: true, renewalTermMonths: 12 }),
+    terms({ endDate: "2026-11-30", noticePeriodDays: 10, autoRenew: true, renewalTermMonths: 3 }),
+    terms({ endDate: "2026-10-15", noticePeriodDays: 20, autoRenew: true, renewalTermMonths: 5 }),
+    terms({ endDate: "2024-02-29", noticePeriodDays: 14, autoRenew: true, renewalTermMonths: 12 }),
+    terms({}),
+    terms({ status: "DRAFT", endDate: "2027-01-01" }),
+    terms({ status: "TERMINATED", endDate: "2027-01-01" }),
+  ];
+  const days = [
+    ...Array.from({ length: 81 }, (_, i) => new Date(Date.UTC(2026, 11, 20 + i)).toISOString().slice(0, 10)),
+    ...Array.from({ length: 26 }, (_, i) => new Date(Date.UTC(2028, 1, 10 + i)).toISOString().slice(0, 10)),
+  ];
+
+  it("returns the same contracts as the domain for every status and the attention window on every boundary day", async () => {
+    const ids = new Map<string, ContractTerms>();
+    for (const [i, f] of fixtures.entries()) {
+      const [row] = await db.insert(contracts).values({
+        ...f, number: `CTR-9${String(i).padStart(3, "0")}`, supplierId: org.supplier.id, title: `f${i}`, type: "SERVICE",
+        ownerUserId: org.finance.id, createdBy: org.finance.id,
+      }).returning();
+      ids.set(row.id, f);
+    }
+    const alertDays = 45;
+    const expected = (day: string, pick: (t: ContractTerms) => boolean) =>
+      [...ids].filter(([, f]) => pick(f)).map(([id]) => id).sort();
+    for (const day of days) {
+      for (const status of ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"] as const) {
+        const got = (await listContracts({ status, limit: 500 }, day, alertDays)).map((c) => c.id).sort();
+        expect(got, `${status} on ${day}`).toEqual(expected(day, (f) => analyzeContract(f, day, alertDays).effectiveStatus === status));
+      }
+      const window = (await listContracts({ expiringWithinDays: 30, limit: 500 }, day, alertDays)).map((c) => c.id).sort();
+      expect(window, `window on ${day}`).toEqual(expected(day, (f) => isInAttentionWindow(analyzeContract(f, day, alertDays), day, 30)));
+    }
+  }, 60_000);
+});
+
+describe("pagination", () => {
+  it("pages newest first with limit and offset", async () => {
+    for (const title of ["one", "two", "three"]) await createContract(input({ title }), org.finance.id);
+    expect((await listContracts({ limit: 2 }, TODAY)).map((c) => c.title)).toEqual(["three", "two"]);
+    expect((await listContracts({ limit: 2, offset: 2 }, TODAY)).map((c) => c.title)).toEqual(["one"]);
+  });
+});
+
+describe("contractAlertDays", () => {
+  it("falls back to 60 with a warning outside 1 to 3650", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const bad of ["0", "-3", "abc", "5000", "1.5"]) {
+      vi.stubEnv("CONTRACT_ALERT_DAYS", bad);
+      expect(contractAlertDays()).toBe(60);
+    }
+    expect(warn).toHaveBeenCalled();
+    vi.stubEnv("CONTRACT_ALERT_DAYS", "30");
+    expect(contractAlertDays()).toBe(30);
+    vi.stubEnv("CONTRACT_ALERT_DAYS", "");
+    expect(contractAlertDays()).toBe(60);
+    vi.unstubAllEnvs();
+    warn.mockRestore();
+  });
+});
+
+describe("alert owner and wording", () => {
+  const events = () => db.select().from(integrationEvents).where(eq(integrationEvents.eventType, "CONTRACT_EXPIRING"));
+
+  it("alerts the new owner again after an owner change", async () => {
+    const c = await active({ endDate: "2026-07-20", noticePeriodDays: 10 });
+    await alertExpiringContracts(TODAY, 60);
+    await updateContract(c.id, { ownerUserId: org.manager.id }, org.finance.id);
+    expect(await alertExpiringContracts(TODAY, 60)).toBe(1);
+    const mails = (await events()).map((e) => (e.payload as { to: string[] }).to[0]);
+    expect(mails).toEqual([org.finance.email, org.manager.email]);
+  });
+
+  it("marks a deadline that is already past as passed", async () => {
+    await active({ endDate: "2026-07-20", noticePeriodDays: 30 });
+    await alertExpiringContracts("2026-07-01", 60);
+    const [event] = await events();
+    expect(event.payload).toMatchObject({ noticeDeadline: "2026-06-20", deadlinePassed: true, hasNoticePeriod: true });
+  });
+
+  it("does not mark an upcoming deadline as passed, and treats a zero notice period as none", async () => {
+    await active({ endDate: "2026-07-20", noticePeriodDays: 0 });
+    await alertExpiringContracts(TODAY, 60);
+    const [event] = await events();
+    expect(event.payload).toMatchObject({ deadlinePassed: false, hasNoticePeriod: false });
   });
 });

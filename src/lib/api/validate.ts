@@ -1,4 +1,4 @@
-import { isValidIsoDate } from "@/domain/contracts";
+import { isValidIsoDate } from "@/domain/dates";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { DomainError } from "@/lib/services/p2p/shared";
