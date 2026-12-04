@@ -11,6 +11,8 @@
     "test:qbo-live": "vitest run --config vitest.live.config.ts",
     "test:e2e": "next build && playwright test",
     "test:e2e:only": "playwright test",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "demo:url": "node -e \"console.log('http://localhost:' + (process.env.PORT || 3000))\"",
     "mcp:test": "npm --prefix services/mcp test",
     "license:keygen": "tsx scripts/license-keygen.ts",
     "license:sign": "tsx scripts/license-sign.ts"
