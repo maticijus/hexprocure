@@ -1,6 +1,7 @@
 // Drives the built MCP server over stdio against a running HexProcure app.
 //   HEXPROCURE_URL=http://localhost:3917 HEXPROCURE_TOKEN=hxp_... npx tsx scripts/smoke.ts
-// Needs the seeded demo data (scripts/seed.ts): supplier "Acme Office GmbH", cost center "IT".
+// Needs the seeded demo data (scripts/seed.ts): supplier "Acme Office GmbH", cost center "IT", plus two more suppliers
+// ("Harbor Rope Co", "Northwind Marine Supply") for the RFQ. Sending the RFQ emails them when SMTP_URL is set: leave it unset.
 // Prints a trimmed transcript; the token is never printed.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -45,7 +46,7 @@ await call("submit_requisition", { requisition_id: big.requisition.id, request_i
 await call("get_request_status", { requisition_id: big.requisition.id });
 
 // An agent can never approve: no tool exists, and the app refuses the same token on the REST route.
-const detail = await call("get_requisition", { requisition_id: big.requisition.id });
+const detail = await call("get_requisition", { id: big.requisition.id });
 const approvalId = detail.approvals?.[0]?.id as string | undefined;
 if (approvalId) {
   const res = await fetch(new URL(`/api/v1/approvals/${approvalId}/decide`, process.env.HEXPROCURE_URL), {
