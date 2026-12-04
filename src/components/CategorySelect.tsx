@@ -1,4 +1,4 @@
-import { INPUT } from "@/components/RequisitionLineFields";
+import { INPUT } from "@/components/ui";
 import { t } from "@/lib/i18n";
 
 export interface CategoryOption {
