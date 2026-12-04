@@ -405,3 +405,5 @@ export const llmUsage = pgTable("llm_usage", {
   error: text("error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export * from "./schema/sourcing";
