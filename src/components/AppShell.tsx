@@ -2,24 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { enumLabel, t, type PlainKey } from "@/lib/i18n";
 
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: "▦" },
-  { href: "/requisitions", label: "Requisitions", icon: "✎" },
-  { href: "/approvals", label: "Approvals", icon: "✓" },
-  { href: "/purchase-orders", label: "Purchase Orders", icon: "▤" },
-  { href: "/analytics", label: "Analytics", icon: "▲" },
-  { href: "/invoices", label: "Invoices", icon: "€" },
-  { href: "/recurring", label: "Recurring", icon: "↻" },
-  { href: "/attachments", label: "Attachments", icon: "🖇" },
-  { href: "/suppliers", label: "Suppliers", icon: "☰" },
+const NAV: { href: string; label: PlainKey; icon: string }[] = [
+  { href: "/dashboard", label: "nav.dashboard", icon: "▦" },
+  { href: "/requisitions", label: "nav.requisitions", icon: "✎" },
+  { href: "/approvals", label: "nav.approvals", icon: "✓" },
+  { href: "/purchase-orders", label: "nav.purchase_orders", icon: "▤" },
+  { href: "/analytics", label: "nav.analytics", icon: "▲" },
+  { href: "/invoices", label: "nav.invoices", icon: "€" },
+  { href: "/recurring", label: "nav.recurring", icon: "↻" },
+  { href: "/attachments", label: "nav.attachments", icon: "🖇" },
+  { href: "/suppliers", label: "nav.suppliers", icon: "☰" },
 ];
 
-const ADMIN_NAV = [
-  { href: "/admin/suppliers", label: "Manage suppliers", roles: ["ADMIN", "FINANCE"] },
-  { href: "/admin/cost-centers", label: "Cost centers", roles: ["ADMIN"] },
-  { href: "/admin/budgets", label: "Budgets", roles: ["ADMIN", "FINANCE"] },
-  { href: "/admin/approval-rules", label: "Approval rules", roles: ["ADMIN"] },
+const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
+  { href: "/admin/suppliers", label: "nav.manage_suppliers", roles: ["ADMIN", "FINANCE"] },
+  { href: "/admin/cost-centers", label: "nav.cost_centers", roles: ["ADMIN"] },
+  { href: "/admin/budgets", label: "nav.budgets", roles: ["ADMIN", "FINANCE"] },
+  { href: "/admin/approval-rules", label: "nav.approval_rules", roles: ["ADMIN"] },
 ];
 
 const LINK = "flex items-center gap-3 px-6 py-2.5 text-sm transition-colors";
@@ -55,13 +56,13 @@ export default function AppShell({
             return (
               <Link key={item.href} href={item.href} className={`${LINK} ${active ? ACTIVE_LINK : IDLE_LINK}`}>
                 <span className="w-5 text-center">{item.icon}</span>
-                {item.label}
+                {t(item.label)}
               </Link>
             );
           })}
           {adminLinks.length > 0 && (
             <>
-              <div className="px-6 pt-5 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">Admin</div>
+              <div className="px-6 pt-5 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{t("nav.admin")}</div>
               {adminLinks.map((item) => (
                 <Link
                   key={item.href}
@@ -69,7 +70,7 @@ export default function AppShell({
                   className={`${LINK} ${pathname.startsWith(item.href) ? ACTIVE_LINK : IDLE_LINK}`}
                 >
                   <span className="w-5" />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               ))}
             </>
@@ -77,12 +78,12 @@ export default function AppShell({
         </nav>
         <div className="border-t border-gray-100 p-4">
           <div className="text-sm font-medium text-gray-800">{user.name}</div>
-          <div className="text-xs text-gray-500 mb-3">{user.role}</div>
+          <div className="text-xs text-gray-500 mb-3">{enumLabel("role", user.role)}</div>
           <button
             onClick={logout}
             className="text-sm text-gray-500 hover:text-red-600 transition-colors"
           >
-            Sign out
+            {t("nav.sign_out")}
           </button>
         </div>
       </aside>

@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/session";
+import { t } from "@/lib/i18n";
 
 type Role = "REQUESTER" | "MANAGER" | "FINANCE" | "ADMIN";
 
@@ -15,7 +16,7 @@ export function NoAccess({ title, who }: { title: string; who: string }) {
     <div>
       <h1 className="text-xl font-bold mb-6">{title}</h1>
       <p className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 text-gray-500">
-        This page is available to {who}.
+        {t("admin.no_access", { who })}
       </p>
     </div>
   );

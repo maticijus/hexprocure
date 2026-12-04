@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/session";
 import { formatMoney } from "@/lib/format";
 import { spendByGroup, type AnalyticsGroupBy } from "@/lib/services/analytics";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +15,9 @@ export default async function AnalyticsPage({
   if (!user || (user.role !== "FINANCE" && user.role !== "ADMIN")) {
     return (
       <div>
-        <h1 className="text-xl font-bold mb-6">Analytics</h1>
+        <h1 className="text-xl font-bold mb-6">{t("analytics.analytics")}</h1>
         <p className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 text-gray-500">
-          Spend analytics are available to FINANCE and ADMIN roles.
+          {t("analytics.spend_analytics_are_available_to")}
         </p>
       </div>
     );
@@ -33,7 +34,8 @@ export default async function AnalyticsPage({
   for (const r of rows) {
     maxByCurrency.set(r.currency, Math.max(maxByCurrency.get(r.currency) ?? 1, r.totalMinor));
   }
-  const label = validBy === "supplier" ? "Supplier" : validBy === "costCenter" ? "Cost center" : "Month";
+  const label =
+    validBy === "supplier" ? t("common.supplier") : validBy === "costCenter" ? t("common.cost_center") : t("analytics.month");
   const link = (b: string, label: string) => (
     <a
       href={`/analytics?by=${b}`}
@@ -46,11 +48,11 @@ export default async function AnalyticsPage({
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">Spend Analytics</h1>
+        <h1 className="text-xl font-bold">{t("analytics.spend_analytics")}</h1>
         <div className="flex gap-2">
-          {link("supplier", "Supplier")}
-          {link("costCenter", "Cost center")}
-          {link("month", "Month")}
+          {link("supplier", t("common.supplier"))}
+          {link("costCenter", t("common.cost_center"))}
+          {link("month", t("analytics.month"))}
         </div>
       </div>
 
@@ -60,7 +62,7 @@ export default async function AnalyticsPage({
             <div className="flex justify-between text-sm mb-1">
               <span className="font-medium">{r.key}</span>
               <span className="text-gray-500">
-                {formatMoney(r.totalMinor, r.currency)} · {r.documentCount} inv
+                {t("analytics.spend_line", { amount: formatMoney(r.totalMinor, r.currency), count: r.documentCount })}
               </span>
             </div>
             <div className="h-2.5 rounded-full bg-gray-100 overflow-hidden">
@@ -72,7 +74,7 @@ export default async function AnalyticsPage({
           </div>
         ))}
         {rows.length === 0 && (
-          <p className="text-center text-gray-400 py-8">No approved invoices yet</p>
+          <p className="text-center text-gray-400 py-8">{t("analytics.no_approved_invoices_yet")}</p>
         )}
       </div>
 
@@ -80,8 +82,8 @@ export default async function AnalyticsPage({
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
             <th className="px-5 py-3">{label}</th>
-            <th className="px-5 py-3">Approved spend</th>
-            <th className="px-5 py-3">Invoices</th>
+            <th className="px-5 py-3">{t("analytics.approved_spend")}</th>
+            <th className="px-5 py-3">{t("common.invoices")}</th>
           </tr>
         </thead>
         <tbody>

@@ -6,6 +6,7 @@ import { INPUT } from "@/components/RequisitionLineFields";
 import { ErrorNote } from "@/components/ui";
 import { sendJson } from "@/lib/client-api";
 import { toMinorUnits } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 export interface FieldSpec {
   name: string;
@@ -84,7 +85,7 @@ export function MasterDataForm({
                 onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
                 className={INPUT}
               >
-                <option value="">Select...</option>
+                <option value="">{t("admin.select")}</option>
                 {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ) : (
@@ -109,10 +110,10 @@ export function MasterDataForm({
           disabled={busy}
           className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
         >
-          {busy ? "Saving..." : submitLabel}
+          {busy ? t("admin.saving") : submitLabel}
         </button>
         {method === "PATCH" && (
-          <a href={doneHref} className="text-sm text-gray-500 hover:underline">Cancel</a>
+          <a href={doneHref} className="text-sm text-gray-500 hover:underline">{t("admin.cancel")}</a>
         )}
       </div>
     </form>

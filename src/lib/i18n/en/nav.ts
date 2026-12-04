@@ -1,0 +1,17 @@
+export const nav = {
+  "nav.sign_out": "Sign out",
+  "nav.admin": "Admin",
+  "nav.dashboard": "Dashboard",
+  "nav.requisitions": "Requisitions",
+  "nav.approvals": "Approvals",
+  "nav.purchase_orders": "Purchase Orders",
+  "nav.analytics": "Analytics",
+  "nav.invoices": "Invoices",
+  "nav.recurring": "Recurring",
+  "nav.attachments": "Attachments",
+  "nav.suppliers": "Suppliers",
+  "nav.manage_suppliers": "Manage suppliers",
+  "nav.cost_centers": "Cost centers",
+  "nav.budgets": "Budgets",
+  "nav.approval_rules": "Approval rules",
+} as const;

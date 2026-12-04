@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { ActivePill } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
+import { t } from "@/lib/i18n";
 
 export default async function SuppliersPage() {
   const user = await getCurrentUser();
@@ -13,13 +14,13 @@ export default async function SuppliersPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">Suppliers</h1>
+        <h1 className="text-xl font-bold">{t("common.suppliers")}</h1>
         {canManage && (
           <Link
             href="/admin/suppliers"
             className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
           >
-            Add or edit suppliers
+            {t("suppliers.add_or_edit_suppliers")}
           </Link>
         )}
       </div>
@@ -27,9 +28,9 @@ export default async function SuppliersPage() {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Email</th>
-              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">{t("common.name")}</th>
+              <th className="px-5 py-3">{t("common.email")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -45,7 +46,7 @@ export default async function SuppliersPage() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">No suppliers yet</td></tr>
+              <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-400">{t("common.no_suppliers_yet")}</td></tr>
             )}
           </tbody>
         </table>

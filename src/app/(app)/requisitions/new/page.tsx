@@ -7,6 +7,7 @@ import { ErrorNote } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, formatMoney, toMinorUnits } from "@/lib/format";
 import { sumLinesMinor } from "@/lib/ui-text";
+import { t } from "@/lib/i18n";
 
 interface Option {
   id: string;
@@ -77,24 +78,24 @@ export default function NewRequisitionPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-xl font-bold mb-6">New Requisition</h1>
+      <h1 className="text-xl font-bold mb-6">{t("requisitions.new_requisition")}</h1>
       <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
         <label className={LABEL}>
-          Supplier
+          {t("common.supplier")}
           <select required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={INPUT}>
-            <option value="">Select supplier...</option>
+            <option value="">{t("requisitions.select_supplier")}</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
         <label className={LABEL}>
-          Cost Center
+          {t("requisitions.cost_center")}
           <select required value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} className={INPUT}>
-            <option value="">Select cost center...</option>
+            <option value="">{t("requisitions.select_cost_center")}</option>
             {costCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <label className={LABEL}>
-          Currency
+          {t("requisitions.currency")}
           <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={INPUT}>
             {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
@@ -111,10 +112,10 @@ export default function NewRequisitionPage() {
           />
         ))}
         <button type="button" onClick={() => setLines((ls) => [...ls, EMPTY_LINE])} className="text-sm font-semibold text-[var(--brand)] hover:underline">
-          Add line
+          {t("requisitions.add_line")}
         </button>
         <div className="flex justify-between text-sm font-semibold">
-          <span>Total</span>
+          <span>{t("common.total")}</span>
           <span data-testid="requisition-total">{formatMoney(draftTotal(lines, currency), currency)}</span>
         </div>
         <ErrorNote message={error} />
@@ -123,7 +124,7 @@ export default function NewRequisitionPage() {
           disabled={busy}
           className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
         >
-          {busy ? "Submitting..." : "Create Requisition"}
+          {busy ? t("requisitions.submitting") : t("requisitions.create_requisition")}
         </button>
       </form>
     </div>

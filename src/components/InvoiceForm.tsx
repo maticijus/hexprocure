@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ui";
 import { INPUT } from "@/components/RequisitionLineFields";
-import { invoiceFileProblem } from "@/lib/invoice-upload";
+import { invoiceFileProblem, invoiceFileProblemText } from "@/lib/invoice-upload";
 import { postJson } from "@/lib/client-api";
 import { applyExtracted, prefillLines, toInvoicePayload, unmatchedNote, type DraftLine, type PoLineOption } from "@/lib/invoice-draft";
 import type { ProposedInvoiceLine } from "@/domain/invoice-lines";
+import { t } from "@/lib/i18n";
 
 export interface PoOption { id: string; label: string; supplierId: string; currency: string; lines: PoLineOption[] }
 
@@ -26,7 +27,7 @@ async function extract(file: File, purchaseOrderId: string): Promise<Extraction>
   if (purchaseOrderId) form.set("purchaseOrderId", purchaseOrderId);
   const res = await fetch("/api/v1/invoices/extract", { method: "POST", body: form });
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error?.message ?? `Extraction failed (${res.status})`);
+  if (!res.ok) throw new Error(body?.error?.message ?? t("invoices.extraction_failed_status", { status: res.status }));
   return body as Extraction;
 }
 
@@ -47,9 +48,9 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
   }
 
   async function onFile(file: File | undefined) {
-    if (!file || !po) return setError(file ? "Choose a purchase order before uploading a file" : null);
+    if (!file || !po) return setError(file ? t("invoices.choose_po_first") : null);
     const problem = invoiceFileProblem(file);
-    if (problem) return setError(problem);
+    if (problem) return setError(invoiceFileProblemText(problem));
     setBusy(true);
     setError(null);
     try {
@@ -59,13 +60,13 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
       const unmatched = fromLlm ? unmatchedNote(lines, result.lines) : null;
       if (fromLlm) setLines((current) => applyExtracted(current, result.lines, po.currency));
       setNotes([
-        `Lines source: ${result.linesSource}`,
+        t("invoices.lines_source", { source: result.linesSource }),
         ...(unmatched ? [unmatched] : []),
-        ...(result.draft.issueDate ? [`Invoice date read from file: ${result.draft.issueDate}`] : []),
+        ...(result.draft.issueDate ? [t("invoices.date_read_from_file", { date: result.draft.issueDate })] : []),
         ...(result.warnings ?? []),
       ]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Extraction failed");
+      setError(e instanceof Error ? e.message : t("invoices.extraction_failed"));
     }
     setBusy(false);
   }
@@ -94,18 +95,18 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
   return (
     <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
       <label className={LABEL}>
-        Purchase order
+        {t("invoices.purchase_order")}
         <select required value={po?.id ?? ""} onChange={(e) => choosePo(e.target.value)} className={INPUT}>
-          <option value="">Select purchase order...</option>
+          <option value="">{t("invoices.select_purchase_order")}</option>
           {pos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </label>
       <label className={LABEL}>
-        Invoice number
+        {t("invoices.invoice_number")}
         <input required value={number} onChange={(e) => setNumber(e.target.value)} className={INPUT} />
       </label>
       <label className={LABEL}>
-        Invoice file (optional, fills the fields below)
+        {t("invoices.invoice_file_optional_fills_the")}
         <input type="file" accept="application/pdf,image/*" onChange={(e) => onFile(e.target.files?.[0])} className={INPUT} />
       </label>
       {notes.length > 0 && (
@@ -118,19 +119,19 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
           <legend className="px-1 text-xs font-semibold text-gray-500">{l.description}</legend>
           {l.kind === "GOODS" && (
             <label className={LABEL}>
-              Quantity
+              {t("common.quantity")}
               <input type="number" min={0} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} className={INPUT} />
             </label>
           )}
           <label className={LABEL}>
-            {l.kind === "SERVICE" ? "Amount" : "Unit price"}
+            {l.kind === "SERVICE" ? t("invoices.amount") : t("invoices.unit_price")}
             <input type="number" step="0.01" min="0" value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} className={INPUT} />
           </label>
         </fieldset>
       ))}
       <ErrorNote message={error} />
       <button type="submit" disabled={busy || !po} className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50">
-        Save invoice
+        {t("invoices.save_invoice")}
       </button>
     </form>
   );

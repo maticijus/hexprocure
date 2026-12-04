@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { monthlyBudgetOverview } from "@/lib/services/analytics";
 import { getCurrentUser } from "@/lib/session";
 import { QboStatusCard } from "@/components/QboStatusCard";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -54,24 +55,24 @@ export default async function DashboardPage() {
       : budgetRows.map((b) => formatMoney(Number(pick(b)), b.currency));
 
   const cards: { label: string; values: string[]; accent: string }[] = [
-    { label: "Open Requisitions", values: [String(counts?.open_reqs ?? 0)], accent: "text-[var(--brand)]" },
-    { label: "Monthly Budget", values: perCurrency((b) => b.budget_minor), accent: "" },
-    { label: "Reserved This Month", values: perCurrency((b) => b.reserved_minor), accent: "" },
-    { label: "Invoice Exceptions", values: [String(counts?.exception_invoices ?? 0)], accent: "text-amber-600" },
+    { label: t("dashboard.open_requisitions"), values: [String(counts?.open_reqs ?? 0)], accent: "text-[var(--brand)]" },
+    { label: t("dashboard.monthly_budget"), values: perCurrency((b) => b.budget_minor), accent: "" },
+    { label: t("dashboard.reserved_this_month"), values: perCurrency((b) => b.reserved_minor), accent: "" },
+    { label: t("dashboard.invoice_exceptions"), values: [String(counts?.exception_invoices ?? 0)], accent: "text-amber-600" },
   ];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-xl font-bold">Welcome back, {user.name.split(" ")[0]}</h1>
-          <p className="text-sm text-gray-500">Spend overview for {month}</p>
+          <h1 className="text-xl font-bold">{t("dashboard.welcome", { name: user.name.split(" ")[0] })}</h1>
+          <p className="text-sm text-gray-500">{t("dashboard.spend_overview", { month })}</p>
         </div>
         <Link
           href="/requisitions/new"
           className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
         >
-          + New Requisition
+          {t("common.new_requisition")}
         </Link>
       </div>
 
@@ -91,7 +92,7 @@ export default async function DashboardPage() {
       {budget && (
         <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 mb-8">
           <div className="flex justify-between text-sm mb-2">
-            <span className="font-medium">Budget utilization: {budget.cc} ({budget.currency})</span>
+            <span className="font-medium">{t("dashboard.budget_utilization", { cc: budget.cc, currency: budget.currency })}</span>
             <span className="text-gray-500">{usedPct}%</span>
           </div>
           <div className="h-3 rounded-full bg-gray-100 overflow-hidden">
@@ -105,18 +106,18 @@ export default async function DashboardPage() {
 
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-semibold">Recent Requisitions</h2>
+          <h2 className="font-semibold">{t("dashboard.recent_requisitions")}</h2>
           <Link href="/requisitions" className="text-sm text-[var(--brand)] hover:underline">
-            View all →
+            {t("dashboard.view_all")}
           </Link>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">Supplier</th>
-              <th className="px-5 py-3">Total</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Created</th>
+              <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("common.total")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
+              <th className="px-5 py-3">{t("common.created")}</th>
             </tr>
           </thead>
           <tbody>
@@ -133,7 +134,7 @@ export default async function DashboardPage() {
               </tr>
             ))}
             {recentReqs.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400">No requisitions yet</td></tr>
+              <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400">{t("common.no_requisitions_yet")}</td></tr>
             )}
           </tbody>
         </table>

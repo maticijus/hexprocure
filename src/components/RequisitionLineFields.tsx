@@ -1,6 +1,7 @@
 "use client";
 
 import { currencySymbol } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 export type LineKind = "GOODS" | "SERVICE";
 export interface LineDraft {
@@ -31,31 +32,31 @@ export function RequisitionLineFields({ line, index, currency, canRemove, onChan
   const set = (patch: Partial<LineDraft>) => onChange({ ...line, ...patch });
   return (
     <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
-      <legend className="px-1 text-xs font-semibold text-gray-500">Line {index + 1}</legend>
+      <legend className="px-1 text-xs font-semibold text-gray-500">{t("requisitions.line_n", { n: index + 1 })}</legend>
       <label className={LABEL}>
-        Description
-        <input required value={line.description} onChange={(e) => set({ description: e.target.value })} className={INPUT} placeholder="What are you buying?" />
+        {t("common.description")}
+        <input required value={line.description} onChange={(e) => set({ description: e.target.value })} className={INPUT} placeholder={t("requisitions.what_are_you_buying")} />
       </label>
       <div className="grid grid-cols-3 gap-4">
         <label className={LABEL}>
-          Kind
+          {t("common.kind")}
           <select value={line.kind} onChange={(e) => set({ kind: e.target.value as LineKind })} className={INPUT}>
-            <option value="GOODS">Goods</option>
-            <option value="SERVICE">Service</option>
+            <option value="GOODS">{t("requisitions.goods")}</option>
+            <option value="SERVICE">{t("requisitions.service")}</option>
           </select>
         </label>
         <label className={LABEL}>
-          {service ? `Total Amount (${symbol})` : "Quantity"}
+          {service ? t("requisitions.total_amount", { symbol }) : t("requisitions.quantity")}
           <input type="number" min={1} required value={line.quantity} onChange={(e) => set({ quantity: parseInt(e.target.value) || 0 })} className={INPUT} />
         </label>
         <label className={LABEL}>
-          {service ? `Ordered Amount (${symbol})` : `Unit Price (${symbol})`}
+          {service ? t("requisitions.ordered_amount", { symbol }) : t("requisitions.unit_price", { symbol })}
           <input type="number" step="0.01" min="0" required value={line.unitPrice} onChange={(e) => set({ unitPrice: e.target.value })} className={INPUT} placeholder="0.00" />
         </label>
       </div>
       {canRemove && (
-        <button type="button" onClick={onRemove} aria-label={`Remove line ${index + 1}`} className="text-xs text-red-600 hover:underline">
-          Remove line
+        <button type="button" onClick={onRemove} aria-label={t("requisitions.remove_line_n", { n: index + 1 })} className="text-xs text-red-600 hover:underline">
+          {t("requisitions.remove_line")}
         </button>
       )}
     </fieldset>

@@ -4,43 +4,47 @@ import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
 import { SUPPORTED_CURRENCIES, formatMoney, toMajorUnitsInput } from "@/lib/format";
 import { APPROVER_ROLES, listApprovalRules } from "@/lib/services/master-data/approval-rules";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-const ROLE_LABEL: Record<string, string> = { MANAGER: "A manager", FINANCE: "Finance", ADMIN: "An admin" };
+const ROLE_LABEL: Record<string, string> = {
+  MANAGER: t("admin.role_manager"),
+  FINANCE: t("admin.role_finance"),
+  ADMIN: t("admin.role_admin"),
+};
 
 const FIELDS: FieldSpec[] = [
-  { name: "minMinor", label: "From amount", kind: "money", required: true, hint: "Requisitions of at least this total." },
-  { name: "maxMinor", label: "Up to amount", kind: "money", hint: "Leave empty for no upper limit: this step then applies to every larger total too." },
+  { name: "minMinor", label: t("admin.from_amount"), kind: "money", required: true, hint: t("admin.from_amount_hint") },
+  { name: "maxMinor", label: t("admin.up_to_amount"), kind: "money", hint: t("admin.up_to_amount_hint") },
   {
     name: "approverRole",
-    label: "Approved by",
+    label: t("admin.approved_by"),
     kind: "select",
     required: true,
     options: APPROVER_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] })),
   },
-  { name: "currency", label: "Currency", kind: "select", required: true, options: SUPPORTED_CURRENCIES.map((c) => ({ value: c, label: c })) },
-  { name: "sequence", label: "Step number", kind: "number", hint: "Optional. New rules go last." },
+  { name: "currency", label: t("common.currency"), kind: "select", required: true, options: SUPPORTED_CURRENCIES.map((c) => ({ value: c, label: c })) },
+  { name: "sequence", label: t("admin.step_number"), kind: "number", hint: t("admin.step_number_hint") },
 ];
 
 export default async function AdminApprovalRulesPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const user = await userWithRole(["ADMIN"]);
-  if (!user) return <NoAccess title="Manage approval rules" who="Admin users" />;
+  if (!user) return <NoAccess title={t("admin.manage_approval_rules")} who={t("admin.who_admin")} />;
   const { edit } = await searchParams;
   const rows = await listApprovalRules({ includeArchived: true });
   const editing = rows.find((r) => r.id === edit && !r.archivedAt);
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-2">Manage approval rules</h1>
+      <h1 className="text-xl font-bold mb-2">{t("admin.manage_approval_rules")}</h1>
       <p className="text-sm text-gray-500 mb-6">
-        A requisition is approved by the rule whose amount range contains its total. Ranges with an upper limit may
-        touch but not overlap. Rules without an upper limit add an extra approval step for every larger total.
+        {t("admin.a_requisition_is_approved_by")}
       </p>
       {editing ? (
         <MasterDataForm
           key={editing.id}
-          title={`Edit step ${editing.sequence}`}
+          title={t("admin.edit_step", { sequence: editing.sequence })}
           path={`/api/v1/approval-rules/${editing.id}`}
           method="PATCH"
           fields={FIELDS}
@@ -51,28 +55,28 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
             currency: editing.currency,
             sequence: String(editing.sequence),
           }}
-          submitLabel="Save changes"
+          submitLabel={t("admin.save_changes")}
           doneHref="/admin/approval-rules"
         />
       ) : (
         <MasterDataForm
-          title="Add an approval rule"
+          title={t("admin.add_an_approval_rule")}
           path="/api/v1/approval-rules"
           method="POST"
           fields={FIELDS}
           initial={{ currency: "EUR" }}
-          submitLabel="Add rule"
+          submitLabel={t("admin.add_rule")}
           doneHref="/admin/approval-rules"
         />
       )}
-      <Card title="Approval rules">
+      <Card title={t("admin.approval_rules")}>
         <table className="w-full text-sm">
           <thead>
             <tr className={TABLE_HEAD}>
-              <th className="px-5 py-3">Step</th>
-              <th className="px-5 py-3">Amount range</th>
-              <th className="px-5 py-3">Approved by</th>
-              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">{t("admin.step")}</th>
+              <th className="px-5 py-3">{t("admin.amount_range")}</th>
+              <th className="px-5 py-3">{t("admin.approved_by")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
@@ -81,19 +85,20 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
               <tr key={r.id} className="border-t border-gray-50">
                 <td className="px-5 py-3 font-medium">{r.sequence}</td>
                 <td className="px-5 py-3">
-                  {formatMoney(r.minMinor, r.currency)}
-                  {r.maxMinor === null ? " and more" : ` to ${formatMoney(r.maxMinor, r.currency)}`}
+                  {r.maxMinor === null
+                    ? t("admin.range_open", { min: formatMoney(r.minMinor, r.currency) })
+                    : t("admin.range_closed", { min: formatMoney(r.minMinor, r.currency), max: formatMoney(r.maxMinor, r.currency) })}
                 </td>
                 <td className="px-5 py-3">{ROLE_LABEL[r.approverRole] ?? r.approverRole}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!r.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!r.archivedAt && <a href={`/admin/approval-rules?edit=${r.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">Edit</a>}
+                  {!r.archivedAt && <a href={`/admin/approval-rules?edit=${r.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
                   {!r.archivedAt && <ArchiveButton path={`/api/v1/approval-rules/${r.id}/archive`} />}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">No approval rules yet</td></tr>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">{t("admin.no_approval_rules_yet")}</td></tr>
             )}
           </tbody>
         </table>

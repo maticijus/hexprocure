@@ -1,0 +1,40 @@
+import { admin } from "./en/admin";
+import { analytics } from "./en/analytics";
+import { app } from "./en/app";
+import { approvals } from "./en/approvals";
+import { attachments } from "./en/attachments";
+import { common } from "./en/common";
+import { dashboard } from "./en/dashboard";
+import { enums } from "./en/enums";
+import { invoices } from "./en/invoices";
+import { login } from "./en/login";
+import { nav } from "./en/nav";
+import { poDocument } from "./en/po-document";
+import { purchaseOrders } from "./en/purchase-orders";
+import { qbo } from "./en/qbo";
+import { recurring } from "./en/recurring";
+import { requisitions } from "./en/requisitions";
+import { suppliers } from "./en/suppliers";
+
+// One import and one spread per area file; add new areas here.
+export const en = {
+  ...admin,
+  ...analytics,
+  ...app,
+  ...approvals,
+  ...attachments,
+  ...common,
+  ...dashboard,
+  ...enums,
+  ...invoices,
+  ...login,
+  ...nav,
+  ...poDocument,
+  ...purchaseOrders,
+  ...qbo,
+  ...recurring,
+  ...requisitions,
+  ...suppliers,
+} as const;
+
+export type MessageKey = keyof typeof en;

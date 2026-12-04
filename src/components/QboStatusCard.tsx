@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { qboStatusLabel } from "@/lib/ui-text";
+import { t } from "@/lib/i18n";
 
 interface QboStatus {
   connected: boolean;
@@ -14,7 +15,7 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
   const [loading, setLoading] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const reload = () => setReloadTick((t) => t + 1);
+  const reload = () => setReloadTick((n) => n + 1);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +38,7 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
   }, [reloadTick]);
 
   async function disconnect() {
-    if (!confirm("Disconnect QuickBooks? Stored tokens will be wiped.")) return;
+    if (!confirm(t("qbo.confirm_disconnect"))) return;
     await fetch("/api/v1/integrations/qbo/disconnect", { method: "POST" });
     reload();
   }
@@ -47,17 +48,17 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 flex items-center justify-between">
       <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-gray-500">QuickBooks Online</div>
+        <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t("qbo.quickbooks_online")}</div>
         <div className="mt-1 text-sm">
           {status?.connected ? (
-            <span className="text-green-700 font-semibold">Connected</span>
+            <span className="text-green-700 font-semibold">{t("qbo.connected")}</span>
           ) : (
             <span className="text-gray-500">{qboStatusLabel(status?.status ?? "NEVER_CONNECTED")}</span>
           )}
         </div>
         {status?.connected && status.refreshExpiresAt && (
           <div className="text-xs text-gray-400">
-            Re-auth needed by {new Date(status.refreshExpiresAt).toLocaleDateString("en-GB")}
+            {t("qbo.reauth_needed_by", { date: new Date(status.refreshExpiresAt).toLocaleDateString("en-GB") })}
           </div>
         )}
       </div>
@@ -67,12 +68,12 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
             href="/api/v1/integrations/qbo/connect"
             className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)]"
           >
-            Connect
+            {t("qbo.connect")}
           </a>
         )}
         {status?.connected && isAdmin && (
           <button onClick={disconnect} className="text-xs text-red-500 hover:underline">
-            Disconnect
+            {t("qbo.disconnect")}
           </button>
         )}
       </div>

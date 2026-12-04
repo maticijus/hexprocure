@@ -1,0 +1,113 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { attachmentEntityType, integrationConnectionStatus, invoiceStatus, orderCadence, poLineKind, poStatus, requisitionStatus, userRole } from "@/lib/db/schema";
+import { currentLang, definePack, enumLabel, hasEnumLabel, locales, t } from "./index";
+import { en } from "./en";
+import { tRich } from "./rich";
+
+const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+
+/** Problems a pack would cause: keys English does not have, or placeholders that differ from English. */
+function packProblems(messages: Record<string, string | undefined>): string[] {
+  return Object.entries(messages).flatMap(([key, value]) => {
+    const english = (en as Record<string, string>)[key];
+    if (english === undefined) return [`${key}: not an English key`];
+    if (value !== undefined && placeholders(value) !== placeholders(english)) return [`${key}: placeholders differ`];
+    return [];
+  });
+}
+
+describe("t", () => {
+  beforeEach(() => {
+    locales.test = definePack("xx-test", {
+      "nav.requisitions": "Reqs (test)",
+      "dashboard.welcome": "Ahoy {name}",
+    });
+  });
+
+  afterEach(() => {
+    delete locales.test;
+    delete process.env.HEXPROCURE_LOCALE;
+  });
+
+  it("returns the English string by default", () => {
+    expect(t("nav.requisitions")).toBe(en["nav.requisitions"]);
+  });
+
+  it("interpolates {name} placeholders", () => {
+    process.env.HEXPROCURE_LOCALE = "test";
+    expect(t("dashboard.welcome", { name: "Ada" })).toBe("Ahoy Ada");
+  });
+
+  it("requires every placeholder at type level and leaves a missing one visible at runtime", () => {
+    // @ts-expect-error vars are required for a key with placeholders
+    expect(t("dashboard.welcome")).toBe("Welcome back, {name}");
+    // @ts-expect-error wrong placeholder name
+    expect(t("dashboard.welcome", { nme: "Ada" })).toBe("Welcome back, {name}");
+  });
+
+  it("falls back to English for an unknown locale", () => {
+    process.env.HEXPROCURE_LOCALE = "xx";
+    expect(t("nav.requisitions")).toBe(en["nav.requisitions"]);
+    expect(currentLang()).toBe("en");
+  });
+
+  it("falls back to English for a key missing in the active locale", () => {
+    process.env.HEXPROCURE_LOCALE = "test";
+    expect(t("nav.requisitions")).toBe("Reqs (test)");
+    expect(t("nav.dashboard")).toBe(en["nav.dashboard"]);
+  });
+
+  it("reports the lang of the active pack", () => {
+    process.env.HEXPROCURE_LOCALE = "test";
+    expect(currentLang()).toBe("xx-test");
+  });
+
+  it("definePack rejects keys that English does not have", () => {
+    // @ts-expect-error unknown key
+    definePack("en", { "nope.key": "x" });
+  });
+});
+
+describe("registered locales", () => {
+  it("only use English keys and the same {placeholders} as English", () => {
+    for (const [name, pack] of Object.entries(locales)) {
+      expect(packProblems(pack.messages), name).toEqual([]);
+    }
+  });
+
+  it("the checker catches a bad pack", () => {
+    expect(packProblems({ "nope.key": "x", "dashboard.welcome": "Ahoy" })).toHaveLength(2);
+    expect(packProblems({ "dashboard.welcome": "Ahoy {name}" })).toEqual([]);
+  });
+});
+
+describe("enumLabel", () => {
+  it("has a catalog entry for every database enum value", () => {
+    const groups = [
+      ["role", userRole.enumValues],
+      ["status", [...requisitionStatus.enumValues, ...poStatus.enumValues, ...invoiceStatus.enumValues]],
+      ["kind", poLineKind.enumValues],
+      ["cadence", orderCadence.enumValues],
+      ["entity", attachmentEntityType.enumValues],
+      ["qboStatus", integrationConnectionStatus.enumValues],
+      ["decision", ["APPROVE", "REJECT"]],
+    ] as const;
+    for (const [group, values] of groups) {
+      for (const value of values) expect(hasEnumLabel(group, value), `${group}.${value}`).toBe(true);
+    }
+  });
+
+  it("shows an unknown value as it is", () => {
+    expect(enumLabel("status", "SOMETHING_NEW")).toBe("SOMETHING_NEW");
+  });
+});
+
+describe("tRich", () => {
+  it("puts a node into a {slot} of one full message", () => {
+    const html = renderToStaticMarkup(createElement("p", null, tRich("admin.csv_help", { header: createElement("code", null, "name,email") })));
+    expect(html).toBe(`<p>${t("admin.csv_help", { header: "<code>name,email</code>" })}</p>`);
+    expect(html).toContain("<code>name,email</code>");
+  });
+});

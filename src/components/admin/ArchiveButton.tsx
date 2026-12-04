@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { postJson } from "@/lib/client-api";
+import { t } from "@/lib/i18n";
 
 /** Two clicks to archive: the first asks, the second confirms. */
 export function ArchiveButton({ path }: { path: string }) {
@@ -26,7 +27,7 @@ export function ArchiveButton({ path }: { path: string }) {
   return (
     <span className="inline-flex items-center gap-2">
       <button type="button" onClick={archive} className="text-sm font-semibold text-red-600 hover:underline">
-        {armed ? "Confirm archive" : "Archive"}
+        {armed ? t("admin.confirm_archive") : t("admin.archive")}
       </button>
       {error && <span className="text-xs text-red-600">{error}</span>}
     </span>

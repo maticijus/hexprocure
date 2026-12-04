@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { PoRowActions } from "@/components/PoRowActions";
+import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -30,16 +31,16 @@ export default async function PurchaseOrdersPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">Purchase Orders</h1>
+      <h1 className="text-xl font-bold mb-6">{t("purchaseOrders.purchase_orders_2")}</h1>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">PO</th>
-              <th className="px-5 py-3">Supplier</th>
-              <th className="px-5 py-3">Total</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Documents &amp; Actions</th>
+              <th className="px-5 py-3">{t("purchaseOrders.po")}</th>
+              <th className="px-5 py-3">{t("common.supplier")}</th>
+              <th className="px-5 py-3">{t("common.total")}</th>
+              <th className="px-5 py-3">{t("common.status")}</th>
+              <th className="px-5 py-3">{t("purchaseOrders.documents_actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -54,7 +55,7 @@ export default async function PurchaseOrdersPage() {
                   <StatusPill status={r.status} />
                   {Number(r.service_count) > 0 && (
                     <span className="ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold bg-purple-50 text-purple-700">
-                      services
+                      {t("purchaseOrders.services")}
                     </span>
                   )}
                 </td>
@@ -69,7 +70,7 @@ export default async function PurchaseOrdersPage() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">No purchase orders yet</td></tr>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-gray-400">{t("purchaseOrders.no_purchase_orders_yet")}</td></tr>
             )}
           </tbody>
         </table>
