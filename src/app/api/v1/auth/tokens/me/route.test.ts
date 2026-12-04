@@ -35,7 +35,6 @@ describe("GET /auth/tokens/me", () => {
       label: "Buyer Bot",
       scopes: ["requisitions:read", "requisitions:write", "purchase-orders:write"],
       ownerRole: "MANAGER",
-      ownerUserId: s.manager.id,
       autoApprove: { limitMinor: 10_000, dailyLimitMinor: 15_000, currency: "EUR", spentLast24hMinor: 6_000, remainingTodayMinor: 9_000 },
     });
     expect(typeof body.expiresAt).toBe("string");
