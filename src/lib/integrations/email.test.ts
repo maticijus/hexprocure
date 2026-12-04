@@ -59,6 +59,25 @@ describe("renderNotification", () => {
     expect(mail.text).toContain("PRICE_MISMATCH");
   });
 
+  it("renders a contract alert with the notice deadline and the auto-renew warning", () => {
+    const mail = renderNotification({
+      id: "c",
+      type: "CONTRACT_EXPIRING",
+      payload: {
+        to: ["owner@x.test"], number: "CTR-0007", title: "Cleaning", supplier: "Acme", contractId: "c1",
+        noticeDeadline: "2026-07-10", endDate: "2026-07-20", hasNoticePeriod: true, autoRenew: true,
+      },
+    })!;
+    expect(mail.subject).toBe("Contract CTR-0007 needs attention: notice deadline 2026-07-10");
+    expect(mail.text).toContain("ends on 2026-07-20");
+    expect(mail.text).toContain("renews automatically");
+    const noNotice = renderNotification({
+      id: "d", type: "CONTRACT_EXPIRING",
+      payload: { to: ["o@x.test"], number: "CTR-1", noticeDeadline: "2026-07-20", hasNoticePeriod: false },
+    })!;
+    expect(noNotice.subject).toContain("end date 2026-07-20");
+  });
+
   it("throws on unknown notification event types", () => {
     expect(() =>
       renderNotification({ id: "x", type: "PO_CREATED", payload: {} }),

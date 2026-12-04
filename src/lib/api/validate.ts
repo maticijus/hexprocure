@@ -1,3 +1,4 @@
+import { isValidIsoDate } from "@/domain/contracts";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { DomainError } from "@/lib/services/p2p/shared";
@@ -69,26 +70,67 @@ export class BodyReader {
     return value;
   }
 
-  nonNegativeInt(field: string): number | undefined {
+  nonNegativeInt(field: string, max = MAX_PG_INT): number | undefined {
     if (this.skip(field)) return undefined;
     const value = this.body[field];
     if (!Number.isSafeInteger(value) || (value as number) < 0) {
       this.errors.push(`${field} must be a whole number of at least 0`);
       return undefined;
     }
-    if ((value as number) > MAX_PG_INT) {
-      this.errors.push(`${field} must be at most ${MAX_PG_INT}`);
+    if ((value as number) > max) {
+      this.errors.push(`${field} must be at most ${max}`);
       return undefined;
     }
     return value as number;
   }
 
   /** null clears the value (an open-ended approval band). */
-  optionalNonNegativeInt(field: string): number | null | undefined {
+  optionalNonNegativeInt(field: string, max = MAX_PG_INT): number | null | undefined {
     if (this.skip(field)) return undefined;
     const value = this.body[field];
     if (value === undefined || value === null) return null;
-    return this.nonNegativeInt(field);
+    return this.nonNegativeInt(field, max);
+  }
+
+  /** Free text that may be left empty; empty or null clears it. */
+  optionalString(field: string, max = 2000): string | null | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (value === undefined || value === null || value === "") return null;
+    if (typeof value !== "string" || value.length > max) {
+      this.errors.push(`${field} must be text of at most ${max} characters`);
+      return undefined;
+    }
+    return value.trim() || null;
+  }
+
+  boolean(field: string): boolean | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (typeof value !== "boolean") {
+      this.errors.push(`${field} must be true or false`);
+      return undefined;
+    }
+    return value;
+  }
+
+  /** A real calendar date as YYYY-MM-DD. */
+  isoDate(field: string): string | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (typeof value !== "string" || !isValidIsoDate(value)) {
+      this.errors.push(`${field} must be a date like 2026-01-31`);
+      return undefined;
+    }
+    return value;
+  }
+
+  /** null clears the date (an open-ended contract). */
+  optionalIsoDate(field: string): string | null | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (value === undefined || value === null) return null;
+    return this.isoDate(field);
   }
 
   uuid(field: string): string | undefined {
@@ -99,6 +141,13 @@ export class BodyReader {
       return undefined;
     }
     return value;
+  }
+
+  optionalUuid(field: string): string | null | undefined {
+    if (this.skip(field)) return undefined;
+    const value = this.body[field];
+    if (value === undefined || value === null) return null;
+    return this.uuid(field);
   }
 
   oneOf<T extends string>(field: string, allowed: readonly T[]): T | undefined {

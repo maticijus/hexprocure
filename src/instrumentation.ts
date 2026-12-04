@@ -10,9 +10,15 @@ export async function register() {
   const { startDispatchScheduler } = await import("@/lib/integrations/scheduler");
   const { dispatchPendingEvents } = await import("@/lib/integrations/dispatch");
   const { registerConfiguredConnectors } = await import("@/lib/integrations/registry");
+  const { alertExpiringContracts } = await import("@/lib/services/contracts");
   startDispatchScheduler({
     intervalMs,
     run: async () => {
+      const alerts = await alertExpiringContracts().catch((err) => {
+        console.error(`[dispatch-scheduler] contract alerts failed: ${String(err)}`);
+        return 0;
+      });
+      if (alerts > 0) console.log(`[dispatch-scheduler] contract alerts queued=${alerts}`);
       registerConfiguredConnectors();
       const { delivered, failed, skipped } = await dispatchPendingEvents(100);
       if (delivered + failed + skipped > 0) {

@@ -130,7 +130,7 @@ export function validateTerms(terms: Omit<ContractTerms, "status">): string[] {
       errors.push("renewalTermMonths is required when autoRenew is true");
     }
     if (!terms.endDate) errors.push("endDate is required when autoRenew is true");
-  } else if (terms.renewalTermMonths) {
+  } else if (terms.renewalTermMonths !== null) {
     errors.push("renewalTermMonths only applies when autoRenew is true");
   }
   return errors;

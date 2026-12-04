@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { auditEvents, attachments, integrationEvents, suppliers } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
@@ -23,7 +23,7 @@ const TODAY = "2026-06-15";
 let org: Awaited<ReturnType<typeof seedOrg>>;
 beforeEach(async () => {
   await truncateAll();
-  await db.execute(`ALTER SEQUENCE contract_number_seq RESTART` as never);
+  await db.execute(sql`ALTER SEQUENCE contract_number_seq RESTART`);
   org = await seedOrg();
 });
 afterAll(async () => {
@@ -165,7 +165,7 @@ describe("listContracts and expiringContracts", () => {
     await active({ title: "Far", endDate: "2027-12-31" });
     await active({ title: "Soon", endDate: "2026-07-20" });
     await active({ title: "Past", startDate: "2025-01-01", endDate: "2026-01-31" });
-    await createContract(input({ title: "Draft" }), org.manager.id);
+    await createContract(input({ title: "Draft", ownerUserId: org.manager.id }), org.finance.id);
 
     const titles = async (f: Parameters<typeof listContracts>[0]) => (await listContracts(f, TODAY)).map((c) => c.title).sort();
     expect(await titles({})).toEqual(["Draft", "Far", "Past", "Soon"]);
