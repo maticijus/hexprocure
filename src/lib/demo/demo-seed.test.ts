@@ -139,6 +139,9 @@ describe("runDemoSeed on a scratch demo database", () => {
     }[];
     expect(tokens).toHaveLength(1);
     expect(tokens[0]).toMatchObject({ agent_label: "Procurement agent", per_order: 50_000, per_day: 100_000, revoked_at: null });
-    expect(tokens[0].scopes).toEqual(expect.arrayContaining(["requisitions:read", "requisitions:write"]));
+    expect(tokens[0].scopes).toEqual(
+      expect.arrayContaining(["requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write", "sourcing:read", "sourcing:write", "sourcing:send", "contracts:read", "categories:read"]),
+    );
+    expect(tokens[0].scopes).not.toEqual(expect.arrayContaining(["receipts:write"]));
   }, 120_000);
 });
