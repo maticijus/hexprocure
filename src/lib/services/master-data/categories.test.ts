@@ -175,6 +175,9 @@ describe("category suppliers", () => {
     expect(await listCategorySuppliers(cat.id)).toEqual([{ supplierId: second.id, name: "Beta Ltd", preferred: true }]);
     expect(await listSupplierCategories(second.id)).toEqual([{ categoryId: cat.id, name: "IT", preferred: true }]);
     expect(await listSupplierCategories(supplier.id)).toEqual([]);
+    const child = await createCategory(input("Laptops", { parentId: cat.id }), finance.id);
+    await setCategorySuppliers(child.id, [{ supplierId: supplier.id, preferred: false }], finance.id);
+    expect(await listSupplierCategories(supplier.id)).toEqual([{ categoryId: child.id, name: "IT / Laptops", preferred: false }]);
   });
 
   it("rejects unknown, archived and repeated suppliers and archived categories", async () => {
@@ -222,8 +225,8 @@ describe("pickable categories", () => {
     const child = await createCategory(input("Laptops", { parentId: top.id }), finance.id);
     await setCategorySuppliers(child.id, [{ supplierId: supplier.id, preferred: true }], finance.id);
     expect(await listPickableCategories()).toEqual([
-      { id: top.id, name: "IT", preferredSupplierIds: [] },
-      { id: child.id, name: "IT / Laptops", preferredSupplierIds: [supplier.id] },
+      { id: top.id, name: "IT", parentId: null, preferredSupplierIds: [] },
+      { id: child.id, name: "IT / Laptops", parentId: top.id, preferredSupplierIds: [supplier.id] },
     ]);
   });
 

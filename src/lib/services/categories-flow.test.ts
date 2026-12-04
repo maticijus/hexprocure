@@ -187,4 +187,12 @@ describe("PO line creation copies the category", () => {
     const { listCategories } = await import("@/lib/services/master-data/categories");
     expect(await listCategories()).toHaveLength(1);
   });
+
+  it("a token held by a non-admin user cannot create categories even with categories:write", async () => {
+    const s = await seedOrg();
+    const { plaintext } = await createApiToken({ name: "m", userId: s.manager.id, scopes: ["categories:write"] });
+    const res = await createCategoryRoute(bearerRequest(plaintext, "POST", { name: "IT" }, "http://x/api/v1/categories"));
+    expect(res.status).toBe(403);
+    expect(await db.select().from((await import("@/lib/db/schema")).categories)).toHaveLength(0);
+  });
 });

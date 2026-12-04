@@ -144,8 +144,8 @@ describe("GET /api/v1/meta/options", () => {
     await setSuppliers(apiRequest(admin, "POST", { suppliers: [{ supplierId: s.supplier.id, preferred: true }] }), idParams(child.id));
     const body = await (await options(apiRequest(admin))).json();
     expect(body.categories).toEqual([
-      { id: top.id, name: "IT", preferredSupplierIds: [] },
-      { id: child.id, name: "IT / Laptops", preferredSupplierIds: [s.supplier.id] },
+      { id: top.id, name: "IT", parentId: null, preferredSupplierIds: [] },
+      { id: child.id, name: "IT / Laptops", parentId: top.id, preferredSupplierIds: [s.supplier.id] },
     ]);
   });
 });
