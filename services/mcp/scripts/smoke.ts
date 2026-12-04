@@ -1,5 +1,6 @@
 // Drives the built MCP server over stdio against a running HexProcure app.
 //   HEXPROCURE_URL=http://localhost:3917 HEXPROCURE_TOKEN=hxp_... npx tsx scripts/smoke.ts
+// The token needs sourcing:read, sourcing:write and sourcing:send (sending an RFQ is its own scope).
 // Needs the seeded demo data (scripts/seed.ts): supplier "Acme Office GmbH", cost center "IT", plus two more suppliers
 // ("Harbor Rope Co", "Northwind Marine Supply") for the RFQ. Sending the RFQ emails them when SMTP_URL is set: leave it unset.
 // Prints a trimmed transcript; the token is never printed.
