@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditEvents, categories, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
+import { apiTokens, auditEvents, categories, costCenters, quoteLines, quotes, rfqLines, rfqSuppliers, rfqs, rfqStatus, suppliers, users } from "@/lib/db/schema";
 import { compareQuotes, type QuotePrices } from "@/domain/sourcing";
 import { DomainError } from "@/lib/services/p2p/shared";
 
@@ -40,20 +40,14 @@ export async function listRfqs(q: RfqListQuery) {
 }
 
 /** The agent label for each quote whose latest entry came through an API token, from the audit trail. */
-export async function lastAgentEntries(rfqId: string): Promise<Map<string, string>> {
-  const events = await db
-    .select({ payload: auditEvents.payload })
-    .from(auditEvents)
-    .where(and(eq(auditEvents.entityType, "rfq"), eq(auditEvents.entityId, rfqId), eq(auditEvents.action, "QUOTE_RECORDED")))
-    .orderBy(asc(auditEvents.createdAt), asc(auditEvents.id));
-  const latest = new Map<string, string>();
-  for (const { payload } of events) {
-    const quoteId = payload?.quoteId as string;
-    const token = payload?.token as { kind?: string; label?: string | null; id?: string } | undefined;
-    if (token) latest.set(quoteId, token.label ?? token.id?.slice(0, 8) ?? "?");
-    else latest.delete(quoteId);
-  }
-  return latest;
+/** Quote id to the label of the token that entered it; quotes a person entered are absent. */
+export async function agentEnteredQuotes(rfqId: string): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ id: quotes.id, label: apiTokens.agentLabel, token: apiTokens.id })
+    .from(quotes)
+    .innerJoin(apiTokens, eq(apiTokens.id, quotes.enteredByTokenId))
+    .where(eq(quotes.rfqId, rfqId));
+  return new Map(rows.map((r) => [r.id, r.label ?? r.token.slice(0, 8)]));
 }
 
 async function loadQuotes(rfqId: string) {
@@ -66,7 +60,7 @@ async function loadQuotes(rfqId: string) {
   const priced = rows.length
     ? await db.select().from(quoteLines).where(inArray(quoteLines.quoteId, rows.map((r) => r.quote.id)))
     : [];
-  const agentBy = await lastAgentEntries(rfqId);
+  const agentBy = await agentEnteredQuotes(rfqId);
   return rows.map(({ quote, supplier }) => {
     const prices: QuotePrices = {};
     for (const p of priced) if (p.quoteId === quote.id) prices[p.rfqLineId] = p.unitPriceMinor;

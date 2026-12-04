@@ -100,7 +100,7 @@ export function totalWithinLimit(lines: readonly { quantity: number; unitPriceMi
   return lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0) <= MAX_TOTAL_MINOR;
 }
 
-/** An agent may re-record only a quote an agent entered, never to make it look newer: not
+/** An agent may re-record only a quote that same token entered (`enteredByAgent`), never to make it look newer: not
  *  when the stored quote has expired or was withdrawn, and not by moving its validity later
  *  or clearing it. A person may replace anything. */
 export function replaceBlocker(

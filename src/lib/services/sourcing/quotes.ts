@@ -5,7 +5,6 @@ import { canReceiveQuotes, missingLineIds, quoteTotalMinor, replaceBlocker } fro
 import { currentTokenAttribution } from "@/lib/services/actor-context";
 import { assertTotalWithinLimit, audit, DomainError, type Tx } from "@/lib/services/p2p/shared";
 import type { QuoteInput } from "./input";
-import { lastAgentEntries } from "./reads";
 import { assertBuyer, lockRfq, type Rfq } from "./shared";
 
 async function loadRfqLines(tx: Tx, rfqId: string) {
@@ -37,6 +36,7 @@ async function upsertQuote(tx: Tx, rfq: Rfq, supplierId: string, input: QuoteInp
     notes: input.notes,
     receivedAt: new Date(),
     enteredBy: actorUserId,
+    enteredByTokenId: currentTokenAttribution()?.id ?? null,
   };
   if (existing) {
     await tx.update(quotes).set(fields).where(eq(quotes.id, existing.id));
@@ -63,7 +63,8 @@ export async function recordQuote(rfqId: string, supplierId: string, input: Quot
       .select()
       .from(quotes)
       .where(and(eq(quotes.rfqId, rfqId), eq(quotes.supplierId, supplierId)));
-    const agentEntered = existing ? (await lastAgentEntries(rfqId)).has(existing.id) : false;
+    const tokenId = currentTokenAttribution()?.id ?? null;
+    const agentEntered = existing !== undefined && tokenId !== null && existing.enteredByTokenId === tokenId;
     const blocker = replaceBlocker(existing && { ...existing, enteredByAgent: agentEntered }, input, { today: new Date().toISOString().slice(0, 10), byToken: currentTokenAttribution() !== null });
     if (blocker) throw new DomainError("FORBIDDEN", blocker);
     const quoteId = await upsertQuote(tx, rfq, supplierId, input, actorUserId, existing);
@@ -92,6 +93,10 @@ export async function withdrawQuote(rfqId: string, quoteId: string, actorUserId:
     const [quote] = await tx.select().from(quotes).where(and(eq(quotes.id, quoteId), eq(quotes.rfqId, rfqId)));
     if (!quote) throw new DomainError("NOT_FOUND", "Quote not found");
     if (quote.status === "WITHDRAWN") throw new DomainError("INVALID_STATE", "Quote is already withdrawn");
+    const token = currentTokenAttribution();
+    if (token && quote.enteredByTokenId !== token.id) {
+      throw new DomainError("FORBIDDEN", "This quote was not entered by this token; a person must withdraw it");
+    }
     await tx.update(quotes).set({ status: "WITHDRAWN" }).where(eq(quotes.id, quoteId));
     await audit(tx, "rfq", rfqId, "QUOTE_WITHDRAWN", actorUserId, { quoteId, supplierId: quote.supplierId });
     return { status: "WITHDRAWN" as const };

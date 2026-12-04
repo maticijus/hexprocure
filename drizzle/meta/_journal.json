@@ -148,6 +148,13 @@
       "when": 1793400000000,
       "tag": "0020_audit_events_created_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1793500000000,
+      "tag": "0021_quote_entered_by_token",
+      "breakpoints": true
     }
   ]
 }
