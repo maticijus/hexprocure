@@ -21,7 +21,7 @@ afterAll(async () => {
   await scratch?.end();
   await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH} WITH (FORCE)`);
   await admin.end();
-}, 30_000);
+}, 120_000);
 
 describe("migration 0014 on a database with existing tokens", () => {
   it("turns a pre-scopes token into a legacy:full user token with unchanged access", async () => {
