@@ -182,7 +182,7 @@ describe("sending an RFQ", () => {
 
   it("replays a retry with the same key instead of acting twice", async () => {
     const s = await seedOrg();
-    const { plaintext } = await createApiToken({ name: "b", userId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["sourcing:write", "sourcing:read"] });
+    const { plaintext } = await createApiToken({ name: "b", userId: s.manager.id, kind: "agent", agentLabel: "Bot", scopes: ["sourcing:write", "sourcing:send", "sourcing:read"] });
     const created = await createRfq(
       bearerRequest(plaintext, "POST", { title: "Monitors", lines: [{ description: "27 inch", quantity: 3 }], supplierIds: [s.supplier.id] }, "http://x/api/v1/rfqs"),
     );
