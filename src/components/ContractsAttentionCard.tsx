@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
 import { Card } from "@/components/ui";
+import { contractView } from "@/domain/contracts";
+import { getCurrentUser } from "@/lib/session";
 import { contractAlertDays, expiringContracts } from "@/lib/services/contracts";
 import { t } from "@/lib/i18n";
 
 const MAX_ROWS = 5;
 
 export async function ContractsAttentionCard() {
-  const rows = await expiringContracts(contractAlertDays(), undefined, { limit: MAX_ROWS });
+  const user = await getCurrentUser();
+  const found = await expiringContracts(contractAlertDays(), undefined, { limit: MAX_ROWS });
+  const rows = user ? found.map((c) => contractView(user, c)) : [];
   return (
     <Card title={t("contracts.attention_title")}>
       <ul className="divide-y divide-gray-50 text-sm" data-testid="contracts-attention">

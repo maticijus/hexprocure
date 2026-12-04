@@ -7,7 +7,7 @@ import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
 import { verifyApiToken, type TokenContext } from "@/lib/services/api-tokens";
 import { supportsIdempotency } from "@/lib/api/idempotency";
 import { beginActorContext } from "@/lib/services/actor-context";
-import { requiredScope, tokenAllows } from "@/domain/scopes";
+import { LEGACY_FULL_SCOPE, requiredScope, tokenAllows, type Scope } from "@/domain/scopes";
 import { isSessionLive } from "@/lib/services/sessions";
 import { DomainError } from "@/lib/services/p2p";
 
@@ -79,6 +79,12 @@ async function actorFromToken(request: Request, plaintext: string) {
 }
 
 export type Actor = typeof users.$inferSelect & { token: TokenContext | null };
+
+/** For routes whose scope depends on the request (e.g. an entity type): token requests need it, sessions are unaffected. */
+export function requireScope(actor: Actor, scope: Scope): void {
+  if (!actor.token || actor.token.scopes.includes(LEGACY_FULL_SCOPE) || actor.token.scopes.includes(scope)) return;
+  throw new DomainError("FORBIDDEN", `Token lacks scope ${scope}`);
+}
 
 export function getActor(request: Request): Promise<Actor> {
   const holder = beginActorContext();

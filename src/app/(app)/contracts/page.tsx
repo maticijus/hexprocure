@@ -3,6 +3,7 @@ import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/Contrac
 import { TABLE_HEAD } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { listSuppliers } from "@/lib/services/master-data/suppliers";
+import { contractView } from "@/domain/contracts";
 import { listContracts, type ContractFilters } from "@/lib/services/contracts";
 import { parseContractFilters } from "@/lib/services/contracts-input";
 import { DEFAULT_LIMIT } from "@/lib/services/reads";
@@ -28,7 +29,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const user = await getCurrentUser();
   const query = await searchParams;
   const filters = filtersFrom(query);
-  const [rows, suppliers] = await Promise.all([listContracts(filters), listSuppliers()]);
+  const [found, suppliers] = await Promise.all([listContracts(filters), listSuppliers()]);
+  const rows = user ? found.map((c) => contractView(user, c)) : [];
   const limit = filters.limit ?? DEFAULT_LIMIT;
   const offset = filters.offset ?? 0;
   const pageHref = (to: number) => {

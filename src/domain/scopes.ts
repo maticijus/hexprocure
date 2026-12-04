@@ -29,6 +29,14 @@ export function isKnownScope(value: unknown): value is Scope {
   return typeof value === "string" && (SCOPES as readonly string[]).includes(value);
 }
 
+/** Read scope that covers each attachment entity type, for routes that list or open entities of a type picked at request time. */
+export const ENTITY_READ_SCOPE = {
+  requisition: "requisitions:read",
+  purchase_order: "purchase-orders:read",
+  invoice: "invoices:read",
+  contract: "contracts:read",
+} as const satisfies Record<string, Scope>;
+
 type RouteEntry = readonly [method: string, path: string, scope: Scope | null];
 
 const R = (method: string, path: string, scope: Scope | null): RouteEntry => [method, path, scope];

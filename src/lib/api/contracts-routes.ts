@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { contractView } from "@/domain/contracts";
 import { isUuid } from "@/lib/ids";
 import {
   activateContract,
@@ -27,7 +28,7 @@ import { requireRole } from "./master-data-routes";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Same split as suppliers: every authenticated role reads, ADMIN and FINANCE change. */
+/** Every authenticated role reads, shaped by `contractView`; ADMIN and FINANCE change. */
 const WRITE_ROLES = ["ADMIN", "FINANCE"] as const;
 
 async function contractId({ params }: Params): Promise<string> {
@@ -48,9 +49,10 @@ function guarded<A extends unknown[]>(handler: (...args: A) => Promise<Response>
 
 export const collection = {
   GET: guarded(async (request: Request) => {
-    await getActor(request);
+    const actor = await getActor(request);
     const filters = parseContractFilters(new URL(request.url).searchParams);
-    return NextResponse.json({ contracts: await listContracts(filters), limit: filters.limit, offset: filters.offset });
+    const rows = await listContracts(filters);
+    return NextResponse.json({ contracts: rows.map((c) => contractView(actor, c)), limit: filters.limit, offset: filters.offset });
   }),
   POST: guarded(async (request: Request) => {
     const actor = await requireRole(request, WRITE_ROLES);
@@ -63,16 +65,17 @@ export const collection = {
 
 export const expiring = {
   GET: guarded(async (request: Request) => {
-    await getActor(request);
+    const actor = await getActor(request);
     const { days, limit, offset } = parseExpiring(new URL(request.url).searchParams, contractAlertDays());
-    return NextResponse.json({ days, contracts: await expiringContracts(days, undefined, { limit, offset }), limit, offset });
+    const rows = await expiringContracts(days, undefined, { limit, offset });
+    return NextResponse.json({ days, contracts: rows.map((c) => contractView(actor, c)), limit, offset });
   }),
 };
 
 export const item = {
   GET: guarded(async (request: Request, ctx: Params) => {
-    await getActor(request);
-    return NextResponse.json(await getContract(await contractId(ctx)));
+    const actor = await getActor(request);
+    return NextResponse.json(contractView(actor, await getContract(await contractId(ctx))));
   }),
   PATCH: guarded(async (request: Request, ctx: Params) => {
     const actor = await requireRole(request, WRITE_ROLES);

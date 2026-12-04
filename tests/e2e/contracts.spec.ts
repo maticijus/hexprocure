@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login } from "./helpers";
+import { apiPost, dbQuery, login } from "./helpers";
 
 const DAY = 86_400_000;
 const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
@@ -55,4 +55,36 @@ test("contract: create, attach the signed file, activate, see it flagged expirin
   await page.getByRole("button", { name: "Terminate contract" }).click();
   await expect(page.getByTestId("contract-status")).toHaveText("Terminated");
   await expect(page.getByText("Terminated: Replaced by a new supplier")).toBeVisible();
+});
+
+test("a requester sees that a contract exists but not its value, notes or documents", async ({ browser }) => {
+  const finance = await browser.newPage();
+  await login(finance, "fiona@hexprocure.dev");
+  const [supplier] = (await dbQuery<{ id: string }>("SELECT id FROM suppliers LIMIT 1")).rows;
+  const [owner] = (await dbQuery<{ id: string }>("SELECT id FROM users WHERE email = 'fiona@hexprocure.dev'")).rows;
+  const created = await apiPost(finance, "/api/v1/contracts", {
+    supplierId: supplier.id, title: "E2E restricted lease", type: "LEASE", startDate: iso(-300), endDate: iso(30),
+    noticePeriodDays: 10, totalValueMinor: 987_654, currency: "EUR", ownerUserId: owner.id, notes: "Confidential rate card",
+  });
+  expect(created.status()).toBe(201);
+  const id = (await created.json()).id as string;
+  expect((await apiPost(finance, `/api/v1/contracts/${id}/activate`)).status()).toBe(200);
+  await finance.close();
+
+  const requester = await browser.newPage();
+  await login(requester, "rita@hexprocure.dev");
+  await requester.goto(`/contracts/${id}`);
+  await expect(requester.getByRole("heading", { name: /E2E restricted lease/ })).toBeVisible();
+  await expect(requester.getByTestId("restricted").first()).toHaveText("Restricted");
+  await expect(requester.getByText("9,876.54")).toHaveCount(0);
+  await expect(requester.getByText("Confidential rate card")).toHaveCount(0);
+  await expect(requester.getByTestId("contract-attachments")).toHaveCount(0);
+
+  await requester.goto("/contracts");
+  await expect(requester.getByRole("row", { name: /E2E restricted lease/ })).toBeVisible();
+  await requester.goto("/dashboard");
+  await expect(requester.getByTestId("contracts-attention")).toContainText("E2E restricted lease");
+  await requester.goto(`/suppliers/${supplier.id}`);
+  await expect(requester.getByText("E2E restricted lease")).toBeVisible();
+  await requester.close();
 });

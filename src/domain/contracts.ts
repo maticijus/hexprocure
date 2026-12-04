@@ -107,3 +107,52 @@ export function validateTerms(terms: Omit<ContractTerms, "status">): string[] {
   }
   return errors;
 }
+
+/** Roles that see every contract in full; the contract owner does too. */
+export const CONTRACT_FULL_ROLES: readonly string[] = ["ADMIN", "FINANCE"];
+
+/** What every signed-in role may see: that a contract exists and when its dates fall. */
+export const CONTRACT_PUBLIC_FIELDS = [
+  "id",
+  "number",
+  "title",
+  "supplierId",
+  "supplierName",
+  "type",
+  "status",
+  "effectiveStatus",
+  "startDate",
+  "endDate",
+  "currentEnd",
+  "noticeDeadline",
+  "nextRenewalEnd",
+  "daysToDeadline",
+  "daysToEnd",
+  "noticePeriodDays",
+  "autoRenew",
+  "renewalTermMonths",
+  "ownerUserId",
+  "ownerName",
+  "createdAt",
+] as const;
+
+export type ContractPublicField = (typeof CONTRACT_PUBLIC_FIELDS)[number];
+
+export function canSeeContractTerms(actor: { id: string; role: string }, ownerUserId: string): boolean {
+  return CONTRACT_FULL_ROLES.includes(actor.role) || actor.id === ownerUserId;
+}
+
+/**
+ * The one read policy for contracts. ADMIN, FINANCE and the owner get the contract unchanged;
+ * everyone else gets the public fields only (no value, currency, notes, termination reason,
+ * cost center) and `restricted: true`. Token requests pass the owner user's role like sessions.
+ */
+export function contractView<T extends Record<ContractPublicField, unknown>>(
+  actor: { id: string; role: string },
+  contract: T,
+): (T & { restricted: false }) | (Pick<T, ContractPublicField> & { restricted: true }) {
+  if (canSeeContractTerms(actor, contract.ownerUserId as string)) return { ...contract, restricted: false };
+  const out = {} as Pick<T, ContractPublicField>;
+  for (const field of CONTRACT_PUBLIC_FIELDS) out[field] = contract[field];
+  return { ...out, restricted: true };
+}
