@@ -1,5 +1,7 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool } from "@/lib/db";
+import { attachments, auditEvents } from "@/lib/db/schema";
 import { seedOrg, truncateAll } from "@/lib/testing/seed";
 import type { FileStore } from "@/lib/storage/file-store";
 import { deleteAttachment, getAttachmentContent, listAttachments, setFileStoreForTesting, uploadAttachment } from "./attachments";
@@ -81,5 +83,56 @@ describe("contract documents", () => {
     expect((await listAttachments(org.manager)).map((a) => a.filename)).toEqual([]);
     expect((await listAttachments(org.requester)).map((a) => a.filename)).toEqual(["signed.pdf"]);
     expect((await listAttachments(org.finance)).map((a) => a.filename)).toEqual(["signed.pdf"]);
+  });
+});
+
+describe("deleting a contract document", () => {
+  it("refuses the owner once the contract is ACTIVE or TERMINATED, while FINANCE can, with an audit row", async () => {
+    const att = await upload(org.finance.id);
+    await activateContract(contractId, org.finance.id);
+    await expect(deleteAttachment(att.id, org.requester.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(files.size).toBe(1);
+    await terminateContract(contractId, "done", org.finance.id);
+    await expect(deleteAttachment(att.id, org.requester.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    await deleteAttachment(att.id, org.finance.id);
+    expect(files.size).toBe(0);
+    const events = await db.select().from(auditEvents).where(eq(auditEvents.entityId, contractId));
+    const deleted = events.find((e) => e.action === "DOCUMENT_DELETED");
+    expect(deleted).toMatchObject({ entityType: "contract", actorUserId: org.finance.id, payload: { filename: "signed.pdf" } });
+  });
+
+  it("lets the owner delete while the contract is still a DRAFT", async () => {
+    const att = await upload(org.requester.id);
+    await deleteAttachment(att.id, org.requester.id);
+    expect(await db.select().from(attachments).where(eq(attachments.id, att.id))).toEqual([]);
+  });
+
+  it("serialises with a status change: delete waiting on the row lock sees the contract already ACTIVE", async () => {
+    const att = await upload(org.requester.id);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM contracts WHERE id = $1 FOR UPDATE", [contractId]);
+      await client.query("UPDATE contracts SET status = 'ACTIVE' WHERE id = $1", [contractId]);
+      const outcome = deleteAttachment(att.id, org.requester.id).then(() => "ok", (e: { code: string }) => e.code);
+      await new Promise((r) => setTimeout(r, 200));
+      await client.query("COMMIT");
+      expect(await outcome).toBe("FORBIDDEN");
+    } finally {
+      client.release();
+    }
+    expect(await db.select().from(attachments).where(eq(attachments.id, att.id))).toHaveLength(1);
+    expect(files.size).toBe(1);
+  });
+
+  it("logs a failed file removal after the commit instead of throwing", async () => {
+    const att = await upload(org.finance.id);
+    const failing: FileStore = { ...store, delete: async () => { throw new Error("disk gone"); } };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(deleteAttachment(att.id, org.finance.id, failing)).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+    expect(await db.select().from(attachments).where(eq(attachments.id, att.id))).toEqual([]);
   });
 });

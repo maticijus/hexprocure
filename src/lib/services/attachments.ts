@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { attachments, contracts, invoices, purchaseOrders, requisitions, users } from "@/lib/db/schema";
 import { CONTRACT_FULL_ROLES, canSeeContractTerms } from "@/domain/contracts";
 import { DomainError } from "./p2p";
-import type { DbOrTx } from "./p2p/shared";
+import { audit, type DbOrTx } from "./p2p/shared";
 import { LocalFileStore, type FileStore } from "@/lib/storage/file-store";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -45,14 +45,17 @@ export function canAccessContractFiles(actor: AttachmentActor, ownerUserId: stri
 }
 
 /** Locks the contract row so a concurrent delete, terminate or upload serializes with this one. */
-async function lockContract(tx: DbOrTx, contractId: string, actor: AttachmentActor, forUpload: boolean) {
+async function lockContract(tx: DbOrTx, contractId: string, actor: AttachmentActor, mode: "upload" | "delete") {
   const [row] = await tx.select().from(contracts).where(eq(contracts.id, contractId)).for("update");
   if (!row) throw new DomainError("NOT_FOUND", `contract ${contractId} does not exist`);
   if (!canAccessContractFiles(actor, row.ownerUserId)) {
     throw new DomainError("FORBIDDEN", "Contract documents are limited to ADMIN, FINANCE and the contract owner");
   }
-  if (forUpload && row.status === "TERMINATED") {
+  if (mode === "upload" && row.status === "TERMINATED") {
     throw new DomainError("INVALID_STATE", "Documents cannot be added to a terminated contract");
+  }
+  if (mode === "delete" && row.status !== "DRAFT" && !CONTRACT_ROLES.has(actor.role)) {
+    throw new DomainError("FORBIDDEN", "Only ADMIN or FINANCE can delete documents of an active or terminated contract");
   }
   return row;
 }
@@ -120,7 +123,7 @@ export async function uploadAttachment(
   const storageKey = await store.put(input.content);
   try {
     return await db.transaction(async (tx) => {
-      if (input.entityType === "contract") await lockContract(tx, input.entityId, actor, true);
+      if (input.entityType === "contract") await lockContract(tx, input.entityId, actor, "upload");
       const [row] = await tx
         .insert(attachments)
         .values({
@@ -182,13 +185,26 @@ export async function deleteAttachment(
   if (!row) throw new DomainError("NOT_FOUND", "Attachment not found");
 
   if (row.entityType === "contract") {
-    await assertContractFileAccess(row, actor);
-  } else if (row.uploadedByUserId !== actorUserId && actor.role !== "ADMIN") {
+    await deleteContractDocument(row.id, row.entityId, actor, store);
+    return;
+  }
+  if (row.uploadedByUserId !== actorUserId && actor.role !== "ADMIN") {
     throw new DomainError("FORBIDDEN", "Only the uploader or an admin can delete this attachment");
   }
-
   await store.delete(row.storageKey);
   await db.delete(attachments).where(eq(attachments.id, attachmentId));
+}
+
+/** Contract row lock, role and status rule, row delete and audit in one transaction; the stored file goes after the commit. */
+async function deleteContractDocument(attachmentId: string, contractId: string, actor: AttachmentActor, store: FileStore) {
+  const removed = await db.transaction(async (tx) => {
+    await lockContract(tx, contractId, actor, "delete");
+    const [row] = await tx.delete(attachments).where(eq(attachments.id, attachmentId)).returning();
+    if (!row) throw new DomainError("NOT_FOUND", "Attachment not found");
+    await audit(tx, "contract", contractId, "DOCUMENT_DELETED", actor.id, { filename: row.filename });
+    return row;
+  });
+  await purgeStoredFiles([removed.storageKey], store);
 }
 
 /** Removes every attachment row of an entity inside the caller's transaction; returns the storage keys to purge after commit. */
