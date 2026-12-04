@@ -1,3 +1,4 @@
+import { displayDetail } from "@/lib/audit-detail-display";
 import Link from "next/link";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { Card, INPUT, TABLE_HEAD } from "@/components/ui";
@@ -127,7 +128,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
                     )}
                   </td>
                   <td className="px-5 py-3 text-xs text-gray-600">
-                    {Object.entries(row.detail).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
+                    {displayDetail(row.detail).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
                   </td>
                 </tr>
               );

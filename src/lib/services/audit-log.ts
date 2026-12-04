@@ -2,8 +2,6 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditEvents, quotes, suppliers, users } from "@/lib/db/schema";
 import { isUuid } from "@/lib/ids";
-import { formatMoney } from "@/lib/format";
-import { enumLabel } from "@/lib/i18n";
 import { DomainError } from "./p2p/shared";
 
 export const AUDIT_DEFAULT_LIMIT = 50;
@@ -82,23 +80,14 @@ const MAX_DETAIL_CHARS = 120;
 const idKey = (key: string, value: unknown): value is string => key.endsWith("Id") && typeof value === "string" && isUuid(value);
 
 const isEmpty = (v: unknown) => v === null || v === undefined || v === false;
-const MINOR = /Minor$/;
-const keyName = (key: string) => enumLabel("auditKey", key.replace(MINOR, "").replace(/Id$/, ""));
-const currencyOf = (o: Record<string, unknown>): string | undefined => {
-  if (typeof o.currency === "string") return o.currency;
-  return Object.values(o).map((v) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>).currency : undefined)).find((c): c is string => typeof c === "string");
-};
 
-/** Plain text for a payload value. Objects and lists read as "name: value" pairs; ids, empty and false values are left out. */
-function plain(value: unknown, currency?: string): string {
-  if (Array.isArray(value)) return value.map((v) => plain(v, currency)).filter(Boolean).join(", ");
+/** Plain text for a payload value. Objects and lists read as "key: value" pairs (raw keys); ids, empty and false values are left out. */
+function plain(value: unknown): string {
+  if (Array.isArray(value)) return value.map(plain).filter(Boolean).join(", ");
   if (value !== null && typeof value === "object") {
-    const o = value as Record<string, unknown>;
-    const cur = typeof o.currency === "string" ? o.currency : currency;
-    const hasMoney = Object.keys(o).some((k) => MINOR.test(k) && typeof o[k] === "number");
-    return Object.entries(o)
-      .filter(([k, v]) => !idKey(k, v) && !isEmpty(v) && !(hasMoney && k === "currency"))
-      .map(([k, v]) => `${keyName(k)}: ${MINOR.test(k) && typeof v === "number" && Number.isInteger(v) && cur ? formatMoney(v, cur) : plain(v, cur)}`)
+    return Object.entries(value)
+      .filter(([k, v]) => !idKey(k, v) && !isEmpty(v))
+      .map(([k, v]) => `${k}: ${plain(v)}`)
       .join(", ");
   }
   return String(value);
@@ -112,18 +101,16 @@ function shorten(text: string): string {
   return `${(cut > MAX_DETAIL_CHARS / 3 ? head.slice(0, cut) : head).replace(/[,\s]+$/, "")}…`;
 }
 
-/** Drops anything secret-looking, empty or false; shows an id key as the name it points to (or leaves it out); writes Minor amounts as money
- *  when a currency is known; names common keys from the catalog; and writes the rest as short plain text. */
-export function publicDetail(payload: Record<string, unknown> | null, names: Map<string, string> = new Map(), currency?: string): Record<string, string> {
+/** Drops anything secret-looking, empty or false; shows an id key as the name it points to (or leaves it out); writes the rest as short plain text.
+ *  Keys stay raw: the API is never translated or renamed. The page labels them (see audit-detail-display). */
+export function publicDetail(payload: Record<string, unknown> | null, names: Map<string, string> = new Map()): Record<string, string> {
   if (!payload) return {};
-  const cur = currency ?? currencyOf(payload);
   return Object.fromEntries(
     Object.entries(payload)
       .filter(([key, value]) => !SECRET_KEY.test(key) && !isEmpty(value))
       .flatMap(([key, value]): [string, string][] => {
-        if (idKey(key, value)) return names.has(value) ? [[keyName(key), names.get(value)!]] : [];
-        if (MINOR.test(key) && typeof value === "number" && Number.isInteger(value)) return [[keyName(key), cur ? formatMoney(value, cur) : String(value)]];
-        return [[keyName(key), shorten(plain(value, cur))]];
+        if (idKey(key, value)) return names.has(value) ? [[key, names.get(value)!]] : [];
+        return [[key, shorten(plain(value))]];
       })
       .slice(0, MAX_DETAIL_KEYS),
   );

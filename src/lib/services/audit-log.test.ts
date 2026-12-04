@@ -7,12 +7,12 @@ const B = "22222222-2222-4222-8222-222222222222";
 describe("publicDetail", () => {
   it("shows the name behind an id key and drops an id it cannot name", () => {
     const names = new Map([[A, "Harbor Rope Co"]]);
-    expect(publicDetail({ supplierId: A, quoteId: B, count: 5 }, names)).toEqual({ Supplier: "Harbor Rope Co", count: "5" });
+    expect(publicDetail({ supplierId: A, quoteId: B, count: 5 }, names)).toEqual({ supplierId: "Harbor Rope Co", count: "5" });
   });
 
   it("writes nested objects and lists as key: value pairs, never raw JSON", () => {
     const text = publicDetail({ autoApprove: { currency: "EUR", limitMinor: 50000 }, scopes: ["a:read", "b:write"] });
-    expect(text.autoApprove).toBe("Limit: €500.00");
+    expect(text.autoApprove).toBe("currency: EUR, limitMinor: 50000");
     expect(text.scopes).toBe("a:read, b:write");
     expect(Object.values(text).join(" ")).not.toContain("{");
   });
@@ -31,29 +31,9 @@ describe("publicDetail", () => {
   });
 });
 
-describe("publicDetail money, omitted values and key names", () => {
-  it("writes Minor keys as money when the row's currency is known", () => {
-    const out = publicDetail({ totalMinor: 82500 }, new Map(), "EUR");
-    expect(out).toEqual({ Total: "€825.00" });
-  });
-
-  it("uses a currency inside a nested object, and does not show that currency as a field of its own", () => {
-    const out = publicDetail({ autoApprove: { currency: "EUR", limitMinor: 50000, dailyLimitMinor: 100000 } });
-    expect(out.autoApprove).toBe("Limit: €500.00, Daily limit: €1,000.00");
-  });
-
-  it("shows a plain number without the Minor suffix when no currency is known", () => {
-    expect(publicDetail({ limitMinor: 50000 })).toEqual({ Limit: "50000" });
-  });
-
-  it("leaves out null and false values, top level and nested", () => {
-    const out = publicDetail({ replaced: false, previousValidUntil: null, validUntil: "2027-12-31", nested: { a: null, b: false, c: 1 } });
-    expect(Object.keys(out)).toEqual(["Valid until", "nested"]);
-    expect(out.nested).toBe("c: 1");
-  });
-
-  it("keeps the raw key as the field name when the catalog has no label for it", () => {
-    expect(Object.keys(publicDetail({ somethingNew: "x" }))).toEqual(["somethingNew"]);
+describe("publicDetail omits empty values", () => {
+  it("leaves out null and false values, top level and nested, and keeps raw keys", () => {
+    const out = publicDetail({ replaced: false, previousValidUntil: null, validUntil: "2027-12-31", limitMinor: 500, nested: { a: null, b: false, c: 1 } });
+    expect(out).toEqual({ validUntil: "2027-12-31", limitMinor: "500", nested: "c: 1" });
   });
 });
-
