@@ -4,6 +4,7 @@ import { analytics } from "./en/analytics";
 import { app } from "./en/app";
 import { approvals } from "./en/approvals";
 import { attachments } from "./en/attachments";
+import { categories } from "./en/categories";
 import { common } from "./en/common";
 import { contracts } from "./en/contracts";
 import { dashboard } from "./en/dashboard";
@@ -27,6 +28,7 @@ export const en = {
   ...app,
   ...approvals,
   ...attachments,
+  ...categories,
   ...common,
   ...contracts,
   ...dashboard,

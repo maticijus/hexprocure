@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/session";
 import { listSupplierRfqs } from "@/lib/services/sourcing";
 import { listContracts } from "@/lib/services/contracts";
 import { MAX_LIMIT } from "@/lib/services/reads";
+import { listSupplierCategories } from "@/lib/services/master-data/categories";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,8 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
 
   const supplierContracts = await listContracts({ supplierId: id, limit: MAX_LIMIT });
 
+  const supplierCategories = await listSupplierCategories(id);
+
   return (
     <div>
       <Link href="/suppliers" className="text-sm text-gray-500 hover:underline">{t("common.suppliers")}</Link>
@@ -45,6 +48,16 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
           <Fact label={t("common.email")}>{supplier.email ?? "-"}</Fact>
           <Fact label={t("common.status")}>{t("suppliers.active")}</Fact>
         </div>
+      </Card>
+      <Card title={t("categories.supplier_categories")}>
+        <ul data-testid="supplier-categories" className="divide-y divide-gray-50 text-sm">
+          {supplierCategories.map((c) => (
+            <li key={c.categoryId} className="px-5 py-3">
+              {c.name}{c.preferred ? ` (${t("categories.preferred_marker")})` : ""}
+            </li>
+          ))}
+          {supplierCategories.length === 0 && <li className="px-5 py-3 text-gray-400">{t("categories.no_categories_for_supplier")}</li>}
+        </ul>
       </Card>
       <Card title={t("suppliers.open_purchase_orders")}>
         <table className="w-full text-sm">

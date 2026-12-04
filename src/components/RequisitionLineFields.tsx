@@ -9,9 +9,16 @@ export interface LineDraft {
   description: string;
   quantity: number;
   unitPrice: string;
+  categoryId: string;
 }
 
-export const EMPTY_LINE: LineDraft = { kind: "GOODS", description: "", quantity: 1, unitPrice: "" };
+export interface CategoryOption {
+  id: string;
+  name: string;
+  preferredSupplierIds: string[];
+}
+
+export const EMPTY_LINE: LineDraft = { kind: "GOODS", description: "", quantity: 1, unitPrice: "", categoryId: "" };
 
 export const INPUT =
   "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-light)]";
@@ -22,20 +29,34 @@ interface Props {
   index: number;
   currency: string;
   canRemove: boolean;
+  categories: CategoryOption[];
+  /** Selected supplier id ("" while none is chosen) and the names to show in the hint. */
+  supplierId: string;
+  supplierNames: Map<string, string>;
   onChange: (next: LineDraft) => void;
   onRemove: () => void;
 }
 
-export function RequisitionLineFields({ line, index, currency, canRemove, onChange, onRemove }: Props) {
+export function RequisitionLineFields({ line, index, currency, canRemove, categories, supplierId, supplierNames, onChange, onRemove }: Props) {
   const symbol = currencySymbol(currency);
   const service = line.kind === "SERVICE";
   const set = (patch: Partial<LineDraft>) => onChange({ ...line, ...patch });
+  const preferred = categories.find((c) => c.id === line.categoryId)?.preferredSupplierIds ?? [];
+  const hint = supplierId === "" ? preferred.flatMap((id) => supplierNames.get(id) ?? []).join(", ") : "";
   return (
     <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
       <legend className="px-1 text-xs font-semibold text-gray-500">{t("requisitions.line_n", { n: index + 1 })}</legend>
       <label className={LABEL}>
         {t("common.description")}
         <input required value={line.description} onChange={(e) => set({ description: e.target.value })} className={INPUT} placeholder={t("requisitions.what_are_you_buying")} />
+      </label>
+      <label className={LABEL}>
+        {t("categories.category")}
+        <select value={line.categoryId} onChange={(e) => set({ categoryId: e.target.value })} className={INPUT}>
+          <option value="">{t("categories.no_category_option")}</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        {hint && <span data-testid="preferred-hint" className="mt-1 block text-xs font-normal text-gray-500">{t("categories.preferred_hint", { names: hint })}</span>}
       </label>
       <div className="grid grid-cols-3 gap-4">
         <label className={LABEL}>

@@ -169,6 +169,16 @@ export async function listCategorySuppliers(categoryId: string) {
     .orderBy(asc(suppliers.name));
 }
 
+/** Every supplier link of every active category, for the admin tree. */
+export async function listAllCategorySuppliers() {
+  return db
+    .select({ categoryId: categorySuppliers.categoryId, supplierId: suppliers.id, name: suppliers.name, preferred: categorySuppliers.preferred })
+    .from(categorySuppliers)
+    .innerJoin(suppliers, eq(suppliers.id, categorySuppliers.supplierId))
+    .where(isNull(suppliers.archivedAt))
+    .orderBy(asc(suppliers.name));
+}
+
 export async function listSupplierCategories(supplierId: string) {
   return db
     .select({ categoryId: categories.id, name: categories.name, preferred: categorySuppliers.preferred })

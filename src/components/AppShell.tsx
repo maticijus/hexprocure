@@ -21,6 +21,7 @@ const NAV: { href: string; label: PlainKey; icon: string }[] = [
 const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
   { href: "/admin/suppliers", label: "nav.manage_suppliers", roles: ["ADMIN", "FINANCE"] },
   { href: "/admin/cost-centers", label: "nav.cost_centers", roles: ["ADMIN"] },
+  { href: "/admin/categories", label: "categories.nav_label", roles: ["ADMIN"] },
   { href: "/admin/budgets", label: "nav.budgets", roles: ["ADMIN", "FINANCE"] },
   { href: "/admin/approval-rules", label: "nav.approval_rules", roles: ["ADMIN"] },
   { href: "/admin/agent-tokens", label: "nav.agent_tokens", roles: ["ADMIN"] },

@@ -16,7 +16,7 @@ interface Header {
   status: string; currency: string; supplier: string; cost_center: string;
   requester: string; requester_id: string; created_at: string;
 }
-interface Line { description: string; kind: string; quantity: number; unit_price_minor: number }
+interface Line { description: string; kind: string; quantity: number; unit_price_minor: number; category: string | null }
 interface ApprovalRow {
   id: string; approver_role: string; decision: string | null; comment: string | null;
   decided_at: string | null; decider: string | null;
@@ -33,8 +33,9 @@ async function load(id: string) {
     WHERE r.id = ${id}`)).rows as unknown as Header[];
   if (!header) return null;
   const lines = (await db.execute(sql`
-    SELECT description, kind, quantity, unit_price_minor FROM requisition_lines
-    WHERE requisition_id = ${id} ORDER BY description`)).rows as unknown as Line[];
+    SELECT rl.description, rl.kind, rl.quantity, rl.unit_price_minor, c.name AS category
+    FROM requisition_lines rl LEFT JOIN categories c ON c.id = rl.category_id
+    WHERE rl.requisition_id = ${id} ORDER BY rl.description`)).rows as unknown as Line[];
   const approvals = (await db.execute(sql`
     SELECT a.id, a.approver_role, a.decision, a.comment, a.decided_at, u.name AS decider
     FROM approvals a LEFT JOIN users u ON u.id = a.decided_by_user_id
@@ -78,7 +79,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
       <Card title={t("common.lines")}>
         <table className="w-full text-sm">
           <thead><tr className={TABLE_HEAD}>
-            <th className="px-5 py-3">{t("common.kind")}</th><th className="px-5 py-3">{t("common.description")}</th>
+            <th className="px-5 py-3">{t("common.kind")}</th><th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("categories.category")}</th>
             <th className="px-5 py-3">{t("common.qty")}</th><th className="px-5 py-3">{t("common.unit_price")}</th><th className="px-5 py-3">{t("common.line_total")}</th>
           </tr></thead>
           <tbody>
@@ -86,6 +87,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
               <tr key={i} className="border-t border-gray-50">
                 <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>
                 <td className="px-5 py-3">{l.description}</td>
+                <td className="px-5 py-3">{l.category ?? t("categories.uncategorised")}</td>
                 <td className="px-5 py-3">{l.quantity}</td>
                 <td className="px-5 py-3">{formatMoney(l.unit_price_minor, header.currency)}</td>
                 <td className="px-5 py-3">{formatMoney(l.quantity * l.unit_price_minor, header.currency)}</td>
