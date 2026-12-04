@@ -110,3 +110,16 @@ describe("generateDueRequisitions", () => {
 afterAll(async () => {
   await pool.end();
 });
+
+describe("template total limit", () => {
+  it("rejects template lines whose total passes the integer range", async () => {
+    const s = await seedOrg();
+    await expect(
+      createOrderTemplate({
+        name: "Too big", requesterId: s.requester.id, supplierId: s.supplier.id, costCenterId: s.cc.id,
+        cadence: "MONTHLY", nextRunDate: TODAY,
+        lines: [{ description: "x", quantity: 100_000, unitPriceMinor: 30_000 }],
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+});

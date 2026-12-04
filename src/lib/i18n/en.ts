@@ -15,6 +15,7 @@ import { purchaseOrders } from "./en/purchase-orders";
 import { qbo } from "./en/qbo";
 import { recurring } from "./en/recurring";
 import { requisitions } from "./en/requisitions";
+import { sourcing } from "./en/sourcing";
 import { suppliers } from "./en/suppliers";
 
 // One import and one spread per area file; add new areas here.
@@ -36,6 +37,7 @@ export const en = {
   ...qbo,
   ...recurring,
   ...requisitions,
+  ...sourcing,
   ...suppliers,
 } as const;
 

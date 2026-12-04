@@ -1,6 +1,6 @@
 # HexProcure
 
-Open-source procure-to-pay for small and mid-sized businesses: requisitions, rule-based approvals, purchase orders, goods receipt and invoice matching, with budget control, ERP/AP integrations and AI-assisted invoice intake.
+Open-source procure-to-pay for small and mid-sized businesses: RFQ quote comparison, requisitions, rule-based approvals, purchase orders, goods receipt and invoice matching, with budget control, ERP/AP integrations and AI-assisted invoice intake.
 
 **Status:** v0.1.0. The procure-to-pay loop for indirect spend (goods and services a business buys to run itself, not production inventory) works end to end in the API and the UI. See [Known gaps](#known-gaps) before deploying. Changes are tracked in the [CHANGELOG](CHANGELOG.md).
 
@@ -21,6 +21,10 @@ The core loop walks a purchase through five stages, each enforced by domain logi
 5. **Invoice matching**: invoices are matched against the PO and receipts (details below). Goods lines are 3-way (PO, receipt, invoice); service lines are 2-way (PO and invoice, plus an accepted-amount check). Only `MATCHED` invoices can be approved, by FINANCE or ADMIN.
 
 Every state change appends an immutable audit event (`who`, `what`, `when`, payload).
+
+### Sourcing
+
+When a purchase is worth comparing, open an RFQ (request for quotation) instead of a requisition. Pick the lines and two or three suppliers, send it, then enter the prices each supplier gives you. The RFQ page lays the quotes side by side: suppliers as columns, lines as rows, a totals row, and the lowest total and lowest line prices marked in text as well as colour. Incomplete, withdrawn and expired quotes stay visible but are never marked best. Awarding a complete quote creates a draft requisition for the RFQ creator with the winning supplier and prices, and from there approval, budget and PO work as before. Buyers (MANAGER, FINANCE, ADMIN) send, quote and award; anyone can draft an RFQ. There is no supplier portal, no auction and no scoring model. Sending emails the address stored on each supplier when `SMTP_URL` is set and says who was not emailed when it is not.
 
 ### Approval engine
 

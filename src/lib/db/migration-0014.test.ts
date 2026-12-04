@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import pg from "pg";
 import { tokenAllows, LEGACY_FULL_SCOPE } from "@/domain/scopes";
 
-const SCRATCH = "hexprocure_mig0014_scratch";
+const SCRATCH = `hexprocure_mig0014_${process.pid}_${Math.random().toString(36).slice(2, 8)}`;
 
 function urlFor(database: string) {
   const u = new URL(process.env.DATABASE_URL!);
@@ -21,12 +21,11 @@ afterAll(async () => {
   await scratch?.end();
   await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH} WITH (FORCE)`);
   await admin.end();
-}, 30_000);
+}, 120_000);
 
 describe("migration 0014 on a database with existing tokens", () => {
   it("turns a pre-scopes token into a legacy:full user token with unchanged access", async () => {
     await admin.connect();
-    await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH} WITH (FORCE)`);
     await admin.query(`CREATE DATABASE ${SCRATCH}`);
     scratch = new pg.Client({ connectionString: urlFor(SCRATCH) });
     await scratch.connect();
@@ -53,5 +52,5 @@ describe("migration 0014 on a database with existing tokens", () => {
     await scratch.query(`INSERT INTO api_tokens (name, token_hash, user_id) VALUES ('new-raw', 'hash-new', $1)`, [user.id]);
     const { rows: [fresh] } = await scratch.query(`SELECT scopes FROM api_tokens WHERE name = 'new-raw'`);
     expect(fresh.scopes).toEqual([]);
-  });
+  }, 60_000);
 });

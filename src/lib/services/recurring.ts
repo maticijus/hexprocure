@@ -9,7 +9,7 @@ import {
   suppliers,
   users,
 } from "@/lib/db/schema";
-import { audit, DomainError } from "./p2p/shared";
+import { assertTotalWithinLimit, audit, DomainError } from "./p2p/shared";
 import { addMonthsIso, cadenceStepMonths, type Cadence } from "./recurring-cadence";
 
 export interface CreateOrderTemplateInput {
@@ -34,6 +34,7 @@ export async function createOrderTemplate(input: CreateOrderTemplateInput) {
   if (input.lines.length === 0) {
     throw new DomainError("VALIDATION", "at least one line is required");
   }
+  assertTotalWithinLimit(input.lines);
 
   return db.transaction(async (tx) => {
     const [requester] = await tx.select().from(users).where(eq(users.id, input.requesterId));

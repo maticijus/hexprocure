@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { attachmentEntityType, integrationConnectionStatus, invoiceStatus, orderCadence, poLineKind, poStatus, requisitionStatus, userRole } from "@/lib/db/schema";
+import { attachmentEntityType, integrationConnectionStatus, invoiceStatus, orderCadence, poLineKind, poStatus, quoteStatus, requisitionStatus, rfqStatus, userRole } from "@/lib/db/schema";
 import { currentLang, definePack, enumLabel, hasEnumLabel, locales, t } from "./index";
 import { en } from "./en";
 import { tRich } from "./rich";
@@ -87,7 +87,7 @@ describe("enumLabel", () => {
   it("has a catalog entry for every database enum value", () => {
     const groups = [
       ["role", userRole.enumValues],
-      ["status", [...requisitionStatus.enumValues, ...poStatus.enumValues, ...invoiceStatus.enumValues]],
+      ["status", [...requisitionStatus.enumValues, ...poStatus.enumValues, ...invoiceStatus.enumValues, ...rfqStatus.enumValues, ...quoteStatus.enumValues]],
       ["kind", poLineKind.enumValues],
       ["cadence", orderCadence.enumValues],
       ["entity", attachmentEntityType.enumValues],

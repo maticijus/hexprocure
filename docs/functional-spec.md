@@ -79,6 +79,15 @@ All amounts are integers in minor units wrapped in `Money` (`src/domain/money.ts
 ### 2.8 Audit
 Every state change appends to `audit_events` (`entityType`, `entityId`, `action`, `actorUserId`, `payload`). Append-only.
 
+### 2.9 Sourcing (RFQ and quote comparison)
+For a purchase worth comparing, a buyer asks a few suppliers for a price before the requisition exists.
+- An RFQ has a number (`RFQ-0001`), title, one currency, optional due date and cost center, 1 to 30 lines (description, whole quantity, optional unit) and 1 to 20 invited active suppliers. Archived suppliers cannot be invited.
+- Status: DRAFT, SENT, CLOSED, AWARDED, CANCELLED. Lines and invitations are editable in DRAFT only. SENT emails each invited supplier at the address stored on the supplier record (never an arbitrary address); without `SMTP_URL`, or for a supplier with no address, the RFQ is still sent and the response names who was not emailed.
+- A buyer (MANAGER, FINANCE, ADMIN) enters each supplier's quote: a unit price per line, optional validity date, lead time and notes. Entering again replaces it. A quote may be incomplete; it is listed but cannot win. A supplier can be withdrawn.
+- The comparison puts suppliers in columns and lines in rows with a totals row. The lowest total and the lowest price per line are marked with text and a check mark as well as colour. Incomplete, withdrawn and expired quotes are shown with their own label and never marked lowest. Ties mark every tied quote.
+- Award takes one complete quote. In one transaction under a row lock the RFQ becomes AWARDED and a DRAFT requisition is created for the RFQ creator with the awarded supplier, the RFQ lines and the quoted prices. The RFQ keeps the link; the requisition detail shows "From RFQ-xxxx". Awarding twice or concurrently produces one requisition. Approval, budget guard and PO creation are unchanged.
+- Out of scope: supplier portal, auctions, scoring models.
+
 ## 3. Integrations
 
 ```mermaid
@@ -111,7 +120,7 @@ flowchart LR
 - `GET /analytics/spend?groupBy=supplier|costCenter|month&from&to`: totals and document counts from approved invoices. FINANCE/ADMIN only (`groupBy` defaults to `supplier`).
 
 ## 5. UI surfaces
-Dashboard, Requisitions (list, new, detail), Approvals inbox (inline approve/reject), Purchase orders (list, detail), Invoices (list, new, detail), Suppliers (list, detail), Attachments, Recurring templates, Analytics, Login. The requisition to PO to receipt to invoice flow runs in the UI and is covered by E2E tests. Server-rendered App Router pages with small client components.
+Dashboard, Requisitions (list, new, detail), Sourcing (RFQ list, new, detail with quote comparison), Approvals inbox (inline approve/reject), Purchase orders (list, detail), Invoices (list, new, detail), Suppliers (list, detail), Attachments, Recurring templates, Analytics, Login. The requisition to PO to receipt to invoice flow runs in the UI and is covered by E2E tests. Server-rendered App Router pages with small client components.
 
 ## 6. API surface (all under `/api/v1`)
 
@@ -119,6 +128,7 @@ Dashboard, Requisitions (list, new, detail), Approvals inbox (inline approve/rej
 |---|---|
 | Auth | `POST auth/register`, `auth/login`, `auth/logout`; `GET/POST auth/tokens`, `DELETE auth/tokens/:id`; `POST users/:id/sessions/revoke` |
 | Requisitions | `POST requisitions`, `POST requisitions/:id/submit`, `POST requisitions/:id/order` |
+| Sourcing | `GET/POST rfqs`, `GET/PATCH rfqs/:id`, `POST rfqs/:id/send`, `rfqs/:id/quotes`, `rfqs/:id/quotes/:quoteId/withdraw`, `rfqs/:id/close`, `rfqs/:id/cancel`, `rfqs/:id/award` |
 | Approvals | `POST approvals/:id/decide` |
 | Purchase orders | `POST purchase-orders/:id/receipts`, `GET purchase-orders/:id/pdf`, `POST purchase-orders/:id/send`, `POST purchase-orders/:id/cancel`, `GET purchase-orders/:id/lines` |
 | Invoices | `POST invoices`, `POST invoices/:id/match`, `POST invoices/:id/approve`, `POST invoices/extract` |
@@ -133,7 +143,7 @@ Dashboard, Requisitions (list, new, detail), Approvals inbox (inline approve/rej
 Errors: `{ error: { code, message } }`; domain errors mapped centrally in `lib/api/helpers.ts` (400 validation, 401/403 auth, 404, 409 state, 422 domain rule).
 
 ## 7. Data model (Postgres, Drizzle)
-`users`, `sessions`, `suppliers`, `cost_centers`, `approval_rules`, `budgets`, `budget_reservations`, `requisitions`, `requisition_lines`, `approvals`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines`, `api_tokens`, `order_templates`, `order_template_lines`, `integrations_connections`, `qbo_sync_map`, `attachments`, `audit_events`, `integration_events`, `llm_usage`. All money columns are `*_minor` integers with a `currency` text column.
+`users`, `sessions`, `suppliers`, `cost_centers`, `approval_rules`, `budgets`, `budget_reservations`, `requisitions`, `requisition_lines`, `approvals`, `purchase_orders`, `po_lines`, `receipts`, `receipt_lines`, `invoices`, `invoice_lines`, `api_tokens`, `order_templates`, `order_template_lines`, `integrations_connections`, `qbo_sync_map`, `attachments`, `audit_events`, `integration_events`, `llm_usage`, `rfqs`, `rfq_lines`, `rfq_suppliers`, `quotes`, `quote_lines`. All money columns are `*_minor` integers with a `currency` text column.
 
 ## 8. Quality and operations
 - Vitest: 50 test files, 421 tests against Postgres 16. Coverage thresholds are 80 % for branches, functions, lines and statements over `src/domain`, `src/lib/services` and `src/lib/api`.

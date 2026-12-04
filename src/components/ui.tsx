@@ -12,6 +12,10 @@ const STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-gray-100 text-gray-700",
   MATCHED: "bg-green-50 text-green-700",
   EXCEPTION: "bg-amber-50 text-amber-700",
+  SENT: "bg-blue-50 text-blue-700",
+  AWARDED: "bg-green-50 text-green-700",
+  RECEIVED: "bg-green-50 text-green-700",
+  WITHDRAWN: "bg-gray-100 text-gray-500",
 };
 
 export function StatusPill({ status }: { status: string }) {

@@ -41,7 +41,8 @@ async function load(id: string) {
     WHERE a.requisition_id = ${id} ORDER BY a.sequence`)).rows as unknown as ApprovalRow[];
   const [po] = (await db.execute(sql`
     SELECT id FROM purchase_orders WHERE requisition_id = ${id} AND status <> 'CANCELLED' LIMIT 1`)).rows as { id: string }[];
-  return { header, lines, approvals, poId: po?.id ?? null };
+  const [rfq] = (await db.execute(sql`SELECT id, number FROM rfqs WHERE requisition_id = ${id}`)).rows as { id: string; number: string }[];
+  return { header, lines, approvals, poId: po?.id ?? null, rfq: rfq ?? null };
 }
 
 export default async function RequisitionDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,7 +51,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
   if (!user || !isUuid(id)) notFound();
   const data = await load(id);
   if (!data) notFound();
-  const { header, lines, approvals, poId } = data;
+  const { header, lines, approvals, poId, rfq } = data;
   const total = sumLinesMinor(lines.map((l) => ({ quantity: l.quantity, unitPriceMinor: l.unit_price_minor })));
   const pending = approvals.find((a) => a.decision === null && (a.approver_role === user.role || user.role === "ADMIN"));
 
@@ -61,6 +62,11 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
         <h1 className="text-xl font-bold">{t("requisitions.requisition_n", { id: id.slice(0, 8) })}</h1>
         <span data-testid="status"><StatusPill status={header.status} /></span>
       </div>
+      {rfq && (
+        <p className="mb-4 text-sm">
+          <Link href={`/sourcing/${rfq.id}`} className="font-semibold text-[var(--brand)] hover:underline">{t("sourcing.from_rfq", { number: rfq.number })}</Link>
+        </p>
+      )}
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
           <Fact label={t("common.supplier")}>{header.supplier}</Fact>

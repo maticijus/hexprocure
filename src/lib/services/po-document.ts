@@ -202,7 +202,7 @@ export type MailTransportLike = (message: {
   attachments?: { filename: string; content: Buffer; contentType: string }[];
 }) => Promise<unknown>;
 
-function defaultMailTransport(): MailTransportLike | null {
+export function defaultMailTransport(): MailTransportLike | null {
   const smtpUrl = process.env.SMTP_URL;
   if (!smtpUrl) return null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- see note in integrations/email.ts

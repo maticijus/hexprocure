@@ -7,6 +7,7 @@ import { errorToResponse, getActor, readJson } from "@/lib/api/helpers";
 import { listRequisitions, parseListQuery } from "@/lib/services/reads";
 import { audit } from "@/lib/services/p2p/shared";
 import { isUuid } from "@/lib/ids";
+import { assertTotalWithinLimit } from "@/lib/services/p2p/shared";
 import { assertPickable } from "@/lib/services/master-data/pickable";
 
 interface CreateRequisitionBody {
@@ -44,7 +45,8 @@ export async function POST(request: Request) {
         );
       }
 
-      await assertPickable(body.supplierId!, body.costCenterId!);
+      assertTotalWithinLimit(lines.map((l) => ({ quantity: l.quantity!, unitPriceMinor: l.unitPriceMinor! })));
+    await assertPickable(body.supplierId!, body.costCenterId!);
 
       const result = await db.transaction(async (tx) => {
         const [req] = await tx
