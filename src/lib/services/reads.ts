@@ -115,7 +115,7 @@ export async function getRequisition(id: string) {
   if (!h) throw new DomainError("NOT_FOUND", "Requisition not found");
   const lines = (
     await db.execute(sql`
-      SELECT id, description, kind, quantity, unit_price_minor FROM requisition_lines
+      SELECT id, description, kind, quantity, unit_price_minor, category_id FROM requisition_lines
       WHERE requisition_id = ${id} ORDER BY description, id`)
   ).rows as Row[];
   const approvals = (
@@ -134,6 +134,7 @@ export async function getRequisition(id: string) {
     kind: l.kind,
     quantity: num(l.quantity),
     unitPriceMinor: num(l.unit_price_minor),
+    categoryId: l.category_id ?? null,
   }));
   return {
     id: h.id,
@@ -204,7 +205,7 @@ export async function getPurchaseOrder(id: string) {
   if (!h) throw new DomainError("NOT_FOUND", "Purchase order not found");
   const lines = (
     await db.execute(sql`
-      SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor,
+      SELECT pl.id, pl.description, pl.kind, pl.quantity_ordered, pl.unit_price_minor, pl.category_id,
         COALESCE((SELECT SUM(rl.quantity_received) FROM receipt_lines rl WHERE rl.po_line_id = pl.id), 0) AS received,
         (SELECT COUNT(*) FROM receipt_lines rl WHERE rl.po_line_id = pl.id) AS accepted_count,
         COALESCE((SELECT SUM(il.quantity) FROM invoice_lines il WHERE il.po_line_id = pl.id), 0) AS invoiced_qty,
@@ -221,6 +222,7 @@ export async function getPurchaseOrder(id: string) {
     acceptanceCount: num(l.accepted_count),
     quantityInvoiced: num(l.invoiced_qty),
     amountInvoicedMinor: num(l.invoiced_amount),
+    categoryId: l.category_id ?? null,
   }));
   return {
     id: h.id,
