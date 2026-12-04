@@ -76,13 +76,19 @@ export function renderNotification(event: IntegrationEvent): MailMessage | null 
       };
     case "CONTRACT_EXPIRING": {
       const what = p.hasNoticePeriod ? "notice deadline" : "end date";
+      const passed = p.deadlinePassed === true;
+      const verb = passed ? "passed on" : "is";
+      const ends = p.hasNoticePeriod && p.endDate ? ` The contract ends on ${p.endDate}.` : "";
+      const renewal = !p.autoRenew
+        ? ""
+        : passed
+          ? "\nThe notice deadline has passed, so it renews automatically."
+          : "\nIt renews automatically unless you act before the notice deadline.";
       return {
         to,
-        subject: `Contract ${p.number} needs attention: ${what} ${p.noticeDeadline}`,
+        subject: `Contract ${p.number} needs attention: ${what} ${verb} ${p.noticeDeadline}`,
         text:
-          `${p.title} (${p.supplier}) has its ${what} on ${p.noticeDeadline}` +
-          `${p.hasNoticePeriod ? ` and ends on ${p.endDate}` : ""}.\n` +
-          `${p.autoRenew ? "It renews automatically unless you act before the notice deadline.\n" : ""}` +
+          `${p.title} (${p.supplier}): the ${what} ${verb} ${p.noticeDeadline}.${ends}${renewal}\n` +
           `Open it in HexProcure → Contracts (contract ${p.contractId}).`,
       };
     }

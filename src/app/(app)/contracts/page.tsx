@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/format";
 import { listSuppliers } from "@/lib/services/master-data/suppliers";
 import { listContracts, type ContractFilters } from "@/lib/services/contracts";
 import { parseContractFilters } from "@/lib/services/contracts-input";
+import { DEFAULT_LIMIT } from "@/lib/services/reads";
 import { getCurrentUser } from "@/lib/session";
 import { enumLabel, t } from "@/lib/i18n";
 
@@ -13,10 +14,11 @@ export const dynamic = "force-dynamic";
 const STATUSES = ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"];
 const FIELD = "rounded-lg border border-gray-300 px-3 py-2 text-sm";
 
+const raw = (query: Record<string, string | undefined>) => Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : []));
+
 function filtersFrom(query: Record<string, string | undefined>): ContractFilters {
-  const raw = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : [])));
   try {
-    return parseContractFilters(raw);
+    return parseContractFilters(new URLSearchParams(raw(query)));
   } catch {
     return {};
   }
@@ -27,6 +29,13 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const query = await searchParams;
   const filters = filtersFrom(query);
   const [rows, suppliers] = await Promise.all([listContracts(filters), listSuppliers()]);
+  const limit = filters.limit ?? DEFAULT_LIMIT;
+  const offset = filters.offset ?? 0;
+  const pageHref = (to: number) => {
+    const next = new URLSearchParams(raw(query));
+    next.set("offset", String(to));
+    return `/contracts?${next.toString()}`;
+  };
   const canWrite = user?.role === "ADMIN" || user?.role === "FINANCE";
 
   return (
@@ -80,6 +89,10 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
             {rows.length === 0 && <tr><td colSpan={8} className="px-5 py-8 text-center text-gray-400">{t("contracts.no_contracts_yet")}</td></tr>}
           </tbody>
         </table>
+      </div>
+      <div className="flex gap-4 mt-4 text-sm">
+        {offset > 0 && <Link href={pageHref(Math.max(0, offset - limit))} className="text-[var(--brand)] hover:underline">{t("contracts.previous_page")}</Link>}
+        {rows.length === limit && <Link href={pageHref(offset + limit)} className="text-[var(--brand)] hover:underline">{t("contracts.next_page")}</Link>}
       </div>
     </div>
   );

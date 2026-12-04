@@ -57,5 +57,7 @@ export const contracts = {
   "contracts.attention_empty": "No contract is close to its notice deadline",
   "contracts.supplier_contracts": "Contracts",
   "contracts.supplier_no_contracts": "No contracts",
+  "contracts.previous_page": "Previous page",
+  "contracts.next_page": "Next page",
   "contracts.back": "Back to contracts",
 } as const;

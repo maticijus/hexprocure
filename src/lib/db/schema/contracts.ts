@@ -41,6 +41,7 @@ export const contracts = pgTable(
   (t) => [
     index("contracts_supplier_idx").on(t.supplierId),
     index("contracts_owner_idx").on(t.ownerUserId),
+    index("contracts_status_end_idx").on(t.status, t.endDate),
     check("contracts_end_after_start", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
     check("contracts_value_nonneg", sql`${t.totalValueMinor} IS NULL OR ${t.totalValueMinor} >= 0`),
     check("contracts_notice_nonneg", sql`${t.noticePeriodDays} IS NULL OR ${t.noticePeriodDays} >= 0`),

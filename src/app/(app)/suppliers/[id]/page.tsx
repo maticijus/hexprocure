@@ -9,6 +9,7 @@ import { isUuid } from "@/lib/ids";
 import { getCurrentUser } from "@/lib/session";
 import { listSupplierRfqs } from "@/lib/services/sourcing";
 import { listContracts } from "@/lib/services/contracts";
+import { MAX_LIMIT } from "@/lib/services/reads";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
     SELECT id, number, status FROM invoices WHERE supplier_id = ${id} ORDER BY created_at DESC`)).rows as unknown as InvoiceRow[];
   const rfqs = await listSupplierRfqs(id);
 
-  const supplierContracts = await listContracts({ supplierId: id });
+  const supplierContracts = await listContracts({ supplierId: id, limit: MAX_LIMIT });
 
   return (
     <div>

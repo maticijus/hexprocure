@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { attachments, costCenters } from "@/lib/db/schema";
 import { formatDate, formatMoney } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
+import { canAccessContractFiles } from "@/lib/services/attachments";
 import { getContract, type ContractView } from "@/lib/services/contracts";
 import { getCurrentUser } from "@/lib/session";
 import { enumLabel, t } from "@/lib/i18n";
@@ -36,7 +37,9 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
   if (!user || !isUuid(id)) notFound();
   const contract = await getContract(id).catch(() => null);
   if (!contract) notFound();
-  const files = await db
+  const canWrite = user.role === "ADMIN" || user.role === "FINANCE";
+  const canSeeFiles = canAccessContractFiles(user, contract.ownerUserId);
+  const files = !canSeeFiles ? [] : await db
     .select({ id: attachments.id, filename: attachments.filename, sizeBytes: attachments.sizeBytes })
     .from(attachments)
     .where(and(eq(attachments.entityType, "contract"), eq(attachments.entityId, id)))
@@ -44,7 +47,6 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
   const [costCenter] = contract.costCenterId
     ? await db.select({ name: costCenters.name }).from(costCenters).where(eq(costCenters.id, contract.costCenterId))
     : [];
-  const canWrite = user.role === "ADMIN" || user.role === "FINANCE";
 
   return (
     <div>
@@ -73,9 +75,11 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
           {!contract.endDate && <li className="px-5 py-3">{t("contracts.timeline_open_ended")}</li>}
         </ol>
       </Card>
-      <Card title={t("contracts.attachments")}>
-        <ContractAttachments contractId={id} items={files} canWrite={canWrite} />
-      </Card>
+      {canSeeFiles && (
+        <Card title={t("contracts.attachments")}>
+          <ContractAttachments contractId={id} items={files} canWrite={canSeeFiles} />
+        </Card>
+      )}
     </div>
   );
 }

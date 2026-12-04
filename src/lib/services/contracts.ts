@@ -1,19 +1,23 @@
-import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
 import {
   DEFAULT_ALERT_DAYS,
+  MAX_ALERT_DAYS,
   allowedTransitions,
   analyzeContract,
   canDelete,
-  isInAttentionWindow,
-  isValidIsoDate,
   validateTerms,
   type ContractTimeline,
   type EffectiveStatus,
 } from "@/domain/contracts";
+import { isValidIsoDate } from "@/domain/dates";
 import { db } from "@/lib/db";
-import { attachments, contracts, costCenters, integrationEvents, suppliers, users } from "@/lib/db/schema";
+import { contracts, costCenters, integrationEvents, suppliers, users } from "@/lib/db/schema";
+import { todayIso } from "@/lib/timezone";
 import { audit, DomainError, type DbOrTx } from "@/lib/services/p2p/shared";
+import { purgeStoredFiles, removeEntityAttachments } from "./attachments";
+import { effectiveContracts } from "./contracts-query";
 import type { ContractInput } from "./contracts-input";
+import { DEFAULT_LIMIT } from "./reads";
 
 export type { ContractInput };
 export type ContractRow = typeof contracts.$inferSelect;
@@ -25,15 +29,23 @@ export interface ContractFilters {
   ownerId?: string;
   expiringWithinDays?: number;
   limit?: number;
+  offset?: number;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
 const ACTIVE_EDITABLE = new Set(["notes", "ownerUserId"]);
-const LIST_LIMIT = 100;
+const ALERT_BATCH = 500;
+let warnedAlertDays = false;
 
 export function contractAlertDays(): number {
-  const value = Number(process.env.CONTRACT_ALERT_DAYS);
-  return Number.isInteger(value) && value > 0 ? value : DEFAULT_ALERT_DAYS;
+  const raw = process.env.CONTRACT_ALERT_DAYS?.trim();
+  if (!raw) return DEFAULT_ALERT_DAYS;
+  const value = Number(raw);
+  if (/^\d+$/.test(raw) && value >= 1 && value <= MAX_ALERT_DAYS) return value;
+  if (!warnedAlertDays) {
+    warnedAlertDays = true;
+    console.warn(`CONTRACT_ALERT_DAYS "${raw}" is not a whole number from 1 to ${MAX_ALERT_DAYS}; using ${DEFAULT_ALERT_DAYS}`);
+  }
+  return DEFAULT_ALERT_DAYS;
 }
 
 const viewColumns = { ...getTableColumns(contracts), supplierName: suppliers.name, ownerName: users.name };
@@ -57,23 +69,38 @@ export async function getContract(id: string, today = todayIso()): Promise<Contr
   return withTimeline(row, today);
 }
 
-export async function listContracts(filters: ContractFilters = {}, today = todayIso()): Promise<ContractView[]> {
-  const where = and(
-    filters.supplierId ? eq(contracts.supplierId, filters.supplierId) : undefined,
-    filters.ownerId ? eq(contracts.ownerUserId, filters.ownerId) : undefined,
-  );
-  const alertDays = contractAlertDays();
-  const rows = (await selectViews(where).orderBy(desc(contracts.number))).map((r) => withTimeline(r, today, alertDays));
-  const { status, expiringWithinDays } = filters;
-  const matching = rows
-    .filter((r) => !status || r.effectiveStatus === status)
-    .filter((r) => expiringWithinDays === undefined || isInAttentionWindow(r, today, expiringWithinDays));
-  if (expiringWithinDays !== undefined) matching.sort((a, b) => a.noticeDeadline!.localeCompare(b.noticeDeadline!));
-  return matching.slice(0, filters.limit ?? LIST_LIMIT);
+function filterSql(filters: ContractFilters, today: string): SQL {
+  const parts = [
+    filters.status ? sql`AND d.eff = ${filters.status}` : sql``,
+    filters.supplierId ? sql`AND d.supplier_id = ${filters.supplierId}` : sql``,
+    filters.ownerId ? sql`AND d.owner_user_id = ${filters.ownerId}` : sql``,
+    filters.expiringWithinDays === undefined
+      ? sql``
+      : sql`AND d.eff IN ('ACTIVE', 'EXPIRING') AND d.deadline IS NOT NULL AND d.deadline <= ${today}::date + ${filters.expiringWithinDays}::int`,
+  ];
+  return sql.join(parts, sql` `);
 }
 
-export function expiringContracts(days: number, today = todayIso(), limit?: number) {
-  return listContracts({ expiringWithinDays: days, limit }, today);
+export async function listContracts(
+  filters: ContractFilters = {},
+  today = todayIso(),
+  alertDays = contractAlertDays(),
+): Promise<ContractView[]> {
+  const order = filters.expiringWithinDays === undefined ? sql`d.created_at DESC, d.number DESC` : sql`d.deadline ASC, d.number DESC`;
+  const { rows } = await db.execute(sql`
+    SELECT d.id FROM ${effectiveContracts(today, alertDays)} d
+    WHERE true ${filterSql(filters, today)}
+    ORDER BY ${order}
+    LIMIT ${filters.limit ?? DEFAULT_LIMIT} OFFSET ${filters.offset ?? 0}`);
+  const ids = rows.map((r) => String(r.id));
+  if (ids.length === 0) return [];
+  const views = await selectViews(inArray(contracts.id, ids));
+  const byId = new Map(views.map((v) => [v.id, withTimeline(v, today, alertDays)]));
+  return ids.map((id) => byId.get(id)!);
+}
+
+export function expiringContracts(days: number, today = todayIso(), page: { limit?: number; offset?: number } = {}) {
+  return listContracts({ expiringWithinDays: days, ...page }, today);
 }
 
 function assertTerms(terms: Omit<ContractInput, "supplierId">) {
@@ -116,8 +143,8 @@ export async function createContract(input: ContractInput, actorUserId: string):
   return getContract(id);
 }
 
-async function loadRow(id: string): Promise<ContractRow> {
-  const [row] = await db.select().from(contracts).where(eq(contracts.id, id));
+async function lockRow(tx: DbOrTx, id: string): Promise<ContractRow> {
+  const [row] = await tx.select().from(contracts).where(eq(contracts.id, id)).for("update");
   if (!row) throw new DomainError("NOT_FOUND", "Contract not found");
   return row;
 }
@@ -138,14 +165,18 @@ export async function updateContract(
   patch: Partial<ContractInput>,
   actorUserId: string,
 ): Promise<ContractView> {
-  const current = await loadRow(id);
   const fields = Object.keys(patch);
-  assertEditable(current, fields);
-  if (fields.length === 0) return getContract(id);
-  assertTerms({ ...current, ...patch });
-  await assertReferences(patch);
   await db.transaction(async (tx) => {
-    await tx.update(contracts).set({ ...patch, updatedAt: new Date() }).where(eq(contracts.id, id));
+    const current = await lockRow(tx, id);
+    assertEditable(current, fields);
+    if (fields.length === 0) return;
+    assertTerms({ ...current, ...patch });
+    await assertReferences(patch);
+    const ownerChanged = patch.ownerUserId !== undefined && patch.ownerUserId !== current.ownerUserId;
+    await tx
+      .update(contracts)
+      .set({ ...patch, ...(ownerChanged ? { lastAlertedForDeadline: null } : {}), updatedAt: new Date() })
+      .where(eq(contracts.id, id));
     await audit(tx, "contract", id, "UPDATED", actorUserId, { fields });
   });
   return getContract(id);
@@ -160,8 +191,7 @@ async function transition(
   payload?: Record<string, unknown>,
 ): Promise<ContractView> {
   await db.transaction(async (tx) => {
-    const [current] = await tx.select().from(contracts).where(eq(contracts.id, id)).for("update");
-    if (!current) throw new DomainError("NOT_FOUND", "Contract not found");
+    const current = await lockRow(tx, id);
     if (!allowedTransitions(current.status).includes(to)) {
       throw new DomainError("INVALID_STATE", `A ${current.status} contract cannot become ${to}`);
     }
@@ -189,72 +219,93 @@ export async function renewContract(
   today = todayIso(),
 ): Promise<ContractView> {
   if (!isValidIsoDate(endDate)) throw new DomainError("VALIDATION", "endDate must be a date like 2026-01-31");
-  const current = await loadRow(id);
-  if (current.status !== "ACTIVE") throw new DomainError("INVALID_STATE", "Only ACTIVE contracts can be renewed");
-  if (!current.endDate) throw new DomainError("VALIDATION", "An open-ended contract has no end date to extend");
-  const running = analyzeContract(current, today).currentEnd ?? current.endDate;
-  if (endDate <= running || endDate < today) {
-    throw new DomainError("VALIDATION", `endDate must be after ${running} and not in the past`);
-  }
   await db.transaction(async (tx) => {
+    const current = await lockRow(tx, id);
+    if (current.status !== "ACTIVE") throw new DomainError("INVALID_STATE", "Only ACTIVE contracts can be renewed");
+    if (!current.endDate) throw new DomainError("VALIDATION", "An open-ended contract has no end date to extend");
+    const running = analyzeContract(current, today).currentEnd ?? current.endDate;
+    if (endDate <= running || endDate < today) {
+      throw new DomainError("VALIDATION", `endDate must be after ${running} and not in the past`);
+    }
     await tx.update(contracts).set({ endDate, updatedAt: new Date() }).where(eq(contracts.id, id));
     await audit(tx, "contract", id, "RENEWED", actorUserId, { from: current.endDate, to: endDate });
   });
   return getContract(id, today);
 }
 
+/** Drafts go with their documents: rows in the same transaction, stored files after it commits. */
 export async function deleteContract(id: string, actorUserId: string): Promise<void> {
-  const current = await loadRow(id);
-  if (!canDelete(current.status)) throw new DomainError("INVALID_STATE", "Only DRAFT contracts can be deleted");
-  await db.transaction(async (tx) => {
-    const [{ n }] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(attachments)
-      .where(and(eq(attachments.entityType, "contract"), eq(attachments.entityId, id)));
-    if (n > 0) throw new DomainError("INVALID_STATE", "Remove the contract's attachments before deleting it");
+  const keys = await db.transaction(async (tx) => {
+    const current = await lockRow(tx, id);
+    if (!canDelete(current.status)) throw new DomainError("INVALID_STATE", "Only DRAFT contracts can be deleted");
+    const removed = await removeEntityAttachments(tx, "contract", id);
     await tx.delete(contracts).where(eq(contracts.id, id));
-    await audit(tx, "contract", id, "DELETED", actorUserId, { number: current.number });
+    await audit(tx, "contract", id, "DELETED", actorUserId, { number: current.number, attachments: removed.length });
+    return removed;
   });
+  await purgeStoredFiles(keys);
 }
 
-/** Queues one owner mail per contract and notice deadline; the unique stamp keeps repeat runs and parallel runs quiet. */
+/** Queues one owner mail per contract and notice deadline; the stamp keeps repeat and parallel runs quiet.
+ *  The SQL narrows to contracts that are EXPIRING and not yet stamped for their deadline, at most ALERT_BATCH per run. */
 export async function alertExpiringContracts(today = todayIso(), alertDays = contractAlertDays()): Promise<number> {
-  const rows = await db
+  const { rows } = await db.execute(sql`
+    SELECT d.id FROM ${effectiveContracts(today, alertDays)} d
+    WHERE d.status = 'ACTIVE' AND d.eff = 'EXPIRING' AND d.last_alerted_for_deadline IS DISTINCT FROM d.deadline
+    ORDER BY d.deadline ASC LIMIT ${ALERT_BATCH}`);
+  const ids = rows.map((r) => String(r.id));
+  if (ids.length === 0) return 0;
+  const candidates = await db
     .select({ ...getTableColumns(contracts), supplierName: suppliers.name, ownerEmail: users.email })
     .from(contracts)
     .innerJoin(suppliers, eq(suppliers.id, contracts.supplierId))
     .innerJoin(users, eq(users.id, contracts.ownerUserId))
-    .where(eq(contracts.status, "ACTIVE"));
+    .where(inArray(contracts.id, ids));
   let queued = 0;
-  for (const row of rows) {
+  for (const row of candidates) {
     const timeline = analyzeContract(row, today, alertDays);
     const deadline = timeline.noticeDeadline;
     if (timeline.effectiveStatus !== "EXPIRING" || !deadline || row.lastAlertedForDeadline === deadline) continue;
-    const stamped = await db.transaction(async (tx) => {
-      const claimed = await tx
-        .update(contracts)
-        .set({ lastAlertedForDeadline: deadline })
-        .where(and(eq(contracts.id, row.id), sql`${contracts.lastAlertedForDeadline} IS DISTINCT FROM ${deadline}::date`))
-        .returning({ id: contracts.id });
-      if (claimed.length === 0) return false;
-      await tx.insert(integrationEvents).values({
-        eventType: "CONTRACT_EXPIRING",
-        payload: {
-          to: [row.ownerEmail],
-          contractId: row.id,
-          number: row.number,
-          title: row.title,
-          supplier: row.supplierName,
-          noticeDeadline: deadline,
-          endDate: timeline.currentEnd,
-          daysToDeadline: timeline.daysToDeadline,
-          hasNoticePeriod: row.noticePeriodDays !== null,
-          autoRenew: row.autoRenew,
-        },
-      });
-      return true;
-    });
-    if (stamped) queued += 1;
+    if (await stampAndQueue(row, timeline, deadline, today)) queued += 1;
   }
   return queued;
+}
+
+async function stampAndQueue(
+  row: ContractRow & { supplierName: string; ownerEmail: string },
+  timeline: ContractTimeline,
+  deadline: string,
+  today: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const claimed = await tx
+      .update(contracts)
+      .set({ lastAlertedForDeadline: deadline })
+      .where(
+        and(
+          eq(contracts.id, row.id),
+          eq(contracts.ownerUserId, row.ownerUserId),
+          sql`${contracts.lastAlertedForDeadline} IS DISTINCT FROM ${deadline}::date`,
+        ),
+      )
+      .returning({ id: contracts.id });
+    if (claimed.length === 0) return false;
+    await tx.insert(integrationEvents).values({
+      eventType: "CONTRACT_EXPIRING",
+      payload: {
+        to: [row.ownerEmail],
+        contractId: row.id,
+        number: row.number,
+        title: row.title,
+        supplier: row.supplierName,
+        noticeDeadline: deadline,
+        deadlinePassed: deadline < today,
+        endDate: timeline.currentEnd,
+        daysToDeadline: timeline.daysToDeadline,
+        hasNoticePeriod: (row.noticePeriodDays ?? 0) > 0,
+        autoRenew: row.autoRenew,
+      },
+    });
+    return true;
+  });
 }

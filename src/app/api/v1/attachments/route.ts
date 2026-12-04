@@ -6,8 +6,8 @@ const ENTITY_TYPES = new Set(["requisition", "purchase_order", "invoice", "contr
 
 export async function GET(request: Request) {
   try {
-    await getActor(request);
-    const rows = await listAttachments();
+    const actor = await getActor(request);
+    const rows = await listAttachments(actor);
     return NextResponse.json({
       attachments: rows.map((r) => ({
         id: r.id,

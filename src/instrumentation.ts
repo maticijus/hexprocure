@@ -1,8 +1,10 @@
 import { getAuthSecret } from "@/lib/auth-secret";
+import { appTimeZone } from "@/lib/timezone";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   getAuthSecret();
+  appTimeZone();
 
   const intervalMs = Number(process.env.INTEGRATION_DISPATCH_INTERVAL_MS);
   if (!Number.isInteger(intervalMs) || intervalMs <= 0) return;

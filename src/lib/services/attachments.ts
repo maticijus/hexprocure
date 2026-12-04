@@ -1,7 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attachments, contracts, invoices, purchaseOrders, requisitions, users } from "@/lib/db/schema";
 import { DomainError } from "./p2p";
+import type { DbOrTx } from "./p2p/shared";
 import { LocalFileStore, type FileStore } from "@/lib/storage/file-store";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -28,6 +29,31 @@ function getDefaultStore(): FileStore {
 
 export function setFileStoreForTesting(store: FileStore): void {
   defaultStore = store;
+}
+
+export interface AttachmentActor {
+  id: string;
+  role: string;
+}
+
+const CONTRACT_ROLES = new Set(["ADMIN", "FINANCE"]);
+
+/** Contract documents are for ADMIN, FINANCE and the contract's owner. */
+export function canAccessContractFiles(actor: AttachmentActor, ownerUserId: string): boolean {
+  return CONTRACT_ROLES.has(actor.role) || actor.id === ownerUserId;
+}
+
+/** Locks the contract row so a concurrent delete, terminate or upload serializes with this one. */
+async function lockContract(tx: DbOrTx, contractId: string, actor: AttachmentActor, forUpload: boolean) {
+  const [row] = await tx.select().from(contracts).where(eq(contracts.id, contractId)).for("update");
+  if (!row) throw new DomainError("NOT_FOUND", `contract ${contractId} does not exist`);
+  if (!canAccessContractFiles(actor, row.ownerUserId)) {
+    throw new DomainError("FORBIDDEN", "Contract documents are limited to ADMIN, FINANCE and the contract owner");
+  }
+  if (forUpload && row.status === "TERMINATED") {
+    throw new DomainError("INVALID_STATE", "Documents cannot be added to a terminated contract");
+  }
+  return row;
 }
 
 async function assertEntityExists(
@@ -86,38 +112,60 @@ export async function uploadAttachment(
     throw new DomainError("VALIDATION", "File exceeds the 10 MB limit");
   }
 
-  await assertEntityExists(input.entityType, input.entityId, db);
-
-  // validate actor exists
   const [actor] = await db.select().from(users).where(eq(users.id, input.actorUserId));
   if (!actor) throw new DomainError("NOT_FOUND", "Unknown user");
+  if (input.entityType !== "contract") await assertEntityExists(input.entityType, input.entityId, db);
 
   const storageKey = await store.put(input.content);
-  const [row] = await db
-    .insert(attachments)
-    .values({
-      entityType: input.entityType,
-      entityId: input.entityId,
-      filename: input.filename,
-      mimeType: input.mimeType,
-      sizeBytes: input.content.length,
-      storageKey,
-      uploadedByUserId: input.actorUserId,
-    })
-    .returning();
-  return row;
+  try {
+    return await db.transaction(async (tx) => {
+      if (input.entityType === "contract") await lockContract(tx, input.entityId, actor, true);
+      const [row] = await tx
+        .insert(attachments)
+        .values({
+          entityType: input.entityType,
+          entityId: input.entityId,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          sizeBytes: input.content.length,
+          storageKey,
+          uploadedByUserId: input.actorUserId,
+        })
+        .returning();
+      return row;
+    });
+  } catch (error) {
+    await store.delete(storageKey).catch(() => {});
+    throw error;
+  }
 }
 
-export async function listAttachments() {
-  return db.select().from(attachments).orderBy(desc(attachments.createdAt)).limit(100);
+export async function listAttachments(actor: AttachmentActor) {
+  const visible = CONTRACT_ROLES.has(actor.role)
+    ? undefined
+    : or(
+        sql`${attachments.entityType} <> 'contract'`,
+        sql`${attachments.entityId} IN (SELECT id FROM contracts WHERE owner_user_id = ${actor.id})`,
+      );
+  return db.select().from(attachments).where(visible).orderBy(desc(attachments.createdAt)).limit(100);
+}
+
+async function assertContractFileAccess(row: { entityType: string; entityId: string }, actor: AttachmentActor) {
+  if (row.entityType !== "contract") return;
+  const [contract] = await db.select({ owner: contracts.ownerUserId }).from(contracts).where(eq(contracts.id, row.entityId));
+  if (!contract || !canAccessContractFiles(actor, contract.owner)) {
+    throw new DomainError("FORBIDDEN", "Contract documents are limited to ADMIN, FINANCE and the contract owner");
+  }
 }
 
 export async function getAttachmentContent(
   attachmentId: string,
+  actor: AttachmentActor,
   store: FileStore = getDefaultStore(),
 ) {
   const [row] = await db.select().from(attachments).where(eq(attachments.id, attachmentId));
   if (!row) throw new DomainError("NOT_FOUND", "Attachment not found");
+  await assertContractFileAccess(row, actor);
   return { row, content: await store.get(row.storageKey) };
 }
 
@@ -132,10 +180,25 @@ export async function deleteAttachment(
   const [row] = await db.select().from(attachments).where(eq(attachments.id, attachmentId));
   if (!row) throw new DomainError("NOT_FOUND", "Attachment not found");
 
-  if (row.uploadedByUserId !== actorUserId && actor.role !== "ADMIN") {
+  if (row.entityType === "contract") {
+    await assertContractFileAccess(row, actor);
+  } else if (row.uploadedByUserId !== actorUserId && actor.role !== "ADMIN") {
     throw new DomainError("FORBIDDEN", "Only the uploader or an admin can delete this attachment");
   }
 
   await store.delete(row.storageKey);
   await db.delete(attachments).where(eq(attachments.id, attachmentId));
+}
+
+/** Removes every attachment row of an entity inside the caller's transaction; returns the storage keys to purge after commit. */
+export async function removeEntityAttachments(tx: DbOrTx, entityType: AttachmentEntityType, entityId: string): Promise<string[]> {
+  const rows = await tx
+    .delete(attachments)
+    .where(and(eq(attachments.entityType, entityType), eq(attachments.entityId, entityId)))
+    .returning({ key: attachments.storageKey });
+  return rows.map((r) => r.key);
+}
+
+export async function purgeStoredFiles(keys: string[], store: FileStore = getDefaultStore()): Promise<void> {
+  await Promise.all(keys.map((key) => store.delete(key).catch((e) => console.error("Stored file not removed", key, e))));
 }

@@ -15,7 +15,7 @@ import {
 import {
   parseContractFilters,
   parseContractInput,
-  parseExpiringDays,
+  parseExpiring,
   parseRenewInput,
   parseTerminateInput,
   type ContractInput,
@@ -50,7 +50,7 @@ export const collection = {
   GET: guarded(async (request: Request) => {
     await getActor(request);
     const filters = parseContractFilters(new URL(request.url).searchParams);
-    return NextResponse.json({ contracts: await listContracts(filters) });
+    return NextResponse.json({ contracts: await listContracts(filters), limit: filters.limit, offset: filters.offset });
   }),
   POST: guarded(async (request: Request) => {
     const actor = await requireRole(request, WRITE_ROLES);
@@ -64,8 +64,8 @@ export const collection = {
 export const expiring = {
   GET: guarded(async (request: Request) => {
     await getActor(request);
-    const days = parseExpiringDays(new URL(request.url).searchParams, contractAlertDays());
-    return NextResponse.json({ days, contracts: await expiringContracts(days) });
+    const { days, limit, offset } = parseExpiring(new URL(request.url).searchParams, contractAlertDays());
+    return NextResponse.json({ days, contracts: await expiringContracts(days, undefined, { limit, offset }), limit, offset });
   }),
 };
 

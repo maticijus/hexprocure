@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 const MAX_ROWS = 5;
 
 export async function ContractsAttentionCard() {
-  const rows = await expiringContracts(contractAlertDays(), undefined, MAX_ROWS);
+  const rows = await expiringContracts(contractAlertDays(), undefined, { limit: MAX_ROWS });
   return (
     <Card title={t("contracts.attention_title")}>
       <ul className="divide-y divide-gray-50 text-sm" data-testid="contracts-attention">

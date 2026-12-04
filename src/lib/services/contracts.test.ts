@@ -290,6 +290,29 @@ describe("write paths lock the contract row", () => {
   });
 });
 
+describe("document upload locks the contract row", () => {
+  it("upload racing terminate stores nothing on the now terminated contract", async () => {
+    const c = await active();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM contracts WHERE id = $1 FOR UPDATE", [c.id]);
+      await client.query("UPDATE contracts SET status = 'TERMINATED' WHERE id = $1", [c.id]);
+      const outcome = uploadAttachment({
+        content: Buffer.from("%PDF-1.4"), filename: "late.pdf", mimeType: "application/pdf",
+        entityType: "contract", entityId: c.id, actorUserId: org.finance.id,
+      }).then(() => "ok", (e: { code: string }) => e.code);
+      await new Promise((r) => setTimeout(r, 200));
+      await client.query("COMMIT");
+      expect(await outcome).toBe("INVALID_STATE");
+    } finally {
+      client.release();
+    }
+    expect(await db.select().from(attachments).where(eq(attachments.entityId, c.id))).toEqual([]);
+    expect(stored.size).toBe(0);
+  });
+});
+
 describe("SQL filters match the domain definition", () => {
   const terms = (t: Partial<ContractTerms> & { startDate?: string }) => ({
     status: "ACTIVE" as const, startDate: "2024-01-01", endDate: null, noticePeriodDays: null, autoRenew: false, renewalTermMonths: null, ...t,

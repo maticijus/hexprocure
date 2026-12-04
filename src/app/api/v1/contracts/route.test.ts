@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "@/lib/db";
 import { apiRequest, bearerRequest, idParams, sessionCookie } from "@/lib/testing/api";
 import { createApiToken } from "@/lib/services/api-tokens";
@@ -10,6 +10,11 @@ import { POST as activate } from "./[id]/activate/route";
 import { POST as renew } from "./[id]/renew/route";
 import { POST as terminate } from "./[id]/terminate/route";
 
+vi.mock("@/lib/timezone", async (original) => ({
+  ...(await original<typeof import("@/lib/timezone")>()),
+  todayIso: () => "2026-06-15",
+}));
+
 let org: Awaited<ReturnType<typeof seedOrg>>;
 beforeEach(async () => {
   await truncateAll();
@@ -19,7 +24,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-const year = new Date().getUTCFullYear();
+const year = 2026;
 const body = (patch: Record<string, unknown> = {}) => ({
   supplierId: org.supplier.id,
   title: "Office cleaning",
@@ -120,17 +125,29 @@ describe("/api/v1/contracts behaviour", () => {
     expect((await create(apiRequest(admin, "POST", body({ supplierId: crypto.randomUUID() })))).status).toBe(404);
   });
 
+  it("answers the house list envelope with limit and offset", async () => {
+    const admin = await sessionCookie("ADMIN");
+    await create(apiRequest(admin, "POST", body()));
+    expect(await (await list(apiRequest(admin))).json()).toMatchObject({ limit: 50, offset: 0 });
+    const page = await (await list(apiRequest(admin, "GET", undefined, "http://x/api/v1/contracts?limit=7&offset=3"))).json();
+    expect(page).toMatchObject({ contracts: [], limit: 7, offset: 3 });
+    const soon = await (await expiring(apiRequest(admin))).json();
+    expect(soon).toMatchObject({ days: 60, limit: 50, offset: 0 });
+  });
+
   it("filters the list and validates query values", async () => {
     const admin = await sessionCookie("ADMIN");
-    const soon = await (await create(apiRequest(admin, "POST", body({ title: "Soon", startDate: "2020-01-01", endDate: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10) })))).json();
+    const soon = await (await create(apiRequest(admin, "POST", body({ title: "Soon", startDate: "2020-01-01", endDate: "2026-07-05" })))).json();
     await activate(apiRequest(admin, "POST"), idParams(soon.id));
     await create(apiRequest(admin, "POST", body({ title: "Draft" })));
     const get = async (query: string) => (await (await list(apiRequest(admin, "GET", undefined, `http://x/api/v1/contracts?${query}`))).json()).contracts;
     expect((await get("status=EXPIRING")).map((c: { title: string }) => c.title)).toEqual(["Soon"]);
     expect((await get("expiringWithinDays=30")).map((c: { title: string }) => c.title)).toEqual(["Soon"]);
     expect(await get("limit=1")).toHaveLength(1);
+    expect(await get("limit=1&offset=1")).toHaveLength(1);
+    expect(await get("offset=2")).toHaveLength(0);
     expect(await get(`supplierId=${org.supplier.id}&ownerId=${org.finance.id}`)).toHaveLength(2);
-    for (const query of ["status=WEIRD", "limit=0", "expiringWithinDays=abc", "supplierId=x"]) {
+    for (const query of ["status=WEIRD", "limit=0", "limit=101", "offset=-1", "expiringWithinDays=abc", "supplierId=x"]) {
       expect((await list(apiRequest(admin, "GET", undefined, `http://x/api/v1/contracts?${query}`))).status).toBe(400);
     }
     const window = await (await expiring(apiRequest(admin, "GET", undefined, "http://x/api/v1/contracts/expiring?days=30"))).json();

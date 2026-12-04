@@ -2,6 +2,7 @@ import { CONTRACT_TYPES, type ContractType } from "@/domain/contracts";
 import { BodyReader, definedOnly } from "@/lib/api/validate";
 import { isUuid } from "@/lib/ids";
 import { DomainError } from "@/lib/services/p2p/shared";
+import { DEFAULT_LIMIT, MAX_LIMIT } from "./reads";
 
 export interface ContractInput {
   supplierId: string;
@@ -60,6 +61,14 @@ export function parseTerminateInput(body: unknown): string {
   return reason!;
 }
 
+/** Same envelope as the other list routes: limit 1 to MAX_LIMIT (default DEFAULT_LIMIT), offset from 0. */
+function pageFrom(params: URLSearchParams, errors: string[]) {
+  return {
+    limit: queryInt(params, "limit", 1, MAX_LIMIT, errors) ?? DEFAULT_LIMIT,
+    offset: queryInt(params, "offset", 0, 1_000_000, errors) ?? 0,
+  };
+}
+
 const EFFECTIVE_STATUSES = ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"] as const;
 
 function queryInt(params: URLSearchParams, name: string, min: number, max: number, errors: string[]) {
@@ -88,15 +97,16 @@ export function parseContractFilters(params: URLSearchParams) {
     supplierId: params.get("supplierId") || undefined,
     ownerId: params.get("ownerId") || undefined,
     expiringWithinDays: queryInt(params, "expiringWithinDays", 0, 3650, errors),
-    limit: queryInt(params, "limit", 1, 500, errors),
+    ...pageFrom(params, errors),
   };
   if (errors.length > 0) throw new DomainError("VALIDATION", errors.join("; "), { errors });
   return filters;
 }
 
-export function parseExpiringDays(params: URLSearchParams, fallback: number): number {
+export function parseExpiring(params: URLSearchParams, fallbackDays: number) {
   const errors: string[] = [];
   const days = queryInt(params, "days", 0, 3650, errors);
+  const page = pageFrom(params, errors);
   if (errors.length > 0) throw new DomainError("VALIDATION", errors.join("; "), { errors });
-  return days ?? fallback;
+  return { days: days ?? fallbackDays, ...page };
 }

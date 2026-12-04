@@ -68,14 +68,20 @@ describe("renderNotification", () => {
         noticeDeadline: "2026-07-10", endDate: "2026-07-20", hasNoticePeriod: true, autoRenew: true,
       },
     })!;
-    expect(mail.subject).toBe("Contract CTR-0007 needs attention: notice deadline 2026-07-10");
+    expect(mail.subject).toBe("Contract CTR-0007 needs attention: notice deadline is 2026-07-10");
     expect(mail.text).toContain("ends on 2026-07-20");
     expect(mail.text).toContain("renews automatically");
     const noNotice = renderNotification({
       id: "d", type: "CONTRACT_EXPIRING",
       payload: { to: ["o@x.test"], number: "CTR-1", noticeDeadline: "2026-07-20", hasNoticePeriod: false },
     })!;
-    expect(noNotice.subject).toContain("end date 2026-07-20");
+    expect(noNotice.subject).toContain("end date is 2026-07-20");
+    const passed = renderNotification({
+      id: "e", type: "CONTRACT_EXPIRING",
+      payload: { to: ["o@x.test"], number: "CTR-2", noticeDeadline: "2026-06-20", deadlinePassed: true, hasNoticePeriod: true, endDate: "2026-07-20", autoRenew: true },
+    })!;
+    expect(passed.subject).toBe("Contract CTR-2 needs attention: notice deadline passed on 2026-06-20");
+    expect(passed.text).toContain("has passed, so it renews automatically");
   });
 
   it("throws on unknown notification event types", () => {
