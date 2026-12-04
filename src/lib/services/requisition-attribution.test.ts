@@ -27,7 +27,7 @@ describe("agentSubmitters", () => {
       { entityType: "requisition", entityId: byUserToken, action: "SUBMITTED", actorUserId: org.requester.id, payload: { token: { ...TOKEN, kind: "user", label: null } } },
     ]);
     const map = await agentSubmitters([byAgent, byPerson, byUserToken]);
-    expect(map.get(byAgent)).toBe("Procurement agent");
+    expect(map.get(byAgent)).toEqual({ label: "Procurement agent", submitted: true });
     expect(map.has(byPerson)).toBe(false);
     expect(map.has(byUserToken)).toBe(false);
   });
@@ -42,12 +42,37 @@ describe("agentSubmitters", () => {
       { entityType: "requisition", entityId: auto, action: "REQUISITION_AUTO_APPROVED", actorUserId: org.requester.id, payload: { token: TOKEN } },
     ]);
     const map = await agentSubmitters([drafted, auto]);
-    expect(map.get(drafted)).toBe("Procurement agent");
-    expect(map.get(auto)).toBe("Procurement agent");
+    expect(map.get(drafted)).toEqual({ label: "Procurement agent", submitted: false });
+    expect(map.get(auto)).toEqual({ label: "Procurement agent", submitted: true });
   });
 
   it("is empty for no ids", async () => {
     expect((await agentSubmitters([])).size).toBe(0);
+  });
+});
+
+describe("agentSubmitters: created versus submitted", () => {
+  it("an agent-created draft nobody submitted reads created, and stays created when a person submits it", async () => {
+    const org = await seedOrg();
+    const draft = await req(org, [["Desk", 1]]);
+    const personSubmitted = await req(org, [["Desk", 1]]);
+    await db.insert(auditEvents).values([
+      { entityType: "requisition", entityId: draft, action: "CREATED", actorUserId: org.requester.id, payload: { token: TOKEN } },
+      { entityType: "requisition", entityId: personSubmitted, action: "CREATED", actorUserId: org.requester.id, payload: { token: TOKEN } },
+      { entityType: "requisition", entityId: personSubmitted, action: "SUBMITTED", actorUserId: org.requester.id, payload: { total: 1000 } },
+    ]);
+    const map = await agentSubmitters([draft, personSubmitted]);
+    expect(map.get(draft)?.submitted).toBe(false);
+    expect(map.get(personSubmitted)).toEqual({ label: "Procurement agent", submitted: false });
+  });
+  it("a person-created requisition that an agent submits reads submitted", async () => {
+    const org = await seedOrg();
+    const r = await req(org, [["Desk", 1]]);
+    await db.insert(auditEvents).values([
+      { entityType: "requisition", entityId: r, action: "CREATED", actorUserId: org.requester.id, payload: {} },
+      { entityType: "requisition", entityId: r, action: "SUBMITTED", actorUserId: org.requester.id, payload: { token: TOKEN } },
+    ]);
+    expect((await agentSubmitters([r])).get(r)).toEqual({ label: "Procurement agent", submitted: true });
   });
 });
 

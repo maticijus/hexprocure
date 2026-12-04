@@ -153,6 +153,10 @@ export async function listAuditLog(q: AuditLogQuery) {
       actorUserId: auditEvents.actorUserId,
       actor: users.name,
       payload: auditEvents.payload,
+      // The currency of the record a row is about, for payloads written without one. Null when not cheap to resolve.
+      entityCurrency: sql<string | null>`CASE ${auditEvents.entityType}
+        WHEN 'requisition' THEN (SELECT currency FROM requisitions WHERE id = ${auditEvents.entityId})
+        WHEN 'rfq' THEN (SELECT currency FROM rfqs WHERE id = ${auditEvents.entityId}) END`,
     })
     .from(auditEvents)
     .leftJoin(users, eq(users.id, auditEvents.actorUserId))
@@ -173,6 +177,7 @@ export async function listAuditLog(q: AuditLogQuery) {
       actorUserId: r.actorUserId,
       actor: r.actor,
       via: token ? { kind: token.kind ?? "user", label: token.label ?? null } : null,
+      currency: r.entityCurrency,
       detail: publicDetail(r.payload, userNames),
     };
   });

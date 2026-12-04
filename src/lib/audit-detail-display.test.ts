@@ -14,4 +14,8 @@ describe("displayDetail", () => {
   it("names common keys and keeps the raw key otherwise", () => {
     expect(displayDetail({ supplierId: "Harbor Rope Co", validUntil: "2027-12-31", somethingNew: "x" })).toEqual([["Supplier", "Harbor Rope Co"], ["Valid until", "2027-12-31"], ["somethingNew", "x"]]);
   });
+  it("falls back to the entity currency when the row carries none", () => {
+    expect(displayDetail({ totalMinor: "82500" }, "EUR")).toEqual([["Total", "€825.00"]]);
+    expect(displayDetail({ totalMinor: "82500", currency: "CZK" }, "EUR")[0][1]).not.toContain("€");
+  });
 });

@@ -14,10 +14,10 @@ export async function agentPriceLabels(requisitionIds: string[]): Promise<Map<st
 
 /** Requisition id to the label of the agent token it was created or submitted through, read from the attribution
  *  stored on its audit rows when the action happened. Absent when a person (or a user token) did it. */
-export async function agentSubmitters(requisitionIds: string[]): Promise<Map<string, string>> {
+export async function agentSubmitters(requisitionIds: string[]): Promise<Map<string, { label: string; submitted: boolean }>> {
   if (requisitionIds.length === 0) return new Map();
   const rows = await db
-    .select({ id: auditEvents.entityId, label: sql<string>`${auditEvents.payload}->'token'->>'label'` })
+    .select({ id: auditEvents.entityId, action: auditEvents.action, label: sql<string>`${auditEvents.payload}->'token'->>'label'` })
     .from(auditEvents)
     .where(
       and(
@@ -29,7 +29,10 @@ export async function agentSubmitters(requisitionIds: string[]): Promise<Map<str
       ),
     )
     .orderBy(auditEvents.createdAt);
-  return new Map(rows.map((r) => [r.id, r.label]));
+  // Oldest first, so a later row wins. An agent SUBMITTED row makes it "submitted"; otherwise an agent CREATED row makes it "created".
+  const out = new Map<string, { label: string; submitted: boolean }>();
+  for (const r of rows) if (r.action === "SUBMITTED" || !out.get(r.id)?.submitted) out.set(r.id, { label: r.label, submitted: r.action === "SUBMITTED" });
+  return out;
 }
 
 /** What is being bought: the first line (by description, so it is stable) and how many more there are. */

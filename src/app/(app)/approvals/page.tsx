@@ -52,7 +52,7 @@ export default async function ApprovalsPage() {
                       {summaries.get(r.req_id)!.more > 0 && ` ${t("approvals.and_more", { count: summaries.get(r.req_id)!.more })}`}
                     </div>
                   )}
-                  {submitters.has(r.req_id) && <div className="text-xs font-semibold text-amber-700">{t("approvals.submitted_by_agent", { label: submitters.get(r.req_id)! })}</div>}
+                  {submitters.has(r.req_id) && <div className="text-xs font-semibold text-amber-700">{t(submitters.get(r.req_id)!.submitted ? "approvals.submitted_by_agent" : "approvals.created_by_agent", { label: submitters.get(r.req_id)!.label })}</div>}
                   <div className="font-mono text-xs text-gray-400">{r.req_id.slice(0, 8)}…</div>
                   {agentPrices.has(r.req_id) && <div className="text-xs text-gray-500">{t("sourcing.prices_by_agent", { label: agentPrices.get(r.req_id)! })}</div>}
                 </td>
