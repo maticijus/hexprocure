@@ -8,7 +8,7 @@ describe("scope list", () => {
     expect(SCOPES).toEqual([
       "requisitions:read", "requisitions:write", "purchase-orders:read", "purchase-orders:write",
       "receipts:write", "invoices:read", "invoices:write", "suppliers:read", "analytics:read",
-      "sourcing:read", "sourcing:write", "contracts:read", "contracts:write", "master-data:write",
+      "sourcing:read", "sourcing:write", "sourcing:send", "contracts:read", "contracts:write", "master-data:write",
       "categories:read", "categories:write", "jobs:run",
     ]);
   });
@@ -26,6 +26,8 @@ describe("requiredScope", () => {
     ["HEAD", "/requisitions", "requisitions:read"],
     ["POST", "/requisitions", "requisitions:write"],
     ["POST", "/requisitions/abc/submit", "requisitions:write"],
+    ["POST", "/rfqs/abc/send", "sourcing:send"],
+    ["POST", "/rfqs/abc/close", "sourcing:write"],
     ["POST", "/requisitions/abc/order", "purchase-orders:write"],
     ["GET", "/purchase-orders/abc/pdf", "purchase-orders:read"],
     ["POST", "/purchase-orders/abc/send", "purchase-orders:write"],
