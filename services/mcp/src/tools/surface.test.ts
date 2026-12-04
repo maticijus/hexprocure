@@ -54,6 +54,6 @@ describe("tool surface", () => {
   it("keeps the em dash out of every description and instruction", async () => {
     const { client } = await connectTo({});
     const all = JSON.stringify((await client.listTools()).tools) + (client.getInstructions() ?? "");
-    expect(all).not.toContain("—");
+    expect(all).not.toContain(String.fromCharCode(0x2014));
   });
 });

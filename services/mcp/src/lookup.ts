@@ -11,6 +11,9 @@ export type Resolution =
 const MAX_CANDIDATES = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export const firstOptions = (options: readonly Named[]) =>
+  [...options].sort((a, b) => a.name.localeCompare(b.name)).slice(0, MAX_CANDIDATES);
+
 /** Exact id, then case-insensitive exact name. Anything looser is only ever a candidate:
  *  an order is placed on a match the agent or its human confirmed, never on a guess. */
 export function resolveNamed(input: string | undefined, options: readonly Named[]): Resolution {
@@ -19,8 +22,7 @@ export function resolveNamed(input: string | undefined, options: readonly Named[
   const exact = options.find((o) => (UUID.test(text) ? o.id.toLowerCase() === text : o.name.trim().toLowerCase() === text));
   if (exact) return { status: "resolved", item: exact };
   const similar = UUID.test(text) ? [] : options.filter((o) => o.name.toLowerCase().includes(text) || text.includes(o.name.toLowerCase()));
-  const pool = similar.length > 0 ? similar : [...options].sort((a, b) => a.name.localeCompare(b.name));
-  return { status: "unresolved", candidates: pool.slice(0, MAX_CANDIDATES) };
+  return { status: "unresolved", candidates: similar.length > 0 ? similar.slice(0, MAX_CANDIDATES) : firstOptions(options) };
 }
 
 export function normaliseDescription(text: string): string {
