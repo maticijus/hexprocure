@@ -3,7 +3,7 @@ import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { Card, INPUT, TABLE_HEAD } from "@/components/ui";
 import { db } from "@/lib/db";
 import { auditEvents, users } from "@/lib/db/schema";
-import { t } from "@/lib/i18n";
+import { enumLabel, t } from "@/lib/i18n";
 import { listAuditLog, parseAuditLogQuery } from "@/lib/services/audit-log";
 import { DomainError } from "@/lib/services/p2p/shared";
 
@@ -118,7 +118,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs">{row.action}</td>
+                  <td className="px-5 py-3 text-xs" title={row.action}>{enumLabel("auditAction", row.action)}</td>
                   <td className="px-5 py-3">
                     {path ? (
                       <Link href={`${path}/${row.entityId}`} className="underline">{row.entityType}</Link>

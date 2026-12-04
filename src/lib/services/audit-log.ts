@@ -1,7 +1,8 @@
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auditEvents, users } from "@/lib/db/schema";
 import { isUuid } from "@/lib/ids";
+import { t } from "@/lib/i18n";
 import { DomainError } from "./p2p/shared";
 
 export const AUDIT_DEFAULT_LIMIT = 50;
@@ -77,14 +78,21 @@ const SECRET_KEY = /secret|token|password|hash|key/i;
 const MAX_DETAIL_KEYS = 8;
 
 /** Drops the token attribution and anything secret-looking; keeps the rest as plain values. */
-export function publicDetail(payload: Record<string, unknown> | null): Record<string, string> {
+const USER_KEYS = ["ownerUserId", "userId"];
+const userRef = (key: string, value: unknown): value is string => USER_KEYS.includes(key) && typeof value === "string" && isUuid(value);
+
+export function publicDetail(payload: Record<string, unknown> | null, userNames: Map<string, string> = new Map()): Record<string, string> {
   if (!payload) return {};
   return Object.fromEntries(
     Object.entries(payload)
       .filter(([key]) => !SECRET_KEY.test(key))
       .slice(0, MAX_DETAIL_KEYS)
       .map(([key, value]) => {
-        const text = typeof value === "string" ? value : JSON.stringify(value);
+        if (userRef(key, value)) return [key, userNames.get(value) ?? t("audit_log.unknown_user")];
+        const text =
+          typeof value === "string" ? value
+          : Array.isArray(value) && value.every((v) => typeof v === "string" || typeof v === "number") ? value.join(", ")
+          : JSON.stringify(value);
         return [key, text.length > 120 ? `${text.slice(0, 117)}...` : text];
       }),
   );
@@ -124,6 +132,10 @@ export async function listAuditLog(q: AuditLogQuery) {
     .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
     .limit(q.limit + 1);
   const page = rows.slice(0, q.limit);
+  const refs = [...new Set(page.flatMap((r) => Object.entries(r.payload ?? {}).flatMap(([k, v]) => (userRef(k, v) ? [v] : []))))];
+  const userNames = new Map(
+    refs.length ? (await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, refs))).map((u) => [u.id, u.name]) : [],
+  );
   const last = page[page.length - 1];
   const items = page.map((r) => {
     const token = r.payload?.token as { kind?: string; label?: string | null } | undefined;
@@ -136,7 +148,7 @@ export async function listAuditLog(q: AuditLogQuery) {
       actorUserId: r.actorUserId,
       actor: r.actor,
       via: token ? { kind: token.kind ?? "user", label: token.label ?? null } : null,
-      detail: publicDetail(r.payload),
+      detail: publicDetail(r.payload, userNames),
     };
   });
   return { items, nextCursor: rows.length > q.limit && last ? encodeCursor(last.cursorTs, last.id) : null };

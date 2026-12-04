@@ -56,7 +56,7 @@ export function t<K extends MessageKey>(
   return translate(key, args[0]);
 }
 
-type EnumGroup = "status" | "role" | "kind" | "cadence" | "entity" | "qboStatus" | "decision" | "contractStatus" | "contractType" | "matchException";
+type EnumGroup = "status" | "role" | "kind" | "cadence" | "entity" | "qboStatus" | "decision" | "contractStatus" | "contractType" | "matchException" | "auditAction";
 
 export function hasEnumLabel(group: EnumGroup, value: string): boolean {
   return `${group}.${value}` in en;

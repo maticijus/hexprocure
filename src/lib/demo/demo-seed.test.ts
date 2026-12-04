@@ -118,9 +118,12 @@ describe("runDemoSeed on a scratch demo database", () => {
     const files = await listAttachments({ id: contracts[0].ownerUserId, role: "ADMIN" });
     expect(files.filter((f) => f.entityId === inWindow.id && f.mimeType === "application/pdf")).toHaveLength(2);
 
-    // two categories carry a contract, both seeded RFQs are filed under a category
-    expect(await count("SELECT 1 FROM contracts WHERE category_id IS NOT NULL")).toBe(2);
+    // every contract is filed under a category, both seeded RFQs too
+    expect(await count("SELECT 1 FROM contracts WHERE category_id IS NOT NULL")).toBe(5);
     expect(await count("SELECT 1 FROM rfqs WHERE category_id IS NOT NULL")).toBe(2);
+
+    expect(await count("SELECT 1 FROM contracts WHERE category_id IS NULL OR cost_center_id IS NULL")).toBe(0);
+    expect(await count("SELECT 1 FROM invoices WHERE number NOT SIMILAR TO '[A-Z]+-[0-9]{4}-[0-9]{4}' AND number <> 'BLUE-7731'")).toBe(0);
 
     // categories and spend
     expect(await count("SELECT 1 FROM categories WHERE parent_id IS NULL")).toBe(3);
