@@ -4,5 +4,7 @@ export const approvals = {
   "approvals.approval_inbox": "Approval Inbox",
   "approvals.reject": "Reject",
   "approvals.approve": "Approve",
+  "approvals.submitted_by_agent": "Submitted by agent {label}",
+  "approvals.and_more": "and {count} more",
   "approvals.waiting": "Items waiting on your {role} action",
 } as const;
