@@ -32,7 +32,7 @@ export default async function PurchaseOrdersPage() {
   return (
     <div>
       <PageHeader title={t("purchaseOrders.purchase_orders_2")} />
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
         <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>

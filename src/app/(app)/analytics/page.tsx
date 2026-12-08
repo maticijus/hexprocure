@@ -99,7 +99,7 @@ export default async function AnalyticsPage({
         )}
       </div>
 
-      <table className="mt-8 w-full text-[13px] rounded-xl overflow-hidden shadow-sm border border-gray-100 bg-white">
+      <table className="mt-8 w-full text-[13px] rounded-xl overflow-x-auto shadow-sm border border-gray-100 bg-white">
         <thead>
           <tr className={TABLE_HEAD}>
             <th className="px-5 py-3">{label}</th>

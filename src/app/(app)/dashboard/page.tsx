@@ -109,7 +109,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <section className="settle overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm" style={{ animationDelay: "420ms" }}>
+      <section className="settle overflow-x-auto rounded-xl border border-gray-100 bg-white shadow-sm" style={{ animationDelay: "420ms" }}>
         <div className="flex items-center justify-between border-b border-gray-100 px-5 pt-[18px] pb-3">
           <h2 className="m-0 text-[13px] leading-5 font-semibold">{t("dashboard.recent_requisitions")}</h2>
           <Link href="/requisitions" className="text-xs leading-4 text-gray-500 transition-colors hover:text-[var(--ink-primary)]">

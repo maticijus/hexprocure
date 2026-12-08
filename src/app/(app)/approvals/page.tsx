@@ -32,7 +32,7 @@ export default async function ApprovalsPage() {
   return (
     <div>
       <PageHeader title={t("approvals.approval_inbox")} subtitle={t("approvals.waiting", { role: enumLabel("role", user.role) })} />
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
         <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>

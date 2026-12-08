@@ -66,7 +66,7 @@ export default function AppShell({
           className={`${LINK} ${active ? ACTIVE_LINK : IDLE_LINK}`}
         >
           {NAV_ICONS[item.href]}
-          <span className="max-[960px]:hidden">{t(item.label)}</span>
+          <span className="max-[960px]:sr-only">{t(item.label)}</span>
         </Link>
       </li>
     );
@@ -80,19 +80,19 @@ export default function AppShell({
       >
         <Link href="/dashboard" className="flex items-center gap-[9px] px-1.5 mb-[26px] max-[960px]:px-0 max-[960px]:justify-center">
           <BrandMark className="w-[34px] h-[38px] shrink-0" />
-          <span className="text-base leading-5 font-bold tracking-[-0.3px] max-[960px]:hidden">HexProcure</span>
+          <span className="text-base leading-5 font-bold tracking-[-0.3px] max-[960px]:sr-only">HexProcure</span>
         </Link>
         <nav>
           <ul className="flex flex-col gap-1">{NAV.map(navLink)}</ul>
           {adminLinks.length > 0 && (
             <>
-              <div className="mt-7 mb-3 ml-2.5 text-xs leading-4 font-semibold max-[960px]:hidden">{t("nav.admin")}</div>
+              <div className="mt-7 mb-3 ml-2.5 text-xs leading-4 font-semibold max-[960px]:sr-only">{t("nav.admin")}</div>
               <ul className="flex flex-col gap-1 max-[960px]:mt-7">{adminLinks.map(navLink)}</ul>
             </>
           )}
         </nav>
-        <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] flex flex-col gap-2.5 max-[960px]:hidden">
-          <div className="flex items-center gap-2.5">
+        <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2.5 max-[960px]:hidden">
             <div
               aria-hidden
               className="size-[34px] rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-ink)] text-xs font-semibold tracking-[-0.2px] flex items-center justify-center shrink-0"
@@ -106,10 +106,11 @@ export default function AppShell({
           </div>
           <button
             onClick={logout}
-            className="inline-flex items-center gap-2 w-full h-8 px-2.5 rounded-lg text-xs leading-4 font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] transition-colors"
+            title={t("nav.sign_out")}
+            className="inline-flex items-center gap-2 w-full h-8 px-2.5 max-[960px]:w-10 max-[960px]:px-0 max-[960px]:justify-center rounded-lg text-xs leading-4 font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] transition-colors"
           >
             <SignOutIcon />
-            <span>{t("nav.sign_out")}</span>
+            <span className="max-[960px]:sr-only">{t("nav.sign_out")}</span>
           </button>
         </div>
       </aside>

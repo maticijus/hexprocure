@@ -30,7 +30,7 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 export const INPUT =
-  "mt-1 w-full min-h-9 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-[13px] text-[var(--ink-primary)]";
+  "mt-1 w-full min-h-9 rounded-lg border border-[#949494] bg-white px-3 py-1.5 text-[13px] text-[var(--ink-primary)]";
 
 export const TABLE_HEAD = "text-left text-xs font-normal text-gray-500 [&_th]:font-normal";
 
@@ -65,7 +65,7 @@ export function PageHeader({
 
 export function Card({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden mb-6">
+    <section className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto mb-6">
       {title && <h2 className="px-5 py-3.5 text-sm font-semibold border-b border-gray-100">{title}</h2>}
       {children}
     </section>

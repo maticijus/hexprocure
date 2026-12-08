@@ -14,7 +14,7 @@ import { enumLabel, t } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
 
 const STATUSES = ["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "TERMINATED"];
-const FIELD = "rounded-lg border border-gray-300 bg-white px-3 py-1.5 min-h-9 text-[13px]";
+const FIELD = "rounded-lg border border-[#949494] bg-white px-3 py-1.5 min-h-9 text-[13px]";
 
 const raw = (query: Record<string, string | undefined>) => Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : []));
 
@@ -65,7 +65,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         </select>
         <button type="submit" className={BTN_SECONDARY}>{t("contracts.filter")}</button>
       </form>
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
         <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>

@@ -35,7 +35,7 @@ export default async function RequisitionsPage() {
           {t("common.new_requisition")}
         </Link>
       </PageHeader>
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
         <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>

@@ -86,7 +86,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-hex);
+  outline: 2px solid var(--avatar-ink);
   outline-offset: 2px;
 }
 
