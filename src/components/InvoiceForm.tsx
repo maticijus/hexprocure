@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY } from "@/components/ui";
 import { INPUT } from "@/components/RequisitionLineFields";
 import { invoiceFileProblem, invoiceFileProblemText } from "@/lib/invoice-upload";
 import { postJson } from "@/lib/client-api";
@@ -19,7 +19,7 @@ interface Extraction {
   warnings?: string[];
 }
 
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 
 async function extract(file: File, purchaseOrderId: string): Promise<Extraction> {
   const form = new FormData();
@@ -110,12 +110,12 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
         <input type="file" accept="application/pdf,image/*" onChange={(e) => onFile(e.target.files?.[0])} className={INPUT} />
       </label>
       {notes.length > 0 && (
-        <ul className="rounded-lg bg-amber-50 text-amber-800 text-sm px-3 py-2 list-disc list-inside">
+        <ul className="rounded-lg bg-amber-50 text-amber-800 text-[13px] px-3 py-2 list-disc list-inside">
           {notes.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
       {lines.map((l, i) => (
-        <fieldset key={l.poLineId} className="grid grid-cols-3 gap-4 rounded-lg border border-gray-200 p-4">
+        <fieldset key={l.poLineId} className="grid grid-cols-3 gap-4 rounded-xl border border-gray-100 p-4">
           <legend className="px-1 text-xs font-semibold text-gray-500">{l.description}</legend>
           {l.kind === "GOODS" && (
             <label className={LABEL}>
@@ -130,7 +130,7 @@ export function InvoiceForm({ pos }: { pos: PoOption[] }) {
         </fieldset>
       ))}
       <ErrorNote message={error} />
-      <button type="submit" disabled={busy || !po} className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50">
+      <button type="submit" disabled={busy || !po} className={`${BTN_PRIMARY} w-full`}>
         {t("invoices.save_invoice")}
       </button>
     </form>

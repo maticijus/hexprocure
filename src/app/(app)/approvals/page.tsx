@@ -5,6 +5,7 @@ import { ApprovalActions } from "@/components/ApprovalActions";
 import { formatMoney } from "@/lib/format";
 import { enumLabel, t } from "@/lib/i18n";
 import { agentPriceLabels, agentSubmitters, requisitionSummaries } from "@/lib/services/requisition-attribution";
+import { TABLE_HEAD, PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +31,11 @@ export default async function ApprovalsPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-1">{t("approvals.approval_inbox")}</h1>
-      <p className="text-sm text-gray-500 mb-6">{t("approvals.waiting", { role: enumLabel("role", user.role) })}</p>
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
+      <PageHeader title={t("approvals.approval_inbox")} subtitle={t("approvals.waiting", { role: enumLabel("role", user.role) })} />
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
+        <table className="w-full text-[13px]">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
+            <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.requisition")}</th>
               <th className="px-5 py-3">{t("common.supplier")}</th>
               <th className="px-5 py-3">{t("common.total")}</th>
@@ -44,7 +44,7 @@ export default async function ApprovalsPage() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
+              <tr key={r.id} className="border-t border-gray-100 hover:bg-[var(--bg-canvas)]">
                 <td className="px-5 py-3">
                   {summaries.has(r.req_id) && (
                     <div className="font-medium">

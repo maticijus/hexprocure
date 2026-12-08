@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { enumLabel, t, type PlainKey } from "@/lib/i18n";
+import { BrandMark, NAV_ICONS, SignOutIcon } from "@/components/NavIcons";
 
-const NAV: { href: string; label: PlainKey; icon: string }[] = [
-  { href: "/dashboard", label: "nav.dashboard", icon: "▦" },
-  { href: "/requisitions", label: "nav.requisitions", icon: "✎" },
-  { href: "/approvals", label: "nav.approvals", icon: "✓" },
-  { href: "/sourcing", label: "sourcing.nav", icon: "⚖" },
-  { href: "/purchase-orders", label: "nav.purchase_orders", icon: "▤" },
-  { href: "/analytics", label: "nav.analytics", icon: "▲" },
-  { href: "/invoices", label: "nav.invoices", icon: "€" },
-  { href: "/recurring", label: "nav.recurring", icon: "↻" },
-  { href: "/attachments", label: "nav.attachments", icon: "🖇" },
-  { href: "/suppliers", label: "nav.suppliers", icon: "☰" },
-  { href: "/contracts", label: "nav.contracts", icon: "§" },
+const NAV: { href: string; label: PlainKey }[] = [
+  { href: "/dashboard", label: "nav.dashboard" },
+  { href: "/requisitions", label: "nav.requisitions" },
+  { href: "/approvals", label: "nav.approvals" },
+  { href: "/sourcing", label: "sourcing.nav" },
+  { href: "/purchase-orders", label: "nav.purchase_orders" },
+  { href: "/analytics", label: "nav.analytics" },
+  { href: "/invoices", label: "nav.invoices" },
+  { href: "/recurring", label: "nav.recurring" },
+  { href: "/attachments", label: "nav.attachments" },
+  { href: "/suppliers", label: "nav.suppliers" },
+  { href: "/contracts", label: "nav.contracts" },
 ];
 
 const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
@@ -28,9 +29,14 @@ const ADMIN_NAV: { href: string; label: PlainKey; roles: string[] }[] = [
   { href: "/admin/audit-log", label: "nav.audit_log", roles: ["ADMIN"] },
 ];
 
-const LINK = "flex items-center gap-3 px-6 py-2.5 text-sm transition-colors";
-const ACTIVE_LINK = "bg-[var(--brand-light)] text-[var(--brand)] font-semibold border-r-3 border-[var(--brand)]";
-const IDLE_LINK = "text-gray-600 hover:bg-gray-50 hover:text-gray-900";
+const LINK =
+  "group flex items-center gap-[11px] h-[38px] px-2.5 rounded-[10px] text-[13.5px] leading-[18px] font-medium transition-colors hover:bg-[var(--bg-hover)] max-[960px]:w-10 max-[960px]:px-0 max-[960px]:justify-center";
+const ACTIVE_LINK = "bg-[var(--bg-hover)] text-[var(--ink-active)] [&>svg]:text-[var(--brand-active)]";
+const IDLE_LINK = "text-[var(--ink-secondary)]";
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+}
 
 export default function AppShell({
   user,
@@ -49,50 +55,66 @@ export default function AppShell({
     router.refresh();
   }
 
+  function navLink(item: { href: string; label: PlainKey }) {
+    const active = pathname.startsWith(item.href);
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          title={t(item.label)}
+          aria-current={active ? "page" : undefined}
+          className={`${LINK} ${active ? ACTIVE_LINK : IDLE_LINK}`}
+        >
+          {NAV_ICONS[item.href]}
+          <span className="max-[960px]:sr-only">{t(item.label)}</span>
+        </Link>
+      </li>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-60 shrink-0 bg-white border-r border-gray-200 flex flex-col">
-        <div className="h-16 flex items-center px-6 border-b border-gray-100">
-          <span className="text-lg font-bold text-[var(--brand)]">HexProcure</span>
-        </div>
-        <nav className="flex-1 py-4">
-          {NAV.map((item) => {
-            const active = pathname.startsWith(item.href);
-            return (
-              <Link key={item.href} href={item.href} className={`${LINK} ${active ? ACTIVE_LINK : IDLE_LINK}`}>
-                <span className="w-5 text-center">{item.icon}</span>
-                {t(item.label)}
-              </Link>
-            );
-          })}
+    <div className="flex min-h-screen w-full">
+      <aside
+        style={{ width: "var(--sidebar-w)" }}
+        className="shrink-0 bg-white border-r border-[var(--border-subtle)] flex flex-col px-3.5 py-4 max-[960px]:px-2.5 max-[960px]:items-center"
+      >
+        <Link href="/dashboard" className="flex items-center gap-[9px] px-1.5 mb-[26px] max-[960px]:px-0 max-[960px]:justify-center">
+          <BrandMark className="w-[34px] h-[38px] shrink-0" />
+          <span className="text-base leading-5 font-bold tracking-[-0.3px] max-[960px]:sr-only">HexProcure</span>
+        </Link>
+        <nav>
+          <ul className="flex flex-col gap-1">{NAV.map(navLink)}</ul>
           {adminLinks.length > 0 && (
             <>
-              <div className="px-6 pt-5 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{t("nav.admin")}</div>
-              {adminLinks.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`${LINK} ${pathname.startsWith(item.href) ? ACTIVE_LINK : IDLE_LINK}`}
-                >
-                  <span className="w-5" />
-                  {t(item.label)}
-                </Link>
-              ))}
+              <div className="mt-7 mb-3 ml-2.5 text-xs leading-4 font-semibold max-[960px]:sr-only">{t("nav.admin")}</div>
+              <ul className="flex flex-col gap-1 max-[960px]:mt-7">{adminLinks.map(navLink)}</ul>
             </>
           )}
         </nav>
-        <div className="border-t border-gray-100 p-4">
-          <div className="text-sm font-medium text-gray-800">{user.name}</div>
-          <div className="text-xs text-gray-500 mb-3">{enumLabel("role", user.role)}</div>
+        <div className="mt-auto pt-4 border-t border-[var(--border-subtle)] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2.5 max-[960px]:hidden">
+            <div
+              aria-hidden
+              className="size-[34px] rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-ink)] text-xs font-semibold tracking-[-0.2px] flex items-center justify-center shrink-0"
+            >
+              {initials(user.name)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] leading-[18px] font-semibold truncate">{user.name}</div>
+              <div className="text-xs leading-4 text-[var(--ink-muted)] mt-0.5">{enumLabel("role", user.role)}</div>
+            </div>
+          </div>
           <button
             onClick={logout}
-            className="text-sm text-gray-500 hover:text-red-600 transition-colors"
+            title={t("nav.sign_out")}
+            className="inline-flex items-center gap-2 w-full h-8 px-2.5 max-[960px]:w-10 max-[960px]:px-0 max-[960px]:justify-center rounded-lg text-xs leading-4 font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] transition-colors"
           >
-            {t("nav.sign_out")}
+            <SignOutIcon />
+            <span className="max-[960px]:sr-only">{t("nav.sign_out")}</span>
           </button>
         </div>
       </aside>
-      <main className="flex-1 p-8 max-w-7xl">{children}</main>
+      <main className="flex-1 min-w-0 flex flex-col px-[var(--content-inset)] pb-10">{children}</main>
     </div>
   );
 }

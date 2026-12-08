@@ -47,33 +47,31 @@ export function QboStatusCard({ isAdmin }: { isAdmin: boolean }) {
   if (loading) return null;
 
   return (
-    <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 flex items-center justify-between">
-      <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t("qbo.quickbooks_online")}</div>
-        <div className="mt-1 text-sm">
+    <div className="settle flex items-start gap-3.5 rounded-xl border border-gray-100 bg-white p-5 shadow-sm" style={{ animationDelay: "300ms" }}>
+      <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#39a2df]">
+        <svg width="22" height="24" viewBox="0 0 24 26" fill="none">
+          <polygon points="12,1 23,7 23,19 12,25 1,19 1,7" fill="#ffffff" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="m-0 text-sm leading-[18px] font-semibold">{t("qbo.quickbooks_online")}</h2>
+        <p className="mt-1 text-xs leading-[17px] text-gray-500">
           {status?.connected ? (
-            <span className="text-green-700 font-semibold">{t("qbo.connected")}</span>
+            <span className="font-medium text-[var(--ink-primary)]">{t("qbo.connected")}</span>
           ) : (
-            <span className="text-gray-500">{qboStatusLabel(status?.status ?? "NEVER_CONNECTED")}</span>
+            qboStatusLabel(status?.status ?? "NEVER_CONNECTED")
           )}
-        </div>
-        {status?.connected && status.refreshExpiresAt && (
-          <div className="text-xs text-gray-400">
-            {t("qbo.reauth_needed_by", { date: formatDateValue(status.refreshExpiresAt) })}
-          </div>
-        )}
-      </div>
-      <div>
+          {status?.connected && status.refreshExpiresAt && (
+            <span className="block">{t("qbo.reauth_needed_by", { date: formatDateValue(status.refreshExpiresAt) })}</span>
+          )}
+        </p>
         {!status?.connected && isAdmin && (
-          <a
-            href="/api/v1/integrations/qbo/connect"
-            className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)]"
-          >
+          <a href="/api/v1/integrations/qbo/connect" className="text-link mt-2.5">
             {t("qbo.connect")}
           </a>
         )}
         {status?.connected && isAdmin && (
-          <button onClick={disconnect} className="text-xs text-red-500 hover:underline">
+          <button onClick={disconnect} className="text-link mt-2.5">
             {t("qbo.disconnect")}
           </button>
         )}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { t } from "@/lib/i18n";
 
@@ -31,12 +31,12 @@ export function LoadStarterButton() {
         type="button"
         onClick={load}
         disabled={busy}
-        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50"
+        className={BTN_SECONDARY}
       >
         {busy ? t("categories.loading") : t("categories.load_starter")}
       </button>
-      <span className="text-sm text-gray-500">{t("categories.load_starter_help")}</span>
-      {note && <span role="status" className="text-sm font-medium text-green-700">{note}</span>}
+      <span className="text-[13px] text-gray-500">{t("categories.load_starter_help")}</span>
+      {note && <span role="status" className="text-[13px] font-medium text-green-700">{note}</span>}
       <ErrorNote message={error} />
     </div>
   );
@@ -90,8 +90,8 @@ export function CategorySuppliersEditor({
   return (
     <div className="mb-6 space-y-3 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
       <h2 className="text-sm font-semibold">{t("categories.suppliers_of", { name: categoryName })}</h2>
-      <p className="text-sm text-gray-500">{t("categories.suppliers_help")}</p>
-      <ul className="divide-y divide-gray-50 text-sm">
+      <p className="text-[13px] text-gray-500">{t("categories.suppliers_help")}</p>
+      <ul className="divide-y divide-gray-100 text-[13px]">
         {suppliers.map((s) => (
           <li key={s.id} className="flex items-center gap-6 py-2">
             <label className="flex flex-1 items-center gap-2">
@@ -122,12 +122,12 @@ export function CategorySuppliersEditor({
           type="button"
           onClick={save}
           disabled={busy}
-          className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           {busy ? t("admin.saving") : t("categories.save_suppliers")}
         </button>
-        <a href="/admin/categories" className="text-sm text-gray-500 hover:underline">{t("admin.cancel")}</a>
-        {note && <span role="status" className="text-sm font-medium text-green-700">{note}</span>}
+        <a href="/admin/categories" className="text-[13px] text-gray-500 hover:underline">{t("admin.cancel")}</a>
+        {note && <span role="status" className="text-[13px] font-medium text-green-700">{note}</span>}
       </div>
     </div>
   );

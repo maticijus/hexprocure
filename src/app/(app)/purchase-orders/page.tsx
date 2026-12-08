@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
-import { StatusPill } from "@/components/ui";
+import { StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { formatDateValue, formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -31,11 +31,11 @@ export default async function PurchaseOrdersPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("purchaseOrders.purchase_orders_2")}</h1>
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
+      <PageHeader title={t("purchaseOrders.purchase_orders_2")} />
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-x-auto">
+        <table className="w-full text-[13px]">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
+            <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("purchaseOrders.po")}</th>
               <th className="px-5 py-3">{t("common.supplier")}</th>
               <th className="px-5 py-3">{t("common.total")}</th>
@@ -45,7 +45,7 @@ export default async function PurchaseOrdersPage() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
+              <tr key={r.id} className="border-t border-gray-100 hover:bg-[var(--bg-canvas)]">
                 <td className="px-5 py-3">
                   <Link href={`/purchase-orders/${r.id}`} className="text-[var(--brand)] hover:underline">
                     {t("invoices.po_for_supplier", { supplier: r.supplier ?? "-", date: formatDateValue(r.created_at) })}
@@ -57,7 +57,7 @@ export default async function PurchaseOrdersPage() {
                 <td className="px-5 py-3">
                   <StatusPill status={r.status} />
                   {Number(r.service_count) > 0 && (
-                    <span className="ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold bg-purple-50 text-purple-700">
+                    <span className="ml-2 inline-flex items-center h-6 rounded-full px-[9px] text-[11.5px] bg-[var(--pill-submitted-bg)] text-[var(--pill-submitted-ink)]">
                       {t("purchaseOrders.services")}
                     </span>
                   )}

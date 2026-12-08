@@ -1,7 +1,7 @@
 import { ArchiveButton } from "@/components/admin/ArchiveButton";
 import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataForm";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
+import { ActivePill, Card, PageHeader, TABLE_HEAD } from "@/components/ui";
 import { SUPPORTED_CURRENCIES, formatMoney, toMajorUnitsInput } from "@/lib/format";
 import { APPROVER_ROLES, listApprovalRules } from "@/lib/services/master-data/approval-rules";
 import { t } from "@/lib/i18n";
@@ -37,8 +37,8 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-2">{t("admin.manage_approval_rules")}</h1>
-      <p className="text-sm text-gray-500 mb-6">
+      <PageHeader title={t("admin.manage_approval_rules")} />
+      <p className="text-[13px] text-gray-500 mb-6">
         {t("admin.a_requisition_is_approved_by")}
       </p>
       {editing ? (
@@ -70,7 +70,7 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
         />
       )}
       <Card title={t("admin.approval_rules")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("admin.step")}</th>
@@ -82,7 +82,7 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50">
+              <tr key={r.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-medium">{r.sequence}</td>
                 <td className="px-5 py-3">
                   {r.maxMinor === null
@@ -92,7 +92,7 @@ export default async function AdminApprovalRulesPage({ searchParams }: { searchP
                 <td className="px-5 py-3">{ROLE_LABEL[r.approverRole] ?? r.approverRole}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!r.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!r.archivedAt && <a href={`/admin/approval-rules?edit=${r.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
+                  {!r.archivedAt && <a href={`/admin/approval-rules?edit=${r.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
                   {!r.archivedAt && <ArchiveButton path={`/api/v1/approval-rules/${r.id}/archive`} />}
                 </td>
               </tr>

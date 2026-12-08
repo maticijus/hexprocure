@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { t } from "@/lib/i18n";
 
@@ -18,8 +18,8 @@ interface Props {
   creator: boolean;
 }
 
-const PRIMARY = "rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50";
-const SECONDARY = "rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+const PRIMARY = BTN_PRIMARY;
+const SECONDARY = BTN_SECONDARY;
 
 export function RfqActions({ rfqId, status, buyer, creator }: Props) {
   const router = useRouter();
@@ -53,7 +53,7 @@ export function RfqActions({ rfqId, status, buyer, creator }: Props) {
       {buyer && status === "DRAFT" && <button onClick={send} disabled={busy} className={PRIMARY}>{t("sourcing.send")}</button>}
       {buyer && status === "SENT" && <button onClick={() => run("close")} disabled={busy} className={SECONDARY}>{t("sourcing.close")}</button>}
       {canCancel && <button onClick={cancel} disabled={busy} className={SECONDARY}>{t("sourcing.cancel")}</button>}
-      {notice && <p role="status" className="text-sm text-gray-700">{notice}</p>}
+      {notice && <p role="status" className="text-[13px] text-gray-700">{notice}</p>}
       <ErrorNote message={error} />
     </div>
   );

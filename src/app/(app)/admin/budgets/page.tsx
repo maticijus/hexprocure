@@ -1,7 +1,7 @@
 import { ArchiveButton } from "@/components/admin/ArchiveButton";
 import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataForm";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
+import { ActivePill, Card, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { SUPPORTED_CURRENCIES, formatMoney, toMajorUnitsInput } from "@/lib/format";
 import { listBudgets } from "@/lib/services/master-data/budgets";
 import { listCostCenters } from "@/lib/services/master-data/cost-centers";
@@ -37,7 +37,7 @@ export default async function AdminBudgetsPage({ searchParams }: { searchParams:
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("admin.manage_budgets")}</h1>
+      <PageHeader title={t("admin.manage_budgets")} />
       {editing ? (
         <MasterDataForm
           key={editing.id}
@@ -61,7 +61,7 @@ export default async function AdminBudgetsPage({ searchParams }: { searchParams:
         />
       )}
       <Card title={t("admin.budgets")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.cost_center")}</th>
@@ -73,13 +73,13 @@ export default async function AdminBudgetsPage({ searchParams }: { searchParams:
           </thead>
           <tbody>
             {rows.map((b) => (
-              <tr key={b.id} className="border-t border-gray-50">
+              <tr key={b.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-medium">{ccName.get(b.costCenterId) ?? "-"}</td>
                 <td className="px-5 py-3">{b.yearMonth}</td>
                 <td className="px-5 py-3">{formatMoney(b.budgetedMinor, b.currency)}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!b.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!b.archivedAt && <a href={`/admin/budgets?edit=${b.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.change_amount")}</a>}
+                  {!b.archivedAt && <a href={`/admin/budgets?edit=${b.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("admin.change_amount")}</a>}
                   {!b.archivedAt && user.role === "ADMIN" && <ArchiveButton path={`/api/v1/budgets/${b.id}/archive`} />}
                 </td>
               </tr>

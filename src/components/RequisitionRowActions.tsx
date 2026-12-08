@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";
+import { BTN_PRIMARY } from "@/components/ui";
 
 export function RequisitionRowActions({
   requisitionId,
@@ -34,7 +35,7 @@ export function RequisitionRowActions({
       <button
         onClick={submit}
         disabled={busy}
-        className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+        className={BTN_PRIMARY}
       >
         {busy ? t("requisitions.submitting_ellipsis") : t("requisitions.submit")}
       </button>

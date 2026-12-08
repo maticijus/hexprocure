@@ -6,6 +6,7 @@ import { getContract } from "@/lib/services/contracts";
 import { contractFormOptions } from "@/lib/services/contract-options";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/i18n";
+import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,8 @@ export default async function EditContractPage({ params }: { params: Promise<{ i
   if (!contract || contract.status === "TERMINATED") notFound();
   return (
     <div>
-      <Link href={`/contracts/${id}`} className="text-sm text-gray-500 hover:underline">{contract.number}</Link>
-      <h1 className="text-xl font-bold my-4">{t("contracts.edit_contract_title")}</h1>
+      <PageHeader title={t("contracts.edit_contract_title")} />
+      <Link href={`/contracts/${id}`} className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{contract.number}</Link>
       <ContractForm contractId={id} initial={contract} limited={contract.status === "ACTIVE"} {...await contractFormOptions()} />
     </div>
   );

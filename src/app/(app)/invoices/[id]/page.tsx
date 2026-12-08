@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
-import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
+import { Card, Fact, StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import type { MatchException } from "@/domain/matching";
 import { InvoiceActions } from "@/components/InvoiceActions";
 import { db } from "@/lib/db";
@@ -56,11 +56,10 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div>
-      <Link href="/invoices" className="text-sm text-gray-500 hover:underline">{t("common.invoices")}</Link>
-      <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">{t("invoices.invoice_n", { number: header.number })}</h1>
+      <PageHeader title={t("invoices.invoice_n", { number: header.number })}>
         <span data-testid="status"><StatusPill status={header.status} /></span>
-      </div>
+      </PageHeader>
+      <Link href="/invoices" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("common.invoices")}</Link>
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
           <Fact label={t("common.supplier")}><Link href={`/suppliers/${header.supplier_id}`} className="text-[var(--brand)] hover:underline">{header.supplier}</Link></Fact>
@@ -70,14 +69,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
         </div>
       </Card>
       <Card title={t("common.lines")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead><tr className={TABLE_HEAD}>
             <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("common.qty")}</th>
             <th className="px-5 py-3">{t("common.unit_price")}</th><th className="px-5 py-3">{t("common.line_total")}</th>
           </tr></thead>
           <tbody>
             {lines.map((l, i) => (
-              <tr key={i} className="border-t border-gray-50">
+              <tr key={i} className="border-t border-gray-100">
                 <td className="px-5 py-3">{l.description ?? t("invoices.unmatched_line")}</td>
                 <td className="px-5 py-3">{l.quantity}</td>
                 <td className="px-5 py-3">{money(l.unit_price_minor)}</td>
@@ -89,14 +88,14 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
       </Card>
       {header.exceptions.length > 0 && (
         <Card title={t("invoices.match_exceptions")}>
-          <table className="w-full text-sm">
+          <table className="w-full text-[13px]">
             <thead><tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("invoices.type")}</th><th className="px-5 py-3">{t("invoices.invoice_line")}</th>
               <th className="px-5 py-3">{t("invoices.po_line")}</th><th className="px-5 py-3">{t("invoices.expected_vs_actual")}</th>
             </tr></thead>
             <tbody>
               {header.exceptions.map((x, i) => (
-                <tr key={i} className="border-t border-gray-50">
+                <tr key={i} className="border-t border-gray-100">
                   <td className="px-5 py-3 font-medium">{enumLabel("matchException", x.type)}</td>
                   <td className="px-5 py-3">{x.invoiceLineIndex + 1}</td>
                   <td className="px-5 py-3">{(x.poLineId && poLineNames.get(x.poLineId)) || t("invoices.po_line_none")}</td>

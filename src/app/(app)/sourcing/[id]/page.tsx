@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, isNull } from "drizzle-orm";
-import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
+import { Card, Fact, StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { ComparisonTable } from "@/components/sourcing/ComparisonTable";
 import { QuoteForm } from "@/components/sourcing/QuoteForm";
 import { RfqActions } from "@/components/sourcing/RfqActions";
@@ -38,11 +38,10 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
 
   return (
     <div>
-      <Link href="/sourcing" className="text-sm text-gray-500 hover:underline">{t("sourcing.back")}</Link>
-      <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">{rfq.number}: {rfq.title}</h1>
+      <PageHeader title={`${rfq.number}: ${rfq.title}`}>
         <span data-testid="status"><StatusPill status={rfq.status} /></span>
-      </div>
+      </PageHeader>
+      <Link href="/sourcing" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("sourcing.back")}</Link>
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
           <Fact label={t("common.currency")}>{rfq.currency}</Fact>
@@ -53,22 +52,22 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
           </Fact>
           <Fact label={t("sourcing.created_by")}>{rfq.createdByName}</Fact>
         </div>
-        {rfq.description && <p className="px-5 pb-5 text-sm text-gray-700">{rfq.description}</p>}
+        {rfq.description && <p className="px-5 pb-5 text-[13px] text-gray-700">{rfq.description}</p>}
       </Card>
       <RfqActions rfqId={rfq.id} status={rfq.status} buyer={buyer} creator={rfq.createdBy === user.id} />
       {rfq.requisitionId && (
-        <p className="mb-6 text-sm">
+        <p className="mb-6 text-[13px]">
           <Link href={`/requisitions/${rfq.requisitionId}`} className="font-semibold text-[var(--brand)] hover:underline">{t("sourcing.view_requisition")}</Link>
         </p>
       )}
       <Card title={t("common.lines")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead><tr className={TABLE_HEAD}>
             <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("common.quantity")}</th>
           </tr></thead>
           <tbody>
             {rfq.lines.map((l) => (
-              <tr key={l.id} className="border-t border-gray-50">
+              <tr key={l.id} className="border-t border-gray-100">
                 <td className="px-5 py-3">{l.description}</td>
                 <td className="px-5 py-3">{l.quantity}{l.unit ? ` ${l.unit}` : ""}</td>
               </tr>
@@ -78,7 +77,7 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
       </Card>
       {rfq.status === "DRAFT" || rfq.quotes.length === 0 ? (
         <Card title={t("sourcing.invited")}>
-          <ul className="divide-y divide-gray-50 text-sm">
+          <ul className="divide-y divide-gray-100 text-[13px]">
             {rfq.suppliers.map((s) => (
               <li key={s.supplierId} className="px-5 py-3 flex justify-between">
                 <Link href={`/suppliers/${s.supplierId}`} className="text-[var(--brand)] hover:underline">{s.name}</Link>
@@ -86,7 +85,7 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
               </li>
             ))}
           </ul>
-          {rfq.status !== "DRAFT" && <p className="px-5 py-3 text-sm text-gray-400 border-t border-gray-50">{t("sourcing.no_quotes_yet")}</p>}
+          {rfq.status !== "DRAFT" && <p className="px-5 py-3 text-[13px] text-gray-400 border-t border-gray-100">{t("sourcing.no_quotes_yet")}</p>}
         </Card>
       ) : (
         <Card title={t("sourcing.comparison")}>

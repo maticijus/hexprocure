@@ -17,7 +17,7 @@ export interface LineDraft {
 export const EMPTY_LINE: LineDraft = { kind: "GOODS", description: "", quantity: 1, unitPrice: "", categoryId: "" };
 
 export { INPUT };
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 
 interface Props {
   line: LineDraft;
@@ -39,7 +39,7 @@ export function RequisitionLineFields({ line, index, currency, canRemove, catego
   const preferred = categories.find((c) => c.id === line.categoryId)?.preferredSupplierIds ?? [];
   const hint = supplierId === "" ? preferred.flatMap((id) => supplierNames.get(id) ?? []).join(", ") : "";
   return (
-    <fieldset className="space-y-3 rounded-lg border border-gray-200 p-4">
+    <fieldset className="space-y-3 rounded-xl border border-gray-100 p-4">
       <legend className="px-1 text-xs font-semibold text-gray-500">{t("requisitions.line_n", { n: index + 1 })}</legend>
       <label className={LABEL}>
         {t("common.description")}

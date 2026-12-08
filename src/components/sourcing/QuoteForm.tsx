@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { INPUT } from "@/components/RequisitionLineFields";
-import { Card, ErrorNote } from "@/components/ui";
+import { Card, ErrorNote, BTN_PRIMARY } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { currencySymbol, toMinorUnits } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -15,7 +15,7 @@ interface Props {
   lines: { id: string; description: string }[];
 }
 
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 
 export function QuoteForm({ rfqId, currency, suppliers, lines }: Props) {
   const router = useRouter();
@@ -82,7 +82,7 @@ export function QuoteForm({ rfqId, currency, suppliers, lines }: Props) {
         </label>
         <p className="text-xs text-gray-500">{t("sourcing.replace_hint")}</p>
         <ErrorNote message={error} />
-        <button type="submit" disabled={busy} className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50">
+        <button type="submit" disabled={busy} className={BTN_PRIMARY}>
           {busy ? t("sourcing.saving") : t("sourcing.save_quote")}
         </button>
       </form>

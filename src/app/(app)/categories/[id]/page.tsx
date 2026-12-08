@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { contractView } from "@/domain/contracts";
 import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
-import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
+import { Card, Fact, StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { formatDate } from "@/lib/format";
@@ -37,8 +37,8 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
 
   return (
     <div>
-      {user.role === "ADMIN" && <Link href="/admin/categories" className="text-sm text-gray-500 hover:underline">{t("categories.back")}</Link>}
-      <h1 className="text-xl font-bold my-4">{category.name}</h1>
+      <PageHeader title={category.name} />
+      {user.role === "ADMIN" && <Link href="/admin/categories" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("categories.back")}</Link>}
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-5" data-testid="category-facts">
           <Fact label={t("categories.parent_label")}>{parent?.name ?? t("categories.level_top")}</Fact>
@@ -49,7 +49,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
         </div>
       </Card>
       <Card title={t("categories.contracts_block")}>
-        <table className="w-full text-sm" data-testid="category-contracts">
+        <table className="w-full text-[13px]" data-testid="category-contracts">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("contracts.number")}</th>
@@ -61,7 +61,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
           </thead>
           <tbody>
             {contracts.map((c) => (
-              <tr key={c.id} className="border-t border-gray-50">
+              <tr key={c.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-mono text-xs"><ContractLink id={c.id}>{c.number}</ContractLink></td>
                 <td className="px-5 py-3">{c.title}</td>
                 <td className="px-5 py-3">{c.supplierName}</td>
@@ -74,7 +74,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
         </table>
       </Card>
       <Card title={t("categories.open_rfqs_block")}>
-        <table className="w-full text-sm" data-testid="category-rfqs">
+        <table className="w-full text-[13px]" data-testid="category-rfqs">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("categories.rfq_number")}</th>
@@ -85,7 +85,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
           </thead>
           <tbody>
             {rfqs.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50">
+              <tr key={r.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-mono text-xs"><Link href={`/sourcing/${r.id}`} className="text-[var(--brand)] hover:underline">{r.number}</Link></td>
                 <td className="px-5 py-3">{r.title}</td>
                 <td className="px-5 py-3"><StatusPill status={r.status} /></td>

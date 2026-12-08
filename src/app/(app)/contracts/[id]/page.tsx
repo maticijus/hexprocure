@@ -4,7 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { ContractActions } from "@/components/ContractActions";
 import { ContractAttachments } from "@/components/ContractAttachments";
 import { ContractStatusPill, daysText } from "@/components/ContractBits";
-import { Card, Fact } from "@/components/ui";
+import { Card, Fact, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { attachments, costCenters } from "@/lib/db/schema";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -55,11 +55,10 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <Link href="/contracts" className="text-sm text-gray-500 hover:underline">{t("contracts.back")}</Link>
-      <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">{contract.number}: {contract.title}</h1>
+      <PageHeader title={`${contract.number}: ${contract.title}`}>
         <span data-testid="contract-status"><ContractStatusPill status={contract.effectiveStatus} /></span>
-      </div>
+      </PageHeader>
+      <Link href="/contracts" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("contracts.back")}</Link>
       {canWrite && <ContractActions contractId={id} status={contract.status} hasEndDate={contract.endDate !== null} />}
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
@@ -74,11 +73,11 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
           </Fact>
           <Fact label={t("common.cost_center")}>{contract.restricted ? <Restricted /> : costCenter?.name ?? t("contracts.none")}</Fact>
         </div>
-        {!contract.restricted && contract.notes && <p className="border-t border-gray-100 px-5 py-4 text-sm whitespace-pre-wrap">{contract.notes}</p>}
-        {!contract.restricted && contract.terminationReason && <p className="border-t border-gray-100 px-5 py-4 text-sm">{t("contracts.terminated_on", { reason: contract.terminationReason })}</p>}
+        {!contract.restricted && contract.notes && <p className="border-t border-gray-100 px-5 py-4 text-[13px] whitespace-pre-wrap">{contract.notes}</p>}
+        {!contract.restricted && contract.terminationReason && <p className="border-t border-gray-100 px-5 py-4 text-[13px]">{t("contracts.terminated_on", { reason: contract.terminationReason })}</p>}
       </Card>
       <Card title={t("contracts.key_dates")}>
-        <ol className="divide-y divide-gray-50 text-sm" data-testid="contract-timeline">
+        <ol className="divide-y divide-gray-100 text-[13px]" data-testid="contract-timeline">
           {timeline(contract).map((item) => <li key={item.text} className="px-5 py-3">{item.text}</li>)}
           {!contract.endDate && <li className="px-5 py-3">{t("contracts.timeline_open_ended")}</li>}
         </ol>

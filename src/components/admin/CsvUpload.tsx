@@ -40,13 +40,13 @@ export function CsvUpload({ path, header }: { path: string; header: string }) {
   return (
     <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 mb-6 space-y-3">
       <h2 className="text-sm font-semibold">{t("admin.import_from_a_csv_file")}</h2>
-      <p className="text-sm text-gray-500">
+      <p className="text-[13px] text-gray-500">
         {tRich("admin.csv_help", { header: <code>{header}</code> })}
       </p>
-      <input type="file" accept=".csv,text/csv" onChange={upload} disabled={busy} className="text-sm" />
+      <input type="file" accept=".csv,text/csv" onChange={upload} disabled={busy} className="text-[13px]" />
       <ErrorNote message={error} />
       {result && (
-        <div className="text-sm">
+        <div className="text-[13px]">
           <p>
             {t("admin.csv_result", { created: result.created, updated: result.updated, skipped: result.skipped })}
           </p>

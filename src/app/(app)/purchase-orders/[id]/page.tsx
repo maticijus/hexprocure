@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
-import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
+import { Card, Fact, StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { PoDetailActions, type GoodsLine, type ServiceLine } from "@/components/PoDetailActions";
 import { PoRowActions } from "@/components/PoRowActions";
 import { db } from "@/lib/db";
@@ -58,11 +58,10 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
 
   return (
     <div>
-      <Link href="/purchase-orders" className="text-sm text-gray-500 hover:underline">{t("purchaseOrders.purchase_orders")}</Link>
-      <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">{t("purchaseOrders.po_n", { id: id.slice(0, 8) })}</h1>
+      <PageHeader title={t("purchaseOrders.po_n", { id: id.slice(0, 8) })}>
         <span data-testid="status"><StatusPill status={header.status} /></span>
-      </div>
+      </PageHeader>
+      <Link href="/purchase-orders" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("purchaseOrders.purchase_orders")}</Link>
       <Card>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-5">
           <Fact label={t("common.supplier")}>{header.supplier}</Fact>
@@ -79,7 +78,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
         </div>
       </Card>
       <Card title={t("common.lines")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead><tr className={TABLE_HEAD}>
             <th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("categories.category")}</th><th className="px-5 py-3">{t("common.kind")}</th>
             <th className="px-5 py-3">{t("purchaseOrders.ordered")}</th><th className="px-5 py-3">{t("purchaseOrders.received")}</th>
@@ -89,7 +88,7 @@ export default async function PurchaseOrderDetailPage({ params }: { params: Prom
             {lines.map((l) => {
               const service = l.kind === "SERVICE";
               return (
-                <tr key={l.id} className="border-t border-gray-50">
+                <tr key={l.id} className="border-t border-gray-100">
                   <td className="px-5 py-3">{l.description}</td>
                   <td className="px-5 py-3">{l.category ?? t("categories.uncategorised")}</td>
                   <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>

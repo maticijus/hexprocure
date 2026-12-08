@@ -14,7 +14,7 @@ interface Props {
 const BEST_CELL = "bg-green-50 font-semibold ring-1 ring-inset ring-green-600";
 
 function Marker({ children }: { children: React.ReactNode }) {
-  return <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-green-800">✓ {children}</span>;
+  return <span className="ml-2 text-xs font-semibold text-green-800">✓ {children}</span>;
 }
 
 export function ComparisonTable({ rfq, canAward, canWithdraw, costCenters }: Props) {
@@ -26,14 +26,14 @@ export function ComparisonTable({ rfq, canAward, canWithdraw, costCenters }: Pro
   }));
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm" data-testid="comparison">
+      <table className="w-full text-[13px]" data-testid="comparison">
         <caption className="sr-only">{t("sourcing.comparison")}</caption>
         <thead>
           <tr className={TABLE_HEAD}>
             <th scope="col" className="px-5 py-3">{t("common.description")}</th>
             {columns.map(({ supplier, quote, cmp }) => (
               <th key={supplier.supplierId} scope="col" className="px-5 py-3 align-top normal-case tracking-normal">
-                <div className="text-sm font-semibold text-gray-900">{supplier.name}</div>
+                <div className="text-[13px] font-semibold text-gray-900">{supplier.name}</div>
                 {quote ? (
                   <div className="mt-1 space-y-0.5 font-normal text-gray-600">
                     <div><StatusPill status={quote.status} /></div>

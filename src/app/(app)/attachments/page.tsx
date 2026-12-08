@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { enumLabel, t, type PlainKey } from "@/lib/i18n";
+import { BTN_PRIMARY, PageHeader } from "@/components/ui";
 
 interface AttachmentRow {
   id: string;
@@ -104,11 +105,11 @@ export default function AttachmentsPage() {
   }
 
   const inputCls =
-    "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none";
+    "w-full rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px]";
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-xl font-bold mb-6">{t("attachments.attachments")}</h1>
+      <PageHeader title={t("attachments.attachments")} />
 
       <form
         onSubmit={(e) => {
@@ -118,7 +119,7 @@ export default function AttachmentsPage() {
         className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 space-y-4 mb-8"
       >
         <div className="grid grid-cols-2 gap-4">
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-xs font-medium text-gray-700">
             {t("attachments.document_type")}
             <select
               value={entityType}
@@ -133,7 +134,7 @@ export default function AttachmentsPage() {
               ))}
             </select>
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label className="block text-xs font-medium text-gray-700">
             {t("attachments.attach_to")}
             <select required value={entityId} onChange={(e) => setEntityId(e.target.value)} className={`mt-1 ${inputCls}`}>
               <option value="">{t("common.select")}</option>
@@ -143,7 +144,7 @@ export default function AttachmentsPage() {
             </select>
           </label>
         </div>
-        <label className="block text-sm font-medium text-gray-700">
+        <label className="block text-xs font-medium text-gray-700">
           {t("attachments.file_pdf_png_jpeg_webp")}
           <input
             id="file-input"
@@ -151,38 +152,38 @@ export default function AttachmentsPage() {
             required
             accept=".pdf,.png,.jpeg,.jpg,.webp,.txt,.zip"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className={`mt-1 w-full text-sm ${inputCls}`}
+            className={`mt-1 w-full text-[13px] ${inputCls}`}
           />
         </label>
-        {message && <p className="text-sm text-gray-600">{message}</p>}
+        {message && <p className="text-[13px] text-gray-600">{message}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           {busy ? t("attachments.uploading") : t("attachments.upload")}
         </button>
       </form>
 
-      <h2 className="font-semibold mb-3">{t("attachments.recent_attachments")}</h2>
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 divide-y divide-gray-50">
+      <h2 className="text-sm font-semibold mb-3">{t("attachments.recent_attachments")}</h2>
+      <div className="rounded-xl bg-white shadow-sm border border-gray-100 divide-y divide-gray-100">
         {rows.map((r) => (
           <div key={r.id} className="flex items-center justify-between px-5 py-3">
             <div>
-              <a href={`/api/v1/attachments/${r.id}`} className="text-sm font-medium hover:text-[var(--brand)]">
+              <a href={`/api/v1/attachments/${r.id}`} className="text-[13px] font-medium hover:text-[var(--brand)]">
                 {r.filename}
               </a>
               <div className="text-xs text-gray-400">
                 {t("attachments.meta_line", { type: enumLabel("entity", r.entityType), size: (r.sizeBytes / 1024).toFixed(1) })}
               </div>
             </div>
-            <button onClick={() => remove(r.id)} className="text-xs text-red-500 hover:underline">
+            <button onClick={() => remove(r.id)} className="text-xs text-red-600 hover:underline">
               {t("attachments.delete")}
             </button>
           </div>
         ))}
         {rows.length === 0 && (
-          <p className="px-5 py-6 text-center text-sm text-gray-400">{t("attachments.no_attachments_yet")}</p>
+          <p className="px-5 py-6 text-center text-[13px] text-gray-400">{t("attachments.no_attachments_yet")}</p>
         )}
       </div>
     </div>

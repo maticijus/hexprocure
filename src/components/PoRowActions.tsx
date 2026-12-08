@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";
+import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
 export function PoRowActions({
   poId,
@@ -62,7 +63,7 @@ export function PoRowActions({
         href={`/api/v1/purchase-orders/${poId}/pdf`}
         target="_blank"
         rel="noreferrer"
-        className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+        className={BTN_SECONDARY}
       >
         {t("purchaseOrders.pdf")}
       </a>
@@ -70,7 +71,7 @@ export function PoRowActions({
         <button
           onClick={send}
           disabled={busy !== null}
-          className="rounded-lg bg-[var(--brand)] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           {busy === "send" ? t("purchaseOrders.sending") : t("purchaseOrders.email_supplier")}
         </button>
@@ -79,7 +80,7 @@ export function PoRowActions({
         <button
           onClick={acceptServices}
           disabled={busy !== null}
-          className="rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           {t("purchaseOrders.accept_work")}
         </button>

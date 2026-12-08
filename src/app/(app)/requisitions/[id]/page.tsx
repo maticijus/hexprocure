@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
-import { Card, Fact, StatusPill, TABLE_HEAD } from "@/components/ui";
+import { Card, Fact, StatusPill, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { RequisitionDetailActions } from "@/components/RequisitionDetailActions";
 import { db } from "@/lib/db";
 import { formatDateValue, formatMoney } from "@/lib/format";
@@ -62,15 +62,14 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
 
   return (
     <div>
-      <Link href="/requisitions" className="text-sm text-gray-500 hover:underline">{t("requisitions.requisitions")}</Link>
-      <div className="flex items-center justify-between my-4">
-        <h1 className="text-xl font-bold">{t("requisitions.requisition_n", { id: id.slice(0, 8) })}</h1>
+      <PageHeader title={t("requisitions.requisition_n", { id: id.slice(0, 8) })}>
         <span data-testid="status"><StatusPill status={header.status} /></span>
-      </div>
-      {submittedByAgent && <p className="mb-2 text-sm font-semibold text-amber-700">{t(submittedByAgent.submitted ? "approvals.submitted_by_agent" : "approvals.created_by_agent", { label: submittedByAgent.label })}</p>}
-      {agentPrices && <p className="mb-4 text-sm text-amber-700">{t("sourcing.prices_by_agent", { label: agentPrices })}</p>}
+      </PageHeader>
+      <Link href="/requisitions" className="mb-4 block w-fit text-[13px] text-gray-500 hover:underline">{t("requisitions.requisitions")}</Link>
+      {submittedByAgent && <p className="mb-2 text-[13px] font-semibold text-amber-700">{t(submittedByAgent.submitted ? "approvals.submitted_by_agent" : "approvals.created_by_agent", { label: submittedByAgent.label })}</p>}
+      {agentPrices && <p className="mb-4 text-[13px] text-amber-700">{t("sourcing.prices_by_agent", { label: agentPrices })}</p>}
       {rfq && (
-        <p className="mb-4 text-sm">
+        <p className="mb-4 text-[13px]">
           <Link href={`/sourcing/${rfq.id}`} className="font-semibold text-[var(--brand)] hover:underline">{t("sourcing.from_rfq", { number: rfq.number })}</Link>
         </p>
       )}
@@ -83,14 +82,14 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
         </div>
       </Card>
       <Card title={t("common.lines")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead><tr className={TABLE_HEAD}>
             <th className="px-5 py-3">{t("common.kind")}</th><th className="px-5 py-3">{t("common.description")}</th><th className="px-5 py-3">{t("categories.category")}</th>
             <th className="px-5 py-3">{t("common.qty")}</th><th className="px-5 py-3">{t("common.unit_price")}</th><th className="px-5 py-3">{t("common.line_total")}</th>
           </tr></thead>
           <tbody>
             {lines.map((l, i) => (
-              <tr key={i} className="border-t border-gray-50">
+              <tr key={i} className="border-t border-gray-100">
                 <td className="px-5 py-3">{enumLabel("kind", l.kind)}</td>
                 <td className="px-5 py-3">{l.description}</td>
                 <td className="px-5 py-3">{l.category ?? t("categories.uncategorised")}</td>
@@ -103,7 +102,7 @@ export default async function RequisitionDetailPage({ params }: { params: Promis
         </table>
       </Card>
       <Card title={t("requisitions.approval_history")}>
-        <ul className="divide-y divide-gray-50 text-sm">
+        <ul className="divide-y divide-gray-100 text-[13px]">
           {approvals.map((a) => (
             <li key={a.id} className="px-5 py-3 flex justify-between">
               <span>{enumLabel("role", a.approver_role)}{a.decider ? `: ${a.decider}` : ""}{a.comment ? ` (${a.comment})` : ""}</span>

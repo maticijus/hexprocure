@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CONTRACT_TYPES } from "@/domain/contracts";
 import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY } from "@/components/ui";
 import { sendJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, toMajorUnitsInput, toMinorUnits } from "@/lib/format";
 import { enumLabel, t } from "@/lib/i18n";
@@ -38,8 +38,8 @@ interface Props {
   categories: CategoryOption[];
 }
 
-const INPUT = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-light)] disabled:bg-gray-50 disabled:text-gray-500";
-const LABEL = "block text-sm font-medium text-gray-700";
+const INPUT = "mt-1 w-full rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px] disabled:bg-gray-50 disabled:text-gray-500";
+const LABEL = "block text-xs font-medium text-gray-700";
 const EMPTY: ContractFormValues = {
   supplierId: "", title: "", type: "SERVICE", startDate: "", endDate: null, noticePeriodDays: null, autoRenew: false,
   renewalTermMonths: null, totalValueMinor: null, currency: "EUR", ownerUserId: "", costCenterId: null, notes: null, categoryId: null,
@@ -86,7 +86,7 @@ export function ContractForm({ contractId, initial, limited = false, suppliers, 
 
   return (
     <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100 max-w-2xl">
-      {limited && <p className="text-sm text-gray-600">{t("contracts.only_notes_and_owner")}</p>}
+      {limited && <p className="text-[13px] text-gray-600">{t("contracts.only_notes_and_owner")}</p>}
       <label className={LABEL}>
         {t("common.supplier")}
         <select required disabled={limited} value={v.supplierId} onChange={(e) => set({ supplierId: e.target.value })} className={INPUT}>
@@ -161,7 +161,7 @@ export function ContractForm({ contractId, initial, limited = false, suppliers, 
         <textarea rows={3} maxLength={2000} value={v.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} className={INPUT} />
       </label>
       <ErrorNote message={error} />
-      <button type="submit" disabled={busy} className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50">
+      <button type="submit" disabled={busy} className={BTN_PRIMARY}>
         {busy ? t("contracts.saving") : t("contracts.save")}
       </button>
     </form>

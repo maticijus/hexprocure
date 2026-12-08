@@ -1,6 +1,6 @@
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
 import { AgentTokenForm } from "@/components/admin/AgentTokenForm";
-import { Card, TABLE_HEAD } from "@/components/ui";
+import { Card, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { listApiTokens } from "@/lib/services/api-tokens";
@@ -14,10 +14,10 @@ export default async function AdminAgentTokensPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("agent_tokens.page_title")}</h1>
+      <PageHeader title={t("agent_tokens.page_title")} />
       <AgentTokenForm />
       <Card title={t("agent_tokens.title")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("agent_tokens.col_agent")}</th>
@@ -28,7 +28,7 @@ export default async function AdminAgentTokensPage() {
           </thead>
           <tbody>
             {agents.map((row) => (
-              <tr key={row.id} className="border-t border-gray-50">
+              <tr key={row.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-medium">{row.agentLabel}</td>
                 <td className="px-5 py-3 font-mono text-xs">{row.scopes.join(", ")}</td>
                 <td className="px-5 py-3">

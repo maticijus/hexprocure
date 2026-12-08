@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { t } from "@/lib/i18n";
 
@@ -13,10 +13,10 @@ interface Props {
   hasEndDate: boolean;
 }
 
-const PRIMARY = "rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50";
-const SECONDARY = "rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-50";
-const DANGER = "rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50";
-const FIELD = "rounded-lg border border-gray-300 px-3 py-2 text-sm";
+const PRIMARY = BTN_PRIMARY;
+const SECONDARY = BTN_SECONDARY;
+const DANGER = BTN_DANGER;
+const FIELD = "rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px]";
 
 type Panel = "renew" | "terminate" | null;
 
@@ -64,7 +64,7 @@ export function ContractActions({ contractId, status, hasEndDate }: Props) {
       </div>
       {panel === "renew" && (
         <form onSubmit={(e) => { e.preventDefault(); renew(); }} className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-xs font-medium text-gray-700">
             {t("contracts.new_end_date")}
             <input type="date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className={`mt-1 block ${FIELD}`} />
           </label>
@@ -74,7 +74,7 @@ export function ContractActions({ contractId, status, hasEndDate }: Props) {
       )}
       {panel === "terminate" && (
         <form onSubmit={(e) => { e.preventDefault(); terminate(); }} className="flex flex-wrap items-end gap-3">
-          <label className="text-sm font-medium text-gray-700">
+          <label className="text-xs font-medium text-gray-700">
             {t("contracts.termination_reason")}
             <input required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} className={`mt-1 block w-80 ${FIELD}`} />
           </label>

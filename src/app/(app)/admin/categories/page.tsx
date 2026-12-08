@@ -5,7 +5,7 @@ import { CsvUpload } from "@/components/admin/CsvUpload";
 import { CategorySuppliersEditor, LoadStarterButton } from "@/components/admin/CategoryTools";
 import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataForm";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
+import { ActivePill, Card, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { listAllCategorySuppliers, listCategories, type Category } from "@/lib/services/master-data/categories";
@@ -70,7 +70,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("categories.manage")}</h1>
+      <PageHeader title={t("categories.manage")} />
       <LoadStarterButton />
       {linking && (
         <CategorySuppliersEditor
@@ -104,7 +104,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
       )}
       <CsvUpload path="/api/v1/categories/import" header="name,code,parent" />
       <Card title={t("categories.nav_label")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.name")}</th>
@@ -117,7 +117,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
           </thead>
           <tbody>
             {inTreeOrder(rows).map(({ row: c, depth }) => (
-              <tr key={c.id} className="border-t border-gray-50">
+              <tr key={c.id} className="border-t border-gray-100">
                 <td className={`px-5 py-3 font-medium ${depth ? "pl-10" : ""}`}>
                   {c.archivedAt ? c.name : <Link href={`/categories/${c.id}`} className="text-[var(--brand)] hover:underline">{c.name}</Link>}
                 </td>
@@ -128,8 +128,8 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
                 </td>
                 <td className="px-5 py-3"><ActivePill archived={!!c.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!c.archivedAt && <a href={`/admin/categories?edit=${c.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
-                  {!c.archivedAt && <a href={`/admin/categories?suppliers=${c.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("categories.suppliers")}</a>}
+                  {!c.archivedAt && <a href={`/admin/categories?edit=${c.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
+                  {!c.archivedAt && <a href={`/admin/categories?suppliers=${c.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("categories.suppliers")}</a>}
                   {!c.archivedAt && <ArchiveButton path={`/api/v1/categories/${c.id}/archive`} />}
                 </td>
               </tr>

@@ -7,5 +7,6 @@ export const dashboard = {
   "dashboard.invoice_exceptions": "Invoice Exceptions",
   "dashboard.welcome": "Welcome back, {name}",
   "dashboard.spend_overview": "Spend overview for {month}",
-  "dashboard.budget_utilization": "Budget utilization: {cc} ({currency})",
+  "dashboard.budget_title": "Budget utilization",
+  "dashboard.budget_pct_utilized": "{pct}% utilized",
 } as const;

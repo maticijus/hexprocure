@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { INPUT } from "@/components/RequisitionLineFields";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { t } from "@/lib/i18n";
 import { formatDateValue } from "@/lib/format";
@@ -18,8 +18,8 @@ interface Props {
   expiredOn: string | null;
 }
 
-const PRIMARY = "rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50";
-const SECONDARY = "rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+const PRIMARY = BTN_PRIMARY;
+const SECONDARY = BTN_SECONDARY;
 
 export function QuoteActions({ rfqId, quoteId, supplier, canAward, canWithdraw, costCenters, expiredOn }: Props) {
   const router = useRouter();

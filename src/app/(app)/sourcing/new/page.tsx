@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { INPUT } from "@/components/RequisitionLineFields";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY, PageHeader } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -19,7 +19,7 @@ interface LineDraft {
   unit: string;
 }
 
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 const EMPTY_LINE: LineDraft = { description: "", quantity: 1, unit: "" };
 
 export default function NewRfqPage() {
@@ -76,9 +76,9 @@ export default function NewRfqPage() {
   const toggle = (id: string) => setInvited((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-xl font-bold mb-6">{t("sourcing.new_title")}</h1>
-      <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+    <div>
+      <PageHeader title={t("sourcing.new_title")} />
+      <form onSubmit={submit} className="max-w-2xl space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
         <label className={LABEL}>
           {t("sourcing.field_title")}
           <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} className={INPUT} />
@@ -111,7 +111,7 @@ export default function NewRfqPage() {
           <CategorySelect value={categoryId} categories={categories} onChange={setCategoryId} />
         </label>
         {lines.map((line, i) => (
-          <fieldset key={i} className="space-y-3 rounded-lg border border-gray-200 p-4">
+          <fieldset key={i} className="space-y-3 rounded-xl border border-gray-100 p-4">
             <legend className="px-1 text-xs font-semibold text-gray-500">{t("sourcing.line_n", { n: i + 1 })}</legend>
             <label className={LABEL}>
               {t("sourcing.line_description")}
@@ -134,13 +134,13 @@ export default function NewRfqPage() {
             )}
           </fieldset>
         ))}
-        <button type="button" onClick={() => setLines((ls) => [...ls, EMPTY_LINE])} className="text-sm font-semibold text-[var(--brand)] hover:underline">
+        <button type="button" onClick={() => setLines((ls) => [...ls, EMPTY_LINE])} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">
           {t("sourcing.add_line")}
         </button>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-gray-700">{t("sourcing.invite_suppliers")}</legend>
+          <legend className="text-xs font-medium text-gray-700">{t("sourcing.invite_suppliers")}</legend>
           {suppliers.map((s) => (
-            <label key={s.id} className="flex items-center gap-2 text-sm">
+            <label key={s.id} className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" checked={invited.includes(s.id)} onChange={() => toggle(s.id)} />
               {s.name}
             </label>
@@ -150,7 +150,7 @@ export default function NewRfqPage() {
         <button
           type="submit"
           disabled={busy || invited.length === 0}
-          className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={`${BTN_PRIMARY} w-full`}
         >
           {busy ? t("sourcing.creating") : t("sourcing.create")}
         </button>
