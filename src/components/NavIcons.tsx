@@ -146,8 +146,8 @@ export const NAV_ICONS: Record<string, React.ReactNode> = {
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 34 38" fill="none" aria-hidden>
-      <polygon points="17,1 33,10 33,28 17,37 1,28 1,10" fill="#42a5dc" />
-      <path d="M11.5 11.5V26.5M22.5 11.5V26.5M11.5 19H22.5" stroke="#102a43" strokeWidth="3.4" strokeLinecap="round" />
+      <polygon points="17,1 33,10 33,28 17,37 1,28 1,10" fill="#4C9BE8" />
+      <path d="M11.5 11.5V26.5M22.5 11.5V26.5M11.5 19H22.5" stroke="#06192E" strokeWidth="3.4" strokeLinecap="round" />
     </svg>
   );
 }
