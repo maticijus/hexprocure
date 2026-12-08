@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CategorySelect, type CategoryOption } from "@/components/CategorySelect";
 import { enumLabel, t } from "@/lib/i18n";
 import { formatDateValue } from "@/lib/format";
+import { BTN_PRIMARY, BTN_SECONDARY, PageHeader } from "@/components/ui";
 
 interface TemplateRow {
   id: string;
@@ -15,8 +16,8 @@ interface TemplateRow {
 }
 
 const inputCls =
-  "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none";
-const labelCls = "block text-sm font-medium text-gray-700";
+  "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 min-h-9 text-[13px]";
+const labelCls = "block text-xs font-medium text-gray-700";
 
 export default function RecurringPage() {
   const router = useRouter();
@@ -102,21 +103,22 @@ export default function RecurringPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+    <div>
+      <PageHeader title={t("recurring.recurring_orders")} />
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
       <div>
-        <h1 className="text-xl font-bold mb-6">{t("recurring.recurring_orders")}</h1>
-        <div className="rounded-xl bg-white shadow-sm border border-gray-100 divide-y divide-gray-50">
+        <div className="rounded-xl bg-white shadow-sm border border-gray-100 divide-y divide-gray-100">
           {templates.map((tpl) => (
             <div key={tpl.id} className="px-5 py-3 flex items-center justify-between">
               <div>
-                <div className="text-sm font-medium">{tpl.name}</div>
+                <div className="text-[13px] font-medium">{tpl.name}</div>
                 <div className="text-xs text-gray-500">
                   {t("recurring.schedule_line", { cadence: enumLabel("cadence", tpl.cadence), date: formatDateValue(tpl.nextRunDate) })}
                 </div>
               </div>
               <span
-                className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  tpl.active ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
+                className={`inline-flex items-center h-6 rounded-full text-[11.5px] ${
+                  tpl.active ? "text-gray-500" : "bg-gray-50 px-[9px] text-gray-600"
                 }`}
               >
                 {tpl.active ? t("recurring.active") : t("recurring.paused")}
@@ -124,17 +126,17 @@ export default function RecurringPage() {
             </div>
           ))}
           {templates.length === 0 && (
-            <p className="px-5 py-6 text-center text-sm text-gray-400">{t("recurring.no_templates_yet")}</p>
+            <p className="px-5 py-6 text-center text-[13px] text-gray-400">{t("recurring.no_templates_yet")}</p>
           )}
         </div>
         <button
           onClick={runNow}
           disabled={busy}
-          className="mt-4 rounded-lg bg-white border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className={`${BTN_SECONDARY} mt-4`}
         >
           {t("recurring.run_due_templates_now")}
         </button>
-        {message && <p className="mt-3 text-sm text-gray-600">{message}</p>}
+        {message && <p className="mt-3 text-[13px] text-gray-600">{message}</p>}
       </div>
 
       <form
@@ -144,7 +146,7 @@ export default function RecurringPage() {
         }}
         className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 space-y-4 self-start"
       >
-        <h2 className="font-semibold">{t("recurring.new_template")}</h2>
+        <h2 className="text-sm font-semibold">{t("recurring.new_template")}</h2>
         <label className={labelCls}>
           {t("common.name")}
           <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} placeholder={t("recurring.saas_renewals")} />
@@ -195,10 +197,11 @@ export default function RecurringPage() {
             <input type="number" step="0.01" min="0" required value={form.unitPriceMinor} onChange={(e) => setForm({ ...form, unitPriceMinor: e.target.value })} className={inputCls} />
           </label>
         </div>
-        <button type="submit" disabled={busy} className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50">
+        <button type="submit" disabled={busy} className={`${BTN_PRIMARY} w-full`}>
           {t("recurring.create_template")}
         </button>
       </form>
+      </div>
     </div>
   );
 }

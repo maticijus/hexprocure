@@ -1,7 +1,7 @@
 import { displayDetail } from "@/lib/audit-detail-display";
 import Link from "next/link";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { Card, INPUT, TABLE_HEAD } from "@/components/ui";
+import { Card, INPUT, TABLE_HEAD, BTN_PRIMARY, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { auditEvents, users } from "@/lib/db/schema";
 import { enumLabel, t } from "@/lib/i18n";
@@ -53,49 +53,49 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("audit_log.title")}</h1>
+      <PageHeader title={t("audit_log.title")} />
       <form method="get" className="mb-6 grid grid-cols-2 gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm md:grid-cols-3">
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_agent")}
           <input name="agentLabel" defaultValue={raw.get("agentLabel") ?? ""} maxLength={100} className={INPUT} />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_actor")}
           <select name="actorUserId" defaultValue={raw.get("actorUserId") ?? ""} className={INPUT}>
             <option value="">{t("audit_log.any")}</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_action")}
           <select name="action" defaultValue={raw.get("action") ?? ""} className={INPUT}>
             <option value="">{t("audit_log.any")}</option>
             {actions.map((a) => <option key={a.value} value={a.value}>{enumLabel("auditAction", a.value)}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_entity")}
           <select name="entityType" defaultValue={raw.get("entityType") ?? ""} className={INPUT}>
             <option value="">{t("audit_log.any")}</option>
             {entityTypes.map((e) => <option key={e.value} value={e.value}>{enumLabel("auditEntity", e.value)}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_from")}
           <input type="date" name="from" defaultValue={raw.get("from") ?? ""} className={INPUT} />
         </label>
-        <label className="text-sm font-medium text-gray-700">
+        <label className="text-xs font-medium text-gray-700">
           {t("audit_log.filter_to")}
           <input type="date" name="to" defaultValue={raw.get("to") ?? ""} className={INPUT} />
         </label>
         <div className="col-span-2 flex gap-3 md:col-span-3">
-          <button type="submit" className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white">{t("audit_log.apply")}</button>
-          <Link href="/admin/audit-log" className="px-4 py-2 text-sm text-gray-600 underline">{t("audit_log.reset")}</Link>
+          <button type="submit" className={BTN_PRIMARY}>{t("audit_log.apply")}</button>
+          <Link href="/admin/audit-log" className="px-4 py-2 text-[13px] text-gray-600 underline">{t("audit_log.reset")}</Link>
         </div>
       </form>
-      {invalid && <p role="alert" className="mb-4 text-sm text-red-700">{t("audit_log.invalid", { message: invalid })}</p>}
+      {invalid && <p role="alert" className="mb-4 text-[13px] text-red-700">{t("audit_log.invalid", { message: invalid })}</p>}
       <Card>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("audit_log.col_time")}</th>
@@ -109,7 +109,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
             {page?.items.map((row) => {
               const path = ENTITY_PATHS[row.entityType];
               return (
-                <tr key={row.id} className="border-t border-gray-50 align-top">
+                <tr key={row.id} className="border-t border-gray-100 align-top">
                   <td className="px-5 py-3 whitespace-nowrap">{t("audit_log.time_utc", { time: row.createdAt.toISOString().slice(0, 16).replace("T", " ") })}</td>
                   <td className="px-5 py-3">
                     <div>{row.actor ?? t("audit_log.system")}</div>
@@ -141,7 +141,7 @@ export default async function AdminAuditLogPage({ searchParams }: { searchParams
       </Card>
       {older && (
         <p className="mt-4">
-          <Link href={`/admin/audit-log?${older.toString()}`} className="text-sm underline">{t("audit_log.older")}</Link>
+          <Link href={`/admin/audit-log?${older.toString()}`} className="text-[13px] underline">{t("audit_log.older")}</Link>
         </p>
       )}
     </div>

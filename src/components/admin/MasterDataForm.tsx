@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { INPUT } from "@/components/RequisitionLineFields";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY } from "@/components/ui";
 import { sendJson } from "@/lib/client-api";
 import { toMinorUnits } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -20,7 +20,7 @@ export interface FieldSpec {
   emptyLabel?: string;
 }
 
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 
 /** Builds the API body: money fields are typed in major units and sent as
  *  integer minor units of the form's currency; blank optional fields become
@@ -111,12 +111,12 @@ export function MasterDataForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           {busy ? t("admin.saving") : submitLabel}
         </button>
         {method === "PATCH" && (
-          <a href={doneHref} className="text-sm text-gray-500 hover:underline">{t("admin.cancel")}</a>
+          <a href={doneHref} className="text-[13px] text-gray-500 hover:underline">{t("admin.cancel")}</a>
         )}
       </div>
     </form>

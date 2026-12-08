@@ -118,8 +118,10 @@ body {
   }
 }
 
-.page-header ~ * {
-  max-width: 1210px;
+@layer base {
+  .page-header ~ * {
+    max-width: 1210px;
+  }
 }
 
 .text-link {

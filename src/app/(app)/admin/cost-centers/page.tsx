@@ -2,7 +2,7 @@ import { ArchiveButton } from "@/components/admin/ArchiveButton";
 import { CsvUpload } from "@/components/admin/CsvUpload";
 import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataForm";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
+import { ActivePill, Card, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { listCostCenters } from "@/lib/services/master-data/cost-centers";
 import { t } from "@/lib/i18n";
 
@@ -19,7 +19,7 @@ export default async function AdminCostCentersPage({ searchParams }: { searchPar
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("admin.manage_cost_centers")}</h1>
+      <PageHeader title={t("admin.manage_cost_centers")} />
       {editing ? (
         <MasterDataForm
           key={editing.id}
@@ -36,7 +36,7 @@ export default async function AdminCostCentersPage({ searchParams }: { searchPar
       )}
       <CsvUpload path="/api/v1/cost-centers/import" header="name" />
       <Card title={t("admin.cost_centers")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.name")}</th>
@@ -46,11 +46,11 @@ export default async function AdminCostCentersPage({ searchParams }: { searchPar
           </thead>
           <tbody>
             {rows.map((c) => (
-              <tr key={c.id} className="border-t border-gray-50">
+              <tr key={c.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-medium">{c.name}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!c.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!c.archivedAt && <a href={`/admin/cost-centers?edit=${c.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.rename")}</a>}
+                  {!c.archivedAt && <a href={`/admin/cost-centers?edit=${c.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("admin.rename")}</a>}
                   {!c.archivedAt && <ArchiveButton path={`/api/v1/cost-centers/${c.id}/archive`} />}
                 </td>
               </tr>

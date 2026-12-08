@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/i18n";
+import { PageHeader } from "@/components/ui";
 
 type Role = "REQUESTER" | "MANAGER" | "FINANCE" | "ADMIN";
 
@@ -14,7 +15,7 @@ export async function userWithRole(roles: readonly Role[]) {
 export function NoAccess({ title, who }: { title: string; who: string }) {
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{title}</h1>
+      <PageHeader title={title} />
       <p className="rounded-xl bg-white p-6 shadow-sm border border-gray-100 text-gray-500">
         {t("admin.no_access", { who })}
       </p>

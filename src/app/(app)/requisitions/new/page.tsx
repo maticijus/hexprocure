@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EMPTY_LINE, INPUT, RequisitionLineFields, type LineDraft } from "@/components/RequisitionLineFields";
 import type { CategoryOption } from "@/components/CategorySelect";
-import { ErrorNote } from "@/components/ui";
+import { ErrorNote, BTN_PRIMARY, PageHeader } from "@/components/ui";
 import { postJson } from "@/lib/client-api";
 import { SUPPORTED_CURRENCIES, formatMoney, toMinorUnits } from "@/lib/format";
 import { sumLinesMinor } from "@/lib/ui-text";
@@ -15,7 +15,7 @@ interface Option {
   name: string;
 }
 
-const LABEL = "block text-sm font-medium text-gray-700";
+const LABEL = "block text-xs font-medium text-gray-700";
 
 function toApiLines(lines: LineDraft[], currency: string) {
   return lines.map((l) => ({
@@ -81,9 +81,9 @@ export default function NewRequisitionPage() {
   const removeLine = (i: number) => setLines((ls) => ls.filter((_, j) => j !== i));
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-xl font-bold mb-6">{t("requisitions.new_requisition")}</h1>
-      <form onSubmit={submit} className="space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+    <div>
+      <PageHeader title={t("requisitions.new_requisition")} />
+      <form onSubmit={submit} className="max-w-2xl space-y-5 rounded-xl bg-white p-6 shadow-sm border border-gray-100">
         <label className={LABEL}>
           {t("common.supplier")}
           <select required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={INPUT}>
@@ -118,10 +118,10 @@ export default function NewRequisitionPage() {
             onRemove={() => removeLine(i)}
           />
         ))}
-        <button type="button" onClick={() => setLines((ls) => [...ls, EMPTY_LINE])} className="text-sm font-semibold text-[var(--brand)] hover:underline">
+        <button type="button" onClick={() => setLines((ls) => [...ls, EMPTY_LINE])} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">
           {t("requisitions.add_line")}
         </button>
-        <div className="flex justify-between text-sm font-semibold">
+        <div className="flex justify-between text-[13px] font-semibold">
           <span>{t("common.total")}</span>
           <span data-testid="requisition-total">{formatMoney(draftTotal(lines, currency), currency)}</span>
         </div>
@@ -129,7 +129,7 @@ export default function NewRequisitionPage() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-[var(--brand)] py-2.5 font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          className={`${BTN_PRIMARY} w-full`}
         >
           {busy ? t("requisitions.submitting") : t("requisitions.create_requisition")}
         </button>

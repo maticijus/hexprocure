@@ -41,6 +41,8 @@ export const BTN_PRIMARY = `${BTN} bg-[var(--brand)] text-white hover:bg-[var(--
 
 export const BTN_SECONDARY = `${BTN} bg-white border border-gray-100 shadow-sm text-[var(--ink-primary)] hover:bg-gray-50 hover:border-gray-300`;
 
+export const BTN_DANGER = `${BTN} bg-white border border-gray-100 shadow-sm text-red-700 hover:bg-red-50`;
+
 export function PageHeader({
   title,
   subtitle,

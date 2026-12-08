@@ -2,7 +2,7 @@ import { ArchiveButton } from "@/components/admin/ArchiveButton";
 import { CsvUpload } from "@/components/admin/CsvUpload";
 import { MasterDataForm, type FieldSpec } from "@/components/admin/MasterDataForm";
 import { NoAccess, userWithRole } from "@/components/admin/AdminFrame";
-import { ActivePill, Card, TABLE_HEAD } from "@/components/ui";
+import { ActivePill, Card, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { listSuppliers } from "@/lib/services/master-data/suppliers";
 import { t } from "@/lib/i18n";
 
@@ -22,7 +22,7 @@ export default async function AdminSuppliersPage({ searchParams }: { searchParam
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-6">{t("admin.manage_suppliers")}</h1>
+      <PageHeader title={t("admin.manage_suppliers")} />
       {editing ? (
         <MasterDataForm
           key={editing.id}
@@ -39,7 +39,7 @@ export default async function AdminSuppliersPage({ searchParams }: { searchParam
       )}
       {user.role === "ADMIN" && <CsvUpload path="/api/v1/suppliers/import" header="name,email" />}
       <Card title={t("common.suppliers")}>
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
             <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.name")}</th>
@@ -50,12 +50,12 @@ export default async function AdminSuppliersPage({ searchParams }: { searchParam
           </thead>
           <tbody>
             {rows.map((s) => (
-              <tr key={s.id} className="border-t border-gray-50">
+              <tr key={s.id} className="border-t border-gray-100">
                 <td className="px-5 py-3 font-medium">{s.name}</td>
                 <td className="px-5 py-3 text-gray-500">{s.email ?? "-"}</td>
                 <td className="px-5 py-3"><ActivePill archived={!!s.archivedAt} /></td>
                 <td className="px-5 py-3 text-right space-x-4">
-                  {!s.archivedAt && <a href={`/admin/suppliers?edit=${s.id}`} className="text-sm font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
+                  {!s.archivedAt && <a href={`/admin/suppliers?edit=${s.id}`} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">{t("admin.edit")}</a>}
                   {!s.archivedAt && user.role === "ADMIN" && <ArchiveButton path={`/api/v1/suppliers/${s.id}/archive`} />}
                 </td>
               </tr>

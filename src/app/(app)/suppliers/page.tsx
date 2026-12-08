@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { ActivePill } from "@/components/ui";
+import { ActivePill, BTN_PRIMARY, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/i18n";
 
@@ -13,21 +13,20 @@ export default async function SuppliersPage() {
   }[];
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">{t("suppliers.page_title")}</h1>
+      <PageHeader title={t("suppliers.page_title")}>
         {canManage && (
           <Link
             href="/admin/suppliers"
-            className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
+            className={BTN_PRIMARY}
           >
             {t("suppliers.add_or_edit_suppliers")}
           </Link>
         )}
-      </div>
+      </PageHeader>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
+            <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.name")}</th>
               <th className="px-5 py-3">{t("common.email")}</th>
               <th className="px-5 py-3">{t("common.status")}</th>
@@ -35,7 +34,7 @@ export default async function SuppliersPage() {
           </thead>
           <tbody>
             {rows.map((s) => (
-              <tr key={s.id} className="border-t border-gray-50 hover:bg-gray-50/60">
+              <tr key={s.id} className="border-t border-gray-100 hover:bg-[var(--bg-canvas)]">
                 <td className="px-5 py-3 font-medium">
                   <Link href={`/suppliers/${s.id}`} className="text-[var(--brand)] hover:underline">{s.name}</Link>
                 </td>

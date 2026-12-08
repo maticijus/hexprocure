@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
-import { StatusPill } from "@/components/ui";
+import { StatusPill, BTN_PRIMARY, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { formatDateValue, formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -27,19 +27,18 @@ export default async function RequisitionsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">{t("requisitions.page_title")}</h1>
+      <PageHeader title={t("requisitions.page_title")}>
         <Link
           href="/requisitions/new"
-          className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
+          className={BTN_PRIMARY}
         >
           {t("common.new_requisition")}
         </Link>
-      </div>
+      </PageHeader>
       <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px]">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
+            <tr className={TABLE_HEAD}>
               <th className="px-5 py-3">{t("common.supplier")}</th>
               <th className="px-5 py-3">{t("common.total")}</th>
               <th className="px-5 py-3">{t("common.status")}</th>
@@ -49,7 +48,7 @@ export default async function RequisitionsPage() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
+              <tr key={r.id} className="border-t border-gray-100 hover:bg-[var(--bg-canvas)]">
                 <td className="px-5 py-3 font-medium">
                   <Link href={`/requisitions/${r.id}`} className="text-[var(--brand)] hover:underline">{r.supplier ?? "-"}</Link>
                 </td>
