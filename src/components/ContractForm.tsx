@@ -38,7 +38,7 @@ interface Props {
   categories: CategoryOption[];
 }
 
-const INPUT = "mt-1 w-full rounded-lg border border-[#949494] bg-white px-3 py-1.5 min-h-9 text-[13px] disabled:bg-gray-50 disabled:text-gray-500";
+const INPUT = "mt-1 w-full rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px] disabled:bg-gray-50 disabled:text-gray-500";
 const LABEL = "block text-xs font-medium text-gray-700";
 const EMPTY: ContractFormValues = {
   supplierId: "", title: "", type: "SERVICE", startDate: "", endDate: null, noticePeriodDays: null, autoRenew: false,

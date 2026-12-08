@@ -16,7 +16,7 @@ interface Props {
 const PRIMARY = BTN_PRIMARY;
 const SECONDARY = BTN_SECONDARY;
 const DANGER = BTN_DANGER;
-const FIELD = "rounded-lg border border-[#949494] bg-white px-3 py-1.5 min-h-9 text-[13px]";
+const FIELD = "rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px]";
 
 type Panel = "renew" | "terminate" | null;
 

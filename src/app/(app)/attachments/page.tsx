@@ -105,7 +105,7 @@ export default function AttachmentsPage() {
   }
 
   const inputCls =
-    "w-full rounded-lg border border-[#949494] bg-white px-3 py-1.5 min-h-9 text-[13px]";
+    "w-full rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px]";
 
   return (
     <div className="max-w-2xl">

@@ -56,7 +56,7 @@ export function PoDetailActions({ poId, open, canCancel, goods, services }: Prop
                   type="number" min={0} max={g.remaining}
                   value={qty[g.id] ?? ""}
                   onChange={(e) => setQty({ ...qty, [g.id]: e.target.value })}
-                  className="w-24 rounded-lg border border-[#949494] bg-white px-3 py-1.5 min-h-9 text-[13px]"
+                  className="w-24 rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 min-h-9 text-[13px]"
                 />
               </label>
             ))}

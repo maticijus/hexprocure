@@ -30,7 +30,7 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 export const INPUT =
-  "mt-1 w-full min-h-9 rounded-lg border border-[#949494] bg-white px-3 py-1.5 text-[13px] text-[var(--ink-primary)]";
+  "mt-1 w-full min-h-9 rounded-lg border border-[#8c8c8c] bg-white px-3 py-1.5 text-[13px] text-[var(--ink-primary)]";
 
 export const TABLE_HEAD = "text-left text-xs font-normal text-gray-500 [&_th]:font-normal";
 
