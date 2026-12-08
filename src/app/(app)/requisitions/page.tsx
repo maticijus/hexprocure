@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import Link from "next/link";
-import { StatusPill, BTN_PRIMARY, TABLE_HEAD, PageHeader } from "@/components/ui";
+import { StatusPill, BTN_SECONDARY, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { formatDateValue, formatMoney } from "@/lib/format";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
@@ -30,7 +30,7 @@ export default async function RequisitionsPage() {
       <PageHeader title={t("requisitions.page_title")}>
         <Link
           href="/requisitions/new"
-          className={BTN_PRIMARY}
+          className={BTN_SECONDARY}
         >
           {t("common.new_requisition")}
         </Link>

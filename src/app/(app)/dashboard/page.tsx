@@ -67,12 +67,13 @@ export default async function DashboardPage() {
   const isFinance = user.role === "FINANCE" || user.role === "ADMIN";
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <PageHeader title={t("dashboard.welcome", { name: user.name.split(" ")[0] })} subtitle={t("dashboard.spend_overview", { month })}>
         <Link href="/requisitions/new" className={BTN_SECONDARY}>
           {t("common.new_requisition")}
         </Link>
       </PageHeader>
+      <div className="flex flex-col gap-6">
 
       <div className="grid grid-cols-1 min-[960px]:grid-cols-2 min-[1180px]:grid-cols-4 gap-5 max-[960px]:gap-4">
         {cards.map((c, i) => (
@@ -150,6 +151,7 @@ export default async function DashboardPage() {
           </table>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

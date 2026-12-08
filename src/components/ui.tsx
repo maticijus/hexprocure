@@ -1,6 +1,6 @@
 import { enumLabel, t } from "@/lib/i18n";
 
-const PILL = "inline-flex items-center h-6 px-[9px] rounded-full text-[11.5px] leading-[15px] font-normal whitespace-nowrap";
+const PILL = "inline-block h-6 px-[9px] rounded-full text-[11.5px] leading-6 font-normal whitespace-nowrap lowercase first-letter:uppercase";
 const PILL_BLUE = "bg-[var(--pill-submitted-bg)] text-[var(--pill-submitted-ink)]";
 const PILL_PLAIN = "text-[var(--ink-muted)] !pl-0";
 const PILL_GREY = "bg-[var(--bg-hover)] text-gray-600";

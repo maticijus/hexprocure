@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ContractLink, ContractStatusPill, NoticeBy } from "@/components/ContractBits";
-import { TABLE_HEAD, BTN_PRIMARY, BTN_SECONDARY, PageHeader } from "@/components/ui";
+import { TABLE_HEAD, BTN_SECONDARY, PageHeader } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { listPickableCategories } from "@/lib/services/master-data/categories";
 import { listSuppliers } from "@/lib/services/master-data/suppliers";
@@ -45,7 +45,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
     <div>
       <PageHeader title={t("contracts.contracts")}>
         {canWrite && (
-          <Link href="/contracts/new" className={BTN_PRIMARY}>
+          <Link href="/contracts/new" className={BTN_SECONDARY}>
             {t("contracts.new_contract")}
           </Link>
         )}

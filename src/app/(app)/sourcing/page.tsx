@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { StatusPill, TABLE_HEAD, BTN_PRIMARY, PageHeader } from "@/components/ui";
+import { StatusPill, TABLE_HEAD, BTN_SECONDARY, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { listRfqs } from "@/lib/services/sourcing";
 import { t } from "@/lib/i18n";
@@ -15,7 +15,7 @@ export default async function SourcingPage() {
       <PageHeader title={t("sourcing.title")}>
         <Link
           href="/sourcing/new"
-          className={BTN_PRIMARY}
+          className={BTN_SECONDARY}
         >
           {t("sourcing.new_rfq")}
         </Link>

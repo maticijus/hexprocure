@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { ActivePill, BTN_PRIMARY, TABLE_HEAD, PageHeader } from "@/components/ui";
+import { ActivePill, BTN_SECONDARY, TABLE_HEAD, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/session";
 import { t } from "@/lib/i18n";
 
@@ -17,7 +17,7 @@ export default async function SuppliersPage() {
         {canManage && (
           <Link
             href="/admin/suppliers"
-            className={BTN_PRIMARY}
+            className={BTN_SECONDARY}
           >
             {t("suppliers.add_or_edit_suppliers")}
           </Link>
