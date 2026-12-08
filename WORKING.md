@@ -6,14 +6,8 @@ Protocol: ~/.claude/rules/common/parallel-sessions.md
 ## Active claims
 <!-- newest first; empty when the repo is free -->
 
-- **owner:** claude-fable lead (session 6, in-session Sonnet lanes)
-  **machine:** local-mac
-  **scope:** main plus lane worktrees ../hexprocure-<lane>: i18n catalog, token scopes and agent auto-approve, sourcing, contracts, MCP write tools, pirate locale, ORO research doc
-  **started:** 2026-12-04T09:22:19Z
-  **heartbeat:** 2026-12-04T14:48:14Z
-  **next:** wave 1 (i18n, token scopes, ORO research), then sourcing and contracts, then MCP writes and pirate pack, then demo video in hexmotion
-
 ## History
+- 2026-12-08 claude-code (local-mac): session 6 claim (claude-fable lead, heartbeat 2026-12-04T14:48:14Z) released after it went stale; taken over from claude-fable lead, heartbeat stale. All lanes merged to main (i18n, token scopes, sourcing, categories, contracts, MCP writes, pirate locale, ORO doc, next bump, brand assets, Apache-2.0 relicence), main 55421a6 CI green. Next: demo video rerender in hexmotion; ee/ licence PR 1 still open.
 - 2026-10-22 claude-fable (session 5): merged QBO vendor mapping (0011), master data API, admin UI and CSV import (0012, 0013), read-only MCP server in services/mcp plus GET read routes; full suite 67 files, Playwright 12/12; next: write tools for the MCP server once token scopes exist, master-data import for budgets and rules.
 - 2026-10-22 claude-fable: pricing docs aligned to vendor-page prices (Team 79 EUR, Business 249 EUR), connectors marked built vs planned; next lanes proposed: QBO vendor mapping, master-data API.
 - 2026-10-21 claude-fable (Orca coordinator session 4): gap lanes L2 to L12 merged and pushed, main at the IPv6 hextet fix; demo video at ~/Desktop/hexprocure-demo-en.mp4 awaiting founder review; next: founder decisions on GitHub About text, video voice and music, pricing doc items.
