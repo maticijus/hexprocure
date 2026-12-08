@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { StatusPill } from "@/components/ui";
+import { PageHeader, StatusPill, BTN_SECONDARY, TABLE_HEAD } from "@/components/ui";
+import { BudgetBar } from "@/components/BudgetBar";
 import { formatDateValue, formatMoney } from "@/lib/format";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -11,8 +12,10 @@ import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
+const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 
-
+const TD = "px-4 first:pl-5 last:pr-5 text-[13px] whitespace-nowrap";
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
@@ -55,93 +58,98 @@ export default async function DashboardPage() {
       ? [formatMoney(0, "EUR")]
       : budgetRows.map((b) => formatMoney(Number(pick(b)), b.currency));
 
-  const cards: { label: string; values: string[]; accent: string }[] = [
-    { label: t("dashboard.open_requisitions"), values: [String(counts?.open_reqs ?? 0)], accent: "text-[var(--brand)]" },
-    { label: t("dashboard.monthly_budget"), values: perCurrency((b) => b.budget_minor), accent: "" },
-    { label: t("dashboard.reserved_this_month"), values: perCurrency((b) => b.reserved_minor), accent: "" },
-    { label: t("dashboard.invoice_exceptions"), values: [String(counts?.exception_invoices ?? 0)], accent: "text-amber-600" },
+  const cards: { label: string; values: string[] }[] = [
+    { label: t("dashboard.open_requisitions"), values: [String(counts?.open_reqs ?? 0)] },
+    { label: t("dashboard.monthly_budget"), values: perCurrency((b) => b.budget_minor) },
+    { label: t("dashboard.reserved_this_month"), values: perCurrency((b) => b.reserved_minor) },
+    { label: t("dashboard.invoice_exceptions"), values: [String(counts?.exception_invoices ?? 0)] },
   ];
+  const isFinance = user.role === "FINANCE" || user.role === "ADMIN";
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-xl font-bold">{t("dashboard.welcome", { name: user.name.split(" ")[0] })}</h1>
-          <p className="text-sm text-gray-500">{t("dashboard.spend_overview", { month })}</p>
-        </div>
-        <Link
-          href="/requisitions/new"
-          className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-dark)]"
-        >
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t("dashboard.welcome", { name: user.name.split(" ")[0] })} subtitle={t("dashboard.spend_overview", { month })}>
+        <Link href="/requisitions/new" className={BTN_SECONDARY}>
           {t("common.new_requisition")}
         </Link>
-      </div>
+      </PageHeader>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-        {cards.map((c) => (
-          <div key={c.label} className="rounded-xl bg-white p-5 shadow-sm border border-gray-100">
-            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{c.label}</div>
+      <div className="grid grid-cols-1 min-[960px]:grid-cols-2 min-[1180px]:grid-cols-4 gap-5 max-[960px]:gap-4">
+        {cards.map((c, i) => (
+          <div key={c.label} className="settle min-h-[104px] rounded-xl border border-gray-100 bg-white px-5 py-[18px] shadow-sm" style={{ animationDelay: `${i * 60}ms` }}>
+            <div className="text-xs leading-4 text-gray-500">{c.label}</div>
             {c.values.map((v) => (
-              <div key={v} className={`mt-2 text-2xl font-bold ${c.accent}`}>{v}</div>
+              <div key={v} className="mt-3 text-2xl leading-[30px] font-semibold tracking-[-0.6px] tabular-nums">{v}</div>
             ))}
           </div>
         ))}
       </div>
 
-      {(user.role === "FINANCE" || user.role === "ADMIN") && <QboStatusCard isAdmin={user.role === "ADMIN"} />}
-
-      <ContractsAttentionCard />
+      <div className="grid grid-cols-1 min-[960px]:grid-cols-2 gap-5 max-[960px]:gap-4">
+        {isFinance && <QboStatusCard isAdmin={user.role === "ADMIN"} />}
+        <ContractsAttentionCard />
+      </div>
 
       {budget && (
-        <div className="rounded-xl bg-white p-5 shadow-sm border border-gray-100 mb-8">
-          <div className="flex justify-between text-sm mb-2">
-            <span className="font-medium">{t("dashboard.budget_utilization", { cc: budget.cc, currency: budget.currency })}</span>
-            <span className="text-gray-500">{usedPct}%</span>
+        <section className="rounded-xl border border-gray-100 bg-white px-6 py-[22px] shadow-sm">
+          <h2 className="m-0 text-[15px] leading-5 font-semibold tracking-[-0.2px]">{t("dashboard.budget_title")}</h2>
+          <div className="mt-[22px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-xs leading-4 font-medium text-gray-700">{budget.cc} ({budget.currency})</span>
+              {usage && (
+                <span className="text-xs leading-4 tabular-nums text-gray-500">
+                  {formatMoney(Number(usage.reserved_minor), usage.currency)} / {formatMoney(Number(usage.budget_minor), usage.currency)}
+                </span>
+              )}
+            </div>
+            <BudgetBar pct={usedPct} label={`${t("dashboard.budget_title")}: ${budget.cc} (${budget.currency})`} />
+            <div className="mt-2 text-xs leading-4 text-gray-500">{t("dashboard.budget_pct_utilized", { pct: usedPct })}</div>
           </div>
-          <div className="h-3 rounded-full bg-gray-100 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[var(--brand)] transition-all"
-              style={{ width: `${usedPct}%` }}
-            />
-          </div>
-        </div>
+        </section>
       )}
 
-      <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-semibold">{t("dashboard.recent_requisitions")}</h2>
-          <Link href="/requisitions" className="text-sm text-[var(--brand)] hover:underline">
+      <section className="settle overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm" style={{ animationDelay: "420ms" }}>
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 pt-[18px] pb-3">
+          <h2 className="m-0 text-sm leading-5 font-semibold">{t("dashboard.recent_requisitions")}</h2>
+          <Link href="/requisitions" className="text-xs leading-4 text-gray-500 transition-colors hover:text-[var(--ink-primary)]">
             {t("dashboard.view_all")}
           </Link>
         </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-gray-500 bg-gray-50">
-              <th className="px-5 py-3">{t("common.supplier")}</th>
-              <th className="px-5 py-3">{t("common.total")}</th>
-              <th className="px-5 py-3">{t("common.status")}</th>
-              <th className="px-5 py-3">{t("common.created")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recentReqs.map((r) => (
-              <tr key={r.id} className="border-t border-gray-50 hover:bg-gray-50/60">
-                <td className="px-5 py-3 font-medium">
-                  <Link href={`/requisitions/${r.id}`} className="text-[var(--brand)] hover:underline">{r.supplier_name ?? "-"}</Link>
-                </td>
-                <td className="px-5 py-3">{formatMoney(Number(r.total_minor), r.currency)}</td>
-                <td className="px-5 py-3"><StatusPill status={r.status} /></td>
-                <td className="px-5 py-3 text-gray-500">
-                  {formatDateValue(r.created_at)}
-                </td>
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left max-[600px]:min-w-[620px]">
+            <thead>
+              <tr className={TABLE_HEAD}>
+                <th className="px-4 py-3 first:pl-5 last:pr-5 whitespace-nowrap">{t("common.supplier")}</th>
+                <th className="px-4 py-3 first:pl-5 last:pr-5 whitespace-nowrap">{t("common.total")}</th>
+                <th className="px-4 py-3 first:pl-5 last:pr-5 whitespace-nowrap">{t("common.status")}</th>
+                <th className="px-4 py-3 first:pl-5 last:pr-5 whitespace-nowrap">{t("common.created")}</th>
               </tr>
-            ))}
-            {recentReqs.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-8 text-center text-gray-400">{t("common.no_requisitions_yet")}</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {recentReqs.map((r) => (
+                <tr key={r.id} className="h-[57px] border-t border-gray-100 transition-colors hover:border-gray-300 hover:bg-[var(--bg-canvas)]">
+                  <td className={TD}>
+                    <span className="inline-flex items-center gap-3">
+                      {r.supplier_name && (
+                        <span aria-hidden className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-full bg-gray-50 text-[11px] font-semibold text-gray-600">
+                          {initials(r.supplier_name)}
+                        </span>
+                      )}
+                      <Link href={`/requisitions/${r.id}`} className="text-[var(--ink-primary)] hover:underline">{r.supplier_name ?? "-"}</Link>
+                    </span>
+                  </td>
+                  <td className={`${TD} tabular-nums`}>{formatMoney(Number(r.total_minor), r.currency)}</td>
+                  <td className={TD}><StatusPill status={r.status} /></td>
+                  <td className={`${TD} tabular-nums`}>{formatDateValue(r.created_at)}</td>
+                </tr>
+              ))}
+              {recentReqs.length === 0 && (
+                <tr><td colSpan={4} className="px-5 py-8 text-center text-[13px] text-gray-500">{t("common.no_requisitions_yet")}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

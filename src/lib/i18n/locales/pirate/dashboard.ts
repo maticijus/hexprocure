@@ -9,5 +9,6 @@ export const dashboard: Messages = {
   "dashboard.invoice_exceptions": "Debts In Foul Winds",
   "dashboard.welcome": "Crow's Nest (Dashboard): ahoy, {name}",
   "dashboard.spend_overview": "Doubloons spent in {month}",
-  "dashboard.budget_utilization": "Chest used: {cc} ({currency})",
+  "dashboard.budget_title": "Chest used",
+  "dashboard.budget_pct_utilized": "{pct}% of the chest used",
 };

@@ -4,17 +4,17 @@ import { formatDate } from "@/lib/format";
 import { enumLabel, t } from "@/lib/i18n";
 
 const STYLES: Record<string, string> = {
-  DRAFT: "bg-gray-100 text-gray-700",
-  ACTIVE: "bg-green-50 text-green-700",
-  EXPIRING: "bg-amber-100 text-amber-800 ring-1 ring-amber-400",
-  EXPIRED: "bg-red-50 text-red-700 ring-1 ring-red-300",
-  TERMINATED: "bg-gray-100 text-gray-500",
+  DRAFT: "bg-gray-50 text-gray-600",
+  ACTIVE: "bg-[var(--pill-submitted-bg)] text-[var(--pill-submitted-ink)]",
+  EXPIRING: "bg-amber-50 text-amber-700 ring-1 ring-amber-600/30",
+  EXPIRED: "bg-red-50 text-red-700 ring-1 ring-red-600/30",
+  TERMINATED: "bg-gray-50 text-gray-600",
 };
 
 /** The label carries the meaning; colour and the ring only reinforce it. */
 export function ContractStatusPill({ status }: { status: string }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLES[status] ?? "bg-gray-100"}`}>
+    <span className={`inline-flex items-center h-6 px-[9px] rounded-full text-[11.5px] leading-[15px] ${STYLES[status] ?? "bg-gray-50 text-gray-600"}`}>
       {enumLabel("contractStatus", status)}
     </span>
   );
@@ -26,7 +26,7 @@ export function daysText(days: number): string {
 }
 
 export function NoticeBy({ timeline }: { timeline: Pick<ContractTimeline, "noticeDeadline" | "daysToDeadline"> }) {
-  if (!timeline.noticeDeadline || timeline.daysToDeadline === null) return <span className="text-gray-400">-</span>;
+  if (!timeline.noticeDeadline || timeline.daysToDeadline === null) return <span className="text-gray-500">-</span>;
   return (
     <div>
       <div className="whitespace-nowrap">{formatDate(timeline.noticeDeadline)}</div>
@@ -36,5 +36,5 @@ export function NoticeBy({ timeline }: { timeline: Pick<ContractTimeline, "notic
 }
 
 export function ContractLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`/contracts/${id}`} className="text-[var(--brand)] hover:underline">{children}</Link>;
+  return <Link href={`/contracts/${id}`} className="text-[var(--ink-primary)] font-medium hover:underline">{children}</Link>;
 }
