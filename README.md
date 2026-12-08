@@ -235,6 +235,8 @@ Every UI string lives in a catalog under `src/lib/i18n/`. English is the source 
 
 ### Pirate English
 
+Demo video: [HexProcure in Pirate English on YouTube](https://youtu.be/w3DTe2ZTqLc) (3:28), also downloadable from the [demo release](https://github.com/maticijus/hexprocure/releases/tag/demo-pirate-2026-12-08). The pirate is just a skin: the same app and data in another locale pack, nothing pirate-specific in the code paths.
+
 Set `HEXPROCURE_LOCALE=pirate` and every screen talks like an old sea captain who takes three-way match very seriously. Crewmates file requisitions fer the hold, the Quartermaster approves plunder, and invoices that do not match meet foul winds.
 
 - It is a complete reference locale: it translates every key in the English catalog (a test enforces 100% coverage), which proves the catalog reaches every string in the UI.
